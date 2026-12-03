@@ -34,7 +34,7 @@ jobs:
           path-to-signatures: "signatures/cla.json"
           path-to-document: "https://github.com/arcadeology-dev/arcadeology/blob/main/CLA.md"
           branch: "cla-signatures"
-          allowlist: "dependabot[bot],github-actions[bot]"
+          allowlist: "fdonnarumma,dependabot[bot],github-actions[bot]"
           create-file-commit-message: "Create file for CLA signatures"
           signed-commit-message: "$contributorName has signed the CLA in $owner/$repo#$pullRequestNo"
           custom-notsigned-prcomment: >-
