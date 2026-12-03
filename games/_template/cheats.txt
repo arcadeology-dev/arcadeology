@@ -1,0 +1,8 @@
+# Cheat deterministici: applicati identici in registrazione e rigiocata. Indirizzi e valori dalla raccolta di cheat
+# di MAME (file <set>.xml) o trovati con il debugger. Numeri decimali o esadecimali 0x..; '#' inizia un commento.
+start 600                 # primo frame (dopo l'avvio del BIOS / i controlli all'accensione)
+write 0x100377 0x03       # vite infinite
+write 0x100485 0x40       # invincibilità
+level 0x10E3B7            # livello di partenza (livello - 1, scritto solo finché vale 0)
+choice 0x1004B1           # scelta del giocatore (arma, aereo, personaggio): l'indice scelto
+choice 0x1004C2 0xFF      # ... e, con una scelta fatta, anche questo valore fisso

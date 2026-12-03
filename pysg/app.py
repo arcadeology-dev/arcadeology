@@ -1,0 +1,2429 @@
+"""Windows desktop interface for capturing and extracting MAME game assets."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from threading import Event, Lock, Thread
+from typing import Callable
+
+from PySide6.QtCore import QSettings, QThread, QTimer, Qt, QUrl, Signal
+from PySide6.QtGui import QCloseEvent, QColor, QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QSplitter,
+    QTabWidget,
+    QTextEdit,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+from .session_processing import (
+    collect_graphics_result,
+    load_graphics_status,
+    save_graphics_attempt,
+)
+from . import game_data
+from .i18n import N_, ntr, tr
+from .keep_awake import keep_awake
+from .process_tree import CREATE_SUSPENDED, ProcessTree
+from .hardware_profiles import (
+    load_hardware_profiles,
+    match_hardware_profiles,
+    parse_mame_machine_xml,
+    summarize_mame_inventory,
+)
+from .profile_drafts import (
+    load_profile_drafts,
+    missing_roms,
+    parse_mame_title,
+    romset_is_verified,
+    romset_runs_with_default_bios,
+    save_profile_drafts,
+)
+
+APP_NAME = "Arcadeology"
+ROOT = Path(__file__).resolve().parent.parent
+PROFILE_DRAFTS_FILE = game_data.PROFILE_DRAFTS_FILE
+HARDWARE_PROFILES_FILE = game_data.HARDWARE_PROFILES_FILE
+ProgressCallback = Callable[[int, int, str], None]
+ProcessTreeCallback = Callable[[ProcessTree | None], None]
+Operation = Callable[[Callable[[str], None], ProgressCallback, ProcessTreeCallback], object]
+SOUNDTEST_TRACK_RE = re.compile(
+    r"^traccia (\d+) codice \d+ -> (.+): [\d.,]+ s registrati$"
+)
+
+
+class JobThread(QThread):
+    log_line = Signal(str)
+    progress = Signal(int, int, str)
+    completed = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, operation: Operation):
+        super().__init__()
+        self.operation = operation
+        self.cancel_requested = Event()
+        self._process_tree_lock = Lock()
+        self._process_tree: ProcessTree | None = None
+
+    def set_process_tree(self, process_tree: ProcessTree | None) -> None:
+        with self._process_tree_lock:
+            self._process_tree = process_tree
+            cancel_requested = self.cancel_requested.is_set()
+        if process_tree is not None and cancel_requested:
+            process_tree.close()
+
+    def cancel(self) -> None:
+        self.cancel_requested.set()
+        with self._process_tree_lock:
+            process_tree = self._process_tree
+        if process_tree is not None:
+            process_tree.close()
+
+    def run(self) -> None:
+        try:
+            # no idle sleep while the job runs (it does not stop the laptop lid action)
+            with keep_awake():
+                result = self.operation(
+                    self.log_line.emit,
+                    self.progress.emit,
+                    self.set_process_tree,
+                )
+            if not self.cancel_requested.is_set():
+                self.completed.emit(result)
+        except SystemExit as exc:
+            if self.cancel_requested.is_set():
+                return
+            if exc.code in (None, 0):
+                self.completed.emit(None)
+            else:
+                self.failed.emit(str(exc.code))
+        except Exception as exc:
+            if not self.cancel_requested.is_set():
+                self.failed.emit(str(exc))
+
+
+def load_profiles(hardware_profiles: list[dict] | None = None) -> dict[str, dict]:
+    """Effective game profiles: games/<set>/ and local/<set>/ (local wins), each on top of its machine family
+    (families/hardware_profiles.json). May be empty (only family drafts then)."""
+    if hardware_profiles is None:
+        hardware_profiles = load_hardware_profiles(HARDWARE_PROFILES_FILE)
+    return {setname: with_family(profile, hardware_profiles)
+            for setname, profile in game_data.load_game_profiles().items()}
+
+
+def capture_sampling_args(profile: dict | None) -> list[str]:
+    """capture.ps1 arguments for the profile's sparse share sampling (CPS-2 :gfxram), if configured."""
+    sampling = (profile or {}).get("capture_sampling")
+    if not isinstance(sampling, dict):
+        return []
+    arguments = []
+    if "every" in sampling or "share_every" not in sampling:
+        # sampled shares (CPS-2 :gfxram); Neo Geo profiles only use share_every (sparse VRAM)
+        every = sampling.get("every")
+        phase = sampling.get("phase", 0)
+        if not isinstance(every, int) or every <= 0 or not isinstance(phase, int) or phase < 0:
+            raise ValueError(tr("Invalid capture_sampling in the {setname} profile: {sampling}").format(
+                setname=profile.get('setname'), sampling=sampling))
+        arguments = ["-SampleEvery", str(every), "-SamplePhase", str(phase)]
+    share_every = sampling.get("share_every")
+    if share_every is not None:
+        share_phase = sampling.get("share_phase", 1)
+        if not isinstance(share_every, int) or share_every <= 0 or not isinstance(share_phase, int) or share_phase < 1:
+            raise ValueError(tr("Invalid capture_sampling in the {setname} profile: {sampling}").format(
+                setname=profile.get('setname'), sampling=sampling))
+        arguments += ["-ShareEvery", str(share_every), "-SharePhase", str(share_phase)]
+    return arguments
+
+
+# family audio_auto -> (pysg command writing local/<set>/sound.json + tracks.txt, label)
+AUDIO_SETUP = {
+    "cps2_qsound": ("cps2-audio-setup", "CPS-2"),
+    "neogeo_latch": ("neogeo-audio-setup", "Neo Geo"),
+}
+
+
+def has_scanned_effects(track_file: Path) -> bool:
+    """The track list still has scanned, ungrouped effects (sfx_NNN.wav): group them after the extraction."""
+    from .sfx_groups import SCANNED_RE
+
+    try:
+        lines = track_file.read_text(encoding="ascii").splitlines()
+    except OSError:
+        return False
+    return any(len(line.split("|")) >= 3 and SCANNED_RE.match(line.split("|")[1].strip()) for line in lines)
+
+
+def profile_has_audio(profile: dict | None) -> bool:
+    """Audio extraction is available with a configured sound test or an automatic family setup (CPS-2 QSound)."""
+    return bool(profile and (profile.get("audio") or profile.get("audio_auto")))
+
+
+def merge_profile(base: dict, override: dict) -> dict:
+    """`override` on top of `base`; nested dicts (capture_sampling, graphics_options, auto_tour, env...) merged."""
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = merge_profile(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def family_of(profile: dict, hardware_profiles: list[dict]) -> dict | None:
+    """The machine family of a game profile: `hardware_profile` id if given, else the family whose app_profile uses
+    the same graphics pipeline (cps2, neogeo). Single-board games (gng, bublbobl, 88games) have none."""
+    wanted = profile.get("hardware_profile")
+    for hardware in hardware_profiles:
+        family = hardware.get("app_profile")
+        if not isinstance(family, dict):
+            continue
+        if hardware.get("id") == wanted or (not wanted and family.get("graphics") == profile.get("graphics")):
+            return hardware
+    return None
+
+
+def resolve_tour_template(profile: dict, hardware: dict | None) -> dict:
+    """auto_tour.env = the family tour template's inputs (auto_tour.template) + the game's own env on top."""
+    tour = profile.get("auto_tour")
+    if not isinstance(tour, dict) or not tour.get("template") or hardware is None:
+        return profile
+    template = (hardware.get("tour_templates") or {}).get(tour["template"])
+    if not isinstance(template, dict):
+        raise ValueError(tr("{setname}: tour template {template!r} missing in {family}").format(
+            setname=profile.get('setname'), template=tour['template'], family=hardware.get('id')))
+    env = {**(template.get("env") or {}), **(tour.get("env") or {})}
+    return {**profile, "auto_tour": {**tour, "env": env}}
+
+
+def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
+    """Effective profile of a game: its family's app_profile, then the game's own fields on top."""
+    hardware = family_of(profile, hardware_profiles)
+    if hardware is None:
+        return profile
+    merged = merge_profile(hardware["app_profile"], profile)
+    merged.setdefault("hardware_profile", hardware["id"])
+    return resolve_tour_template(merged, hardware)
+
+
+def tour_available(profile: dict | None) -> bool:
+    """The automatic tour needs the game's level address (the family template only gives the inputs)."""
+    tour = (profile or {}).get("auto_tour")
+    return isinstance(tour, dict) and bool(tour.get("level_addr"))
+
+
+def experimental_family_profile(
+    game: str, draft: dict | None, hardware_profiles: list[dict]
+) -> dict | None:
+    """Family defaults (`app_profile` in hardware_profiles.json) for a draft with verified ROMs whose
+    hardware analysis matched that family; marked `experimental`."""
+    if not isinstance(draft, dict) or draft.get("rom_status") != "verified":
+        return None
+    analysis = draft.get("hardware_analysis")
+    if not isinstance(analysis, dict) or analysis.get("status") != "completed":
+        return None
+    candidates = analysis.get("candidates")
+    candidate_ids = [
+        candidate.get("id") for candidate in candidates if isinstance(candidate, dict)
+    ] if isinstance(candidates, list) else []
+    # hardware profiles added after the analysis: match the saved MAME driver source file as well
+    machine = analysis.get("machine")
+    sourcefile = str(machine.get("sourcefile", "")).casefold() if isinstance(machine, dict) else ""
+    if sourcefile:
+        candidate_ids += [
+            hardware.get("id") for hardware in hardware_profiles
+            if sourcefile in {str(value).casefold() for value in hardware.get("sourcefiles", [])}
+        ]
+    for hardware in hardware_profiles:
+        family = hardware.get("app_profile")
+        if hardware.get("id") in candidate_ids and isinstance(family, dict):
+            return resolve_tour_template({
+                **family,
+                "setname": game,
+                "title": draft.get("title", game),
+                "experimental": True,
+                "hardware_profile": hardware["id"],
+            }, hardware)
+    return None
+
+
+def auto_cheat_args(profile: dict | None, level: int, plane: int | None) -> list[str]:
+    """capture.ps1 -Record arguments for the profile's deterministic cheats (cheats\\<set>.lua).
+
+    The choice is saved next to the .inp (<name>.sgcheat.json) and reapplied by -Playback."""
+    cheats = (profile or {}).get("auto_cheats")
+    if not isinstance(cheats, dict):
+        return []
+    levels = int(cheats.get("levels", 1))
+    if not 1 <= level <= levels:
+        raise ValueError(tr("Starting level {level} outside the range 1-{levels}").format(level=level, levels=levels))
+    arguments = ["-AutoCheat", "-Level", str(level)]
+    if plane is not None:
+        planes = cheats.get("planes") or []
+        if not 0 <= plane < len(planes):
+            raise ValueError(tr("Choice {choice} not available").format(choice=plane))
+        arguments += ["-Plane", str(plane)]
+    return arguments
+
+
+def check_captured_session(manifest: dict, profile: dict | None) -> None:
+    """Reject a capture that lacks the runtime data the profile's graphics pipeline needs."""
+    graphics = (profile or {}).get("graphics")
+    if graphics == "neogeo":
+        from .boards.snk_neogeo import SESSION_ITEMS
+
+        items = manifest.get("frame_items", [])
+        tags = {item.get("tag") for item in items if isinstance(item, dict)} if isinstance(items, list) else set()
+        missing = set(SESSION_ITEMS) - tags
+        if missing:
+            raise RuntimeError(tr("The Neo Geo capture is incomplete; missing: {items}").format(
+                items=', '.join(sorted(missing))))
+        return
+    if graphics != "cps2":
+        return
+    from .boards.capcom_cps2 import OBJECT_RAM_SHARES
+
+    shares = manifest.get("frame_shares", [])
+    available = {share.get("tag") for share in shares if isinstance(share, dict)} if isinstance(shares, list) else set()
+    missing = set(OBJECT_RAM_SHARES) - available
+    if missing:
+        raise RuntimeError(tr("The CPS-2 capture is incomplete; missing object RAM shares: {shares}").format(
+            shares=', '.join(sorted(missing))))
+    if capture_sampling_args(profile):
+        sampled = manifest.get("sampled_frame_shares", [])
+        tags = {share.get("tag") for share in sampled if isinstance(share, dict)} if isinstance(sampled, list) else set()
+        if not {":gfxram", ":cps_a_regs"} <= tags:
+            raise RuntimeError(tr("The CPS-2 capture lacks the :gfxram/:cps_a_regs samples the profile requires"))
+
+
+def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
+    """pysg arguments for a supported CPS-2 profile: sheets published under <output_root>\\<set>\\sprites."""
+    options = profile.get("graphics_options") or {}
+    arguments = ["cps2", *[str(path) for path in sessions], "--output-root", str(output_root)]
+    if "scale" in options:
+        arguments += ["--scale", str(int(options["scale"]))]
+    if "sample_every" in options:
+        arguments += ["--sample-every", str(int(options["sample_every"]))]
+    if options.get("level_read"):
+        arguments += ["--level-read", str(options["level_read"])]
+    for number, name in (options.get("level_names") or {}).items():
+        arguments += ["--level-name", f"{number}={name}"]
+    if options.get("validate"):
+        arguments.append("--validate")
+    return arguments
+
+
+GRAPHICS_LABELS = {"cps2": "CPS-2", "neogeo": "Neo Geo"}
+# N_: translated where shown (tr(...)), after the language has been chosen
+SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
+SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")))
+TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
+GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
+GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "unsupported": "#9e9e9e"}
+SORT_ROLE = Qt.ItemDataRole.UserRole + 2
+
+
+class SessionItem(QTreeWidgetItem):
+    """Session row: numeric columns (date, frames, size, levels) sort by value, not by text."""
+
+    def __lt__(self, other: QTreeWidgetItem) -> bool:
+        tree = self.treeWidget()
+        column = tree.sortColumn() if tree is not None else 0
+        mine, theirs = self.data(column, SORT_ROLE), other.data(column, SORT_ROLE)
+        if mine is not None and theirs is not None:
+            return mine < theirs
+        return self.text(column).lower() < other.text(column).lower()
+
+
+def session_kind(name: str) -> str:
+    for marker, label in SESSION_KINDS:
+        if marker in name:
+            return tr(label)
+    return tr("Other")
+
+
+def directory_size(path: Path) -> int:
+    total = 0
+    for entry in os.scandir(path):
+        if entry.is_dir(follow_symlinks=False):
+            total += directory_size(Path(entry.path))
+        elif entry.is_file(follow_symlinks=False):
+            total += entry.stat().st_size
+    return total
+
+
+def format_size(size: int) -> str:
+    if size >= 1 << 30:
+        return f"{size / (1 << 30):.2f} GB"
+    return f"{size / (1 << 20):.0f} MB"
+
+
+def tour_levels(session: Path) -> list[int]:
+    """Levels reached by an automatic tour, from <session>\\tour_log.txt (empty for other captures)."""
+    try:
+        lines = (session / "tour_log.txt").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    levels = []
+    for line in lines:
+        match = TOUR_LEVEL_RE.match(line)
+        if match and int(match.group(1)) not in levels:
+            levels.append(int(match.group(1)))
+    return levels
+
+
+def published_sheet_sessions(graphics: str, output: Path) -> list[str]:
+    """Sessions the sheets currently published in `output` were generated from (from the graphics reports)."""
+    from .session_processing import REPORTS_BY_GRAPHICS, report_session_names
+
+    names: list[str] = []
+    for report_name in REPORTS_BY_GRAPHICS.get(graphics, ()):
+        try:
+            report = json.loads((output / report_name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(report, dict):
+            continue
+        for name in report_session_names(report):
+            if name not in names and not name.startswith(("osservazioni salvate:", "saved observations:")):
+                names.append(name)
+    return names
+
+
+def pysg_command(arguments: list[str]) -> list[str]:
+    """Command line running pysg in a child process with the app's interpreter (pythonw.exe when started from
+    Arcadeology.cmd: no console window)."""
+    return [sys.executable, "-m", "pysg", *arguments]
+
+
+LEVEL_MIN_FRAMES = 600   # a level counts in the sessions table when the game stays on it for at least 10 s
+
+
+def read_levels(session: Path, max_level: int | None = None, min_frames: int = LEVEL_MIN_FRAMES) -> list[int]:
+    """Levels of a capture from its per-frame `level` read (value + 1; recorded games and tours): levels held for at
+    least `min_frames` frames, within 1..max_level (the BIOS boot leaves random values, e.g. 184 in mslug)."""
+    try:
+        manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    read = next((r for r in manifest.get("frame_reads", []) if isinstance(r, dict) and r.get("tag") == "level"), None)
+    if read is None or read.get("size") != 1:
+        return []
+    try:
+        values = (session / read["file"]).read_bytes()
+    except OSError:
+        return []
+    counts: dict[int, int] = {}
+    for value in values:
+        counts[value + 1] = counts.get(value + 1, 0) + 1
+    return sorted(level for level, count in counts.items()
+                  if count >= min_frames and (max_level is None or 1 <= level <= max_level))
+
+
+def profile_max_level(profile: dict | None) -> int | None:
+    """Highest level number of a profile: auto_cheats levels, or a named extra level (gigawing 8 = tutorial)."""
+    if not profile:
+        return None
+    numbers = [int((profile.get("auto_cheats") or {}).get("levels", 0))]
+    numbers += [int(key) for key in ((profile.get("graphics_options") or {}).get("level_names") or {})]
+    return max(numbers) or None
+
+
+def tour_environment(profile: dict | None, plane: int | None, base: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment for capture.ps1 -Script mame_probe\\shmup_tour.lua from the profile's `auto_tour`."""
+    tour = (profile or {}).get("auto_tour")
+    if not isinstance(tour, dict) or not tour.get("level_addr"):
+        raise ValueError(tr("Automatic tour not configured for {setname}").format(
+            setname=(profile or {}).get('setname')))
+    env = dict(os.environ if base is None else base)
+    env["SG_TOUR_LEVEL_ADDR"] = str(tour["level_addr"])
+    env["SG_TOUR_LAST"] = str(int(tour.get("last_level", 7)))
+    for key, name in (("end_seconds", "SG_TOUR_END_SECONDS"), ("static_seconds", "SG_TOUR_STATIC_SECONDS"),
+                      ("max_frames", "SG_TOUR_MAXF")):
+        if key in tour:
+            env[name] = str(int(tour[key]))
+    env["SG_LEVEL"] = "0"                       # cheats: start from level 1 (no level write)
+    env["SG_PLANE"] = "" if plane is None else str(plane)
+    env["SG_WEAPON"] = ""
+    # board / genre specific inputs and stall handling (e.g. Neo Geo run-and-gun: see shmup_tour.lua)
+    for key, value in (tour.get("env") or {}).items():
+        if not str(key).startswith("SG_TOUR_"):
+            raise ValueError(tr("auto_tour.env: key not allowed {key!r}").format(key=key))
+        env[str(key)] = str(value)
+    return env
+
+
+def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
+    """pysg arguments for a Neo Geo profile: sheets in <output_root>\\<set>\\sprites."""
+    options = profile.get("graphics_options") or {}
+    arguments = ["neogeo", *[str(path) for path in sessions], "--output-root", str(output_root)]
+    if "scale" in options:
+        arguments += ["--scale", str(int(options["scale"]))]
+    if "sample_every" in options:
+        arguments += ["--sample-every", str(int(options["sample_every"]))]
+    if options.get("level_read"):
+        arguments += ["--level-read", str(options["level_read"])]
+    for number, name in (options.get("level_names") or {}).items():
+        arguments += ["--level-name", f"{number}={name}"]
+    if options.get("validate"):
+        arguments.append("--validate")
+    return arguments
+
+
+def parse_soundtest_completion(line: str) -> tuple[int, str] | None:
+    match = SOUNDTEST_TRACK_RE.match(line)
+    return (int(match.group(1)), match.group(2)) if match else None
+
+
+def run_process(
+    command: list[str],
+    cwd: Path,
+    log: Callable[[str], None],
+    *,
+    audio_log: Path | None = None,
+    audio_total: int = 0,
+    progress: ProgressCallback | None = None,
+    process_tree_changed: ProcessTreeCallback | None = None,
+    output_lines: list[str] | None = None,
+    log_output: bool = True,
+    env: dict[str, str] | None = None,
+) -> None:
+    log("> " + subprocess.list2cmdline(command))
+    process_tree = ProcessTree()
+    try:
+        process = subprocess.Popen(
+            command,
+            cwd=str(cwd),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=CREATE_SUSPENDED,
+            env=env,
+        )
+    except Exception:
+        process_tree.close()
+        raise
+    try:
+        process_tree.assign(process)
+        process_tree.resume(process)
+    except Exception as exc:
+        process_tree.close()
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        raise RuntimeError(f"Unable to control process tree for {command[0]}: {exc}") from exc
+    if process_tree_changed is not None:
+        process_tree_changed(process_tree)
+    assert process.stdout is not None
+    stop_monitor = Event()
+    reported_tracks = 0
+
+    def report_audio_progress() -> None:
+        nonlocal reported_tracks
+        if audio_log is None or progress is None or audio_total <= 0:
+            return
+        try:
+            lines = audio_log.read_text(encoding="utf-8", errors="replace").splitlines()
+        except FileNotFoundError:
+            return
+        for line in lines:
+            completion = parse_soundtest_completion(line)
+            if completion is None:
+                continue
+            completed, track_name = completion
+            if completed > reported_tracks:
+                reported_tracks = completed
+                progress(min(completed, audio_total), audio_total,
+                         tr("Audio tracks · {track}").format(track=track_name))
+
+    monitor: Thread | None = None
+    if audio_log is not None and progress is not None and audio_total > 0:
+        def watch_audio_log() -> None:
+            while not stop_monitor.wait(0.5):
+                report_audio_progress()
+
+        monitor = Thread(target=watch_audio_log, name="soundtest-progress", daemon=True)
+        monitor.start()
+    try:
+        with process.stdout:
+            for line in process.stdout:
+                line = line.rstrip()
+                if line:
+                    if output_lines is not None:
+                        output_lines.append(line)
+                    if log_output:
+                        log(line)
+    finally:
+        return_code = process.wait()
+        stop_monitor.set()
+        if monitor is not None:
+            monitor.join()
+            report_audio_progress()
+        try:
+            process_tree.close()
+        finally:
+            if process_tree_changed is not None:
+                process_tree_changed(None)
+    if return_code:
+        raise RuntimeError(f"Command failed with exit code {return_code}: {command[0]}")
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.hardware_profiles = load_hardware_profiles(HARDWARE_PROFILES_FILE)
+        self.profiles = load_profiles(self.hardware_profiles)
+        self.profile_drafts = load_profile_drafts(PROFILE_DRAFTS_FILE)
+        self.settings = QSettings(*SETTINGS_SCOPE)
+        self.worker: JobThread | None = None
+        self.selected_game: str | None = None
+        self.pending_session: str | None = None
+        self.active_graphics_sessions: set[Path] = set()
+        self._close_requested = False
+        self.setWindowTitle(APP_NAME)
+        self.resize(1040, 700)
+        self._build_ui()
+        self._load_settings()
+        self.scan_roms()
+
+    def _build_ui(self) -> None:
+        central = QWidget()
+        root_layout = QVBoxLayout(central)
+
+        # Paths live in a separate Settings dialog: they are set once
+        self.settings_dialog = QDialog(self)
+        self.settings_dialog.setWindowTitle(tr("Settings"))
+        self.settings_dialog.resize(720, 0)
+        settings_layout = QVBoxLayout(self.settings_dialog)
+        paths_box = QGroupBox(tr("Folders"))
+        paths_form = QFormLayout(paths_box)
+        self.mame_path = self._path_row(paths_form, tr("MAME folder"), self._browse_mame)
+        self.rom_path = self._path_row(paths_form, tr("ROM folder"), self._browse_roms)
+        self.output_path = self._path_row(paths_form, tr("Output folder"), self._browse_output)
+        self.m1_path = self._path_row(paths_form, tr("BridgeM1 folder (track lists)"), self._browse_m1)
+        self.m1_path.setToolTip(
+            tr("BridgeM1 folder with m1.xml and lists\\en: used to configure the audio of CPS-2 and Neo Geo games "
+               "automatically.")
+        )
+        settings_layout.addWidget(paths_box)
+        language_box = QGroupBox(tr("Language"))
+        language_form = QFormLayout(language_box)
+        self.language = QComboBox()
+        from . import i18n
+
+        self.language.addItem(tr("Windows language"), "")
+        for code, name in i18n.available_languages().items():
+            self.language.addItem(name, code)
+        saved = str(self.settings.value("language", "") or "")
+        self.language.setCurrentIndex(max(0, self.language.findData(saved)))
+        self.language.currentIndexChanged.connect(self._language_changed)
+        language_form.addRow(tr("Interface language"), self.language)
+        settings_layout.addWidget(language_box)
+        close_settings = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        close_settings.rejected.connect(self.settings_dialog.reject)
+        settings_layout.addWidget(close_settings)
+        self.settings_dialog.finished.connect(lambda *_: self._settings_closed())
+        for edit in (self.mame_path, self.rom_path, self.output_path, self.m1_path):
+            edit.editingFinished.connect(self._update_settings_banner)
+
+        top_row = QHBoxLayout()
+        self.scan_button = QPushButton(tr("Scan ROMs"))
+        self.scan_button.clicked.connect(self.scan_roms)
+        top_row.addWidget(self.scan_button)
+        top_row.addWidget(QLabel(tr("Frames to capture:")))
+        self.frame_count = QSpinBox()
+        self.frame_count.setRange(1, 1_000_000)
+        self.frame_count.setValue(12000)
+        self.frame_count.setToolTip(tr("Length of the demo capture (about 60 frames per second of play)"))
+        top_row.addWidget(self.frame_count)
+        top_row.addStretch(1)
+        self.settings_button = QPushButton(tr("Settings…"))
+        self.settings_button.clicked.connect(self.open_settings)
+        top_row.addWidget(self.settings_button)
+        root_layout.addLayout(top_row)
+        self.settings_banner = QLabel("")
+        self.settings_banner.setWordWrap(True)
+        self.settings_banner.setStyleSheet(
+            "QLabel { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; padding: 6px; }"
+        )
+        self.settings_banner.setVisible(False)
+        root_layout.addWidget(self.settings_banner)
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        game_box = QGroupBox(tr("Games"))
+        game_layout = QVBoxLayout(game_box)
+        self.game_search = QLineEdit()
+        self.game_search.setPlaceholderText(tr("Search by name or set…"))
+        self.game_search.setClearButtonEnabled(True)
+        self.game_search.textChanged.connect(lambda *_: self._apply_game_filter())
+        game_layout.addWidget(self.game_search)
+        self.only_supported = QCheckBox(tr("Only supported games and drafts"))
+        self.only_supported.toggled.connect(lambda *_: self._apply_game_filter())
+        game_layout.addWidget(self.only_supported)
+        self.games = QListWidget()
+        self.games.currentItemChanged.connect(self._game_changed)
+        game_layout.addWidget(self.games)
+        splitter.addWidget(game_box)
+
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        # game card: summary, draft actions, grouped capture / extraction actions
+        self.game_summary = QLabel(tr("Select a game."))
+        self.game_summary.setWordWrap(True)
+        self.game_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        right_layout.addWidget(self.game_summary)
+        draft_row = QHBoxLayout()
+        self.create_profile_button = QPushButton(tr("Create draft profile"))
+        self.create_profile_button.clicked.connect(self.create_profile_draft)
+        draft_row.addWidget(self.create_profile_button)
+        self.analyze_hardware_button = QPushButton(tr("Analyse hardware"))
+        self.analyze_hardware_button.clicked.connect(self.analyze_hardware)
+        draft_row.addWidget(self.analyze_hardware_button)
+        draft_row.addStretch(1)
+        right_layout.addLayout(draft_row)
+
+        actions_row = QHBoxLayout()
+        capture_box = QGroupBox(tr("Capture"))
+        capture_layout = QHBoxLayout(capture_box)
+        self.capture_button = QPushButton(tr("Demo"))
+        self.capture_button.setToolTip(tr(
+            "Starts the game without playing and captures what it shows by itself (title, high scores, demo) "
+            "for the given number of frames.\n"
+            "Useful for a first test and for validation; the demo usually covers only a few levels: "
+            "for full coverage record a game or use the automatic tour."
+        ))
+        self.capture_button.clicked.connect(self.capture_graphics)
+        self.record_button = QPushButton(tr("Game"))
+        self.record_button.setToolTip(tr("You play in MAME; when MAME is closed the game is replayed and captured"))
+        self.record_button.clicked.connect(self.record_gameplay)
+        self.tour_button = QPushButton(tr("Automatic tour"))
+        self.tour_button.setToolTip(tr(
+            "The game completes itself with infinite lives and invincibility (automatic cheats) and is captured: "
+            "every level without playing. It takes about 15-30 minutes."
+        ))
+        self.tour_button.clicked.connect(self.start_tour)
+        for button in (self.capture_button, self.record_button, self.tour_button):
+            capture_layout.addWidget(button)
+        actions_row.addWidget(capture_box)
+        extract_box = QGroupBox(tr("Extract"))
+        extract_layout = QHBoxLayout(extract_box)
+        self.extract_button = QPushButton(tr("Generate sprite sheets"))
+        self.extract_button.setToolTip(tr("Processes the sessions ticked in the table: sprite and background sheets"))
+        self.extract_button.clicked.connect(self.extract_graphics)
+        self.audio_button = QPushButton(tr("Extract audio"))
+        self.audio_button.clicked.connect(self.extract_audio)
+        extract_layout.addWidget(self.extract_button)
+        extract_layout.addWidget(self.audio_button)
+        actions_row.addWidget(extract_box)
+        right_layout.addLayout(actions_row)
+
+        # sessions table
+        session_box = QWidget()
+        session_layout = QVBoxLayout(session_box)
+        session_layout.setContentsMargins(0, 0, 0, 0)
+        session_layout.addWidget(QLabel(tr("Tick the sessions to process with \"{button}\".").format(
+            button=tr("Generate sprite sheets"))))
+        self.sessions = QTreeWidget()
+        self.sessions.setColumnCount(len(SESSION_COLUMNS))
+        self.sessions.setHeaderLabels([tr(column) for column in SESSION_COLUMNS])
+        self.sessions.setRootIsDecorated(False)
+        self.sessions.setSortingEnabled(True)
+        self.sessions.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.sessions.itemChanged.connect(self._sessions_changed)
+        self.sessions.itemSelectionChanged.connect(lambda: self._set_actions_enabled(True))
+        session_layout.addWidget(self.sessions, 1)
+        session_buttons = QHBoxLayout()
+        self.delete_session_button = QPushButton(tr("Delete selected sessions…"))
+        self.delete_session_button.clicked.connect(self.delete_selected_sessions)
+        self.open_session_button = QPushButton(tr("Open session folder"))
+        self.open_session_button.clicked.connect(self.open_selected_session)
+        self.open_output_button = QPushButton(tr("Open output folder"))
+        self.open_output_button.clicked.connect(self.open_output)
+        session_buttons.addWidget(self.delete_session_button)
+        session_buttons.addWidget(self.open_session_button)
+        session_buttons.addStretch(1)
+        session_buttons.addWidget(self.open_output_button)
+        session_layout.addLayout(session_buttons)
+
+        from .results_view import AudioPanel, SpritePanel
+
+        self.result_tabs = QTabWidget()
+        self.result_tabs.addTab(session_box, tr("Sessions"))
+        self.audio_panel = AudioPanel()
+        self.result_tabs.addTab(self.audio_panel, tr("Audio"))
+        self.sprite_panel = SpritePanel()
+        self.result_tabs.addTab(self.sprite_panel, tr("Sprites"))
+        self.log = QTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setPlaceholderText(tr("Tasks and their progress will appear here."))
+        self.result_tabs.addTab(self.log, tr("Log"))
+        self._results_loaded_for: dict[int, tuple] = {}
+        self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
+        right_layout.addWidget(self.result_tabs, 1)
+        splitter.addWidget(right)
+        splitter.setStretchFactor(1, 3)
+        root_layout.addWidget(splitter, 1)
+
+        # status bar: progress, cancel
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 1)
+        self.progress.setVisible(False)
+        self.progress.setMinimumWidth(320)
+        self.cancel_button = QPushButton(tr("Cancel"))
+        self.cancel_button.setVisible(False)
+        self.cancel_button.clicked.connect(self.cancel_job)
+        self.statusBar().addPermanentWidget(self.progress)
+        self.statusBar().addPermanentWidget(self.cancel_button)
+        # elapsed time / estimated end refreshed every second, also between progress reports
+        self._job_clock = QTimer(self)
+        self._job_clock.setInterval(1000)
+        self._job_clock.timeout.connect(self._update_job_status)
+        self._job_started = time.monotonic()
+        self._job_label = ""
+        self._job_phase = None
+        self._phase_started = self._job_started
+        self._phase_start_done = self._phase_done = 0
+        self.progress.setMinimumWidth(240)
+        self.progress.setTextVisible(False)   # the status bar message carries the text
+
+        self.setCentralWidget(central)
+        self.statusBar().showMessage(tr("Ready"))
+        self._set_actions_enabled(False)
+
+    def _path_row(self, form: QFormLayout, label: str, browse: Callable[[], None]) -> QLineEdit:
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        edit = QLineEdit()
+        button = QPushButton(tr("Browse…"))
+        button.clicked.connect(browse)
+        layout.addWidget(edit, 1)
+        layout.addWidget(button)
+        form.addRow(label, row)
+        return edit
+
+    def _load_settings(self) -> None:
+        default_mame = ROOT.parent / "MAME"
+        self.mame_path.setText(str(self.settings.value("mame_path", default_mame)))
+        self.rom_path.setText(str(self.settings.value("rom_path", default_mame / "roms")))
+        self.output_path.setText(str(self.settings.value("output_path", ROOT / "output")))
+        self.m1_path.setText(str(self.settings.value("m1_path", ROOT.parent / "BridgeM1")))
+
+    def _save_settings(self) -> None:
+        self.settings.setValue("mame_path", self.mame_path.text().strip())
+        self.settings.setValue("rom_path", self.rom_path.text().strip())
+        self.settings.setValue("output_path", self.output_path.text().strip())
+        self.settings.setValue("m1_path", self.m1_path.text().strip())
+
+    def _browse_directory(self, edit: QLineEdit, caption: str) -> None:
+        selected = QFileDialog.getExistingDirectory(self, caption, edit.text())
+        if selected:
+            edit.setText(selected)
+
+    def _browse_mame(self) -> None:
+        self._browse_directory(self.mame_path, tr("Select the MAME folder"))
+
+    def _browse_roms(self) -> None:
+        self._browse_directory(self.rom_path, tr("Select the ROM folder"))
+
+    def _browse_output(self) -> None:
+        self._browse_directory(self.output_path, tr("Select the output folder"))
+
+    def _browse_m1(self) -> None:
+        self._browse_directory(self.m1_path, tr("Select the BridgeM1 folder"))
+
+    def settings_problems(self) -> list[str]:
+        problems = []
+        mame = Path(self.mame_path.text().strip())
+        if not self.mame_path.text().strip() or not (mame / "mame.exe").is_file():
+            problems.append(tr("mame.exe not found in the MAME folder ({folder})").format(folder=mame))
+        rom_dir = Path(self.rom_path.text().strip())
+        if not self.rom_path.text().strip() or not rom_dir.is_dir():
+            problems.append(tr("the ROM folder does not exist ({folder})").format(folder=rom_dir))
+        if not self.output_path.text().strip():
+            problems.append(tr("output folder not set"))
+        return problems
+
+    def _update_settings_banner(self) -> None:
+        problems = self.settings_problems()
+        self.settings_banner.setText(
+            tr("Set the folders in Settings: {problems}.").format(problems="; ".join(problems)) if problems else ""
+        )
+        self.settings_banner.setVisible(bool(problems))
+
+    def _language_changed(self, *_args) -> None:
+        self.settings.setValue("language", self.language.currentData() or "")
+        QMessageBox.information(
+            self, tr("Language"),
+            tr("The new language will be used the next time the application starts."),
+        )
+
+    def open_settings(self) -> None:
+        self.settings_dialog.show()
+        self.settings_dialog.raise_()
+        self.settings_dialog.activateWindow()
+
+    def _settings_closed(self) -> None:
+        self._save_settings()
+        self._update_settings_banner()
+        self.scan_roms()
+
+    def _game_status(self, setname: str) -> str:
+        if setname in self.profiles:
+            return "supported"
+        if setname in self.profile_drafts:
+            return "draft"
+        return "unsupported"
+
+    @staticmethod
+    def _status_icon(status: str) -> QIcon:
+        pixmap = QPixmap(12, 12)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(GAME_STATUS_COLORS[status]))
+        painter.drawEllipse(1, 1, 10, 10)
+        painter.end()
+        return QIcon(pixmap)
+
+    def _apply_game_filter(self) -> None:
+        text = self.game_search.text().strip().lower()
+        only_supported = self.only_supported.isChecked()
+        current = self.games.currentItem()
+        first_visible = None
+        for index in range(self.games.count()):
+            item = self.games.item(index)
+            hidden = bool(text and text not in item.text().lower()) or (
+                only_supported and item.data(GAME_STATUS_ROLE) == "unsupported"
+            )
+            item.setHidden(hidden)
+            if not hidden and first_visible is None:
+                first_visible = item
+        if (current is None or current.isHidden()) and first_visible is not None:
+            self.games.setCurrentItem(first_visible)
+
+    def scan_roms(self) -> None:
+        self._update_settings_banner()
+        rom_dir = Path(self.rom_path.text().strip())
+        if not rom_dir.is_dir():
+            self.statusBar().showMessage(tr("Invalid ROM folder: open Settings"))
+            return
+        self._save_settings()
+        setnames = {path.stem for path in rom_dir.glob("*.zip") if path.is_file()}
+        setnames.update(path.name for path in rom_dir.iterdir() if path.is_dir())
+        previous = self.selected_game
+        self.games.blockSignals(True)
+        self.games.clear()
+        labels = {"supported": tr("supported"), "draft": tr("draft profile"), "unsupported": tr("not supported yet")}
+        for setname in sorted(setnames):
+            status = self._game_status(setname)
+            record = self.profiles.get(setname) or self.profile_drafts.get(setname)
+            label = f"{record['title']}  ({setname})" if record else setname
+            item = QListWidgetItem(self._status_icon(status), label)
+            item.setData(Qt.ItemDataRole.UserRole, setname)
+            item.setData(GAME_STATUS_ROLE, status)
+            item.setToolTip(f"{setname}: {labels[status]}")
+            self.games.addItem(item)
+        self._apply_game_filter()
+        target = None
+        for index in range(self.games.count()):
+            item = self.games.item(index)
+            if not item.isHidden() and (target is None or item.data(Qt.ItemDataRole.UserRole) == previous):
+                target = item
+        if target is not None:
+            self.games.setCurrentItem(target)
+        self.games.blockSignals(False)
+        self._game_changed(target, None)
+        self.statusBar().showMessage(ntr("{n} ROM set found", "{n} ROM sets found", len(setnames)).format(
+            n=len(setnames)))
+        self._log(ntr("Scan completed: {n} ROM set in {folder}", "Scan completed: {n} ROM sets in {folder}",
+                      len(setnames)).format(n=len(setnames), folder=rom_dir))
+
+    def _game_changed(self, current: QListWidgetItem | None, _previous: QListWidgetItem | None) -> None:
+        self.selected_game = current.data(Qt.ItemDataRole.UserRole) if current else None
+        self._populate_sessions()
+        profile = self.profiles.get(self.selected_game or "")
+        draft = self.profile_drafts.get(self.selected_game or "")
+        settings = profile or draft or {}
+        self.frame_count.setValue(settings.get("capture_frames", 12000))
+        self._update_game_controls()
+        self._refresh_results()
+
+    def _refresh_results(self, force: bool = False) -> None:
+        """Load the Audio / Sprite tab of the selected game when it is shown (lazily: big sheets take time)."""
+        if not hasattr(self, "result_tabs"):
+            return
+        panel = self.result_tabs.currentWidget()
+        if panel not in (self.audio_panel, self.sprite_panel):
+            return
+        value = self.output_path.text().strip()
+        root = Path(value) if value else ROOT / "output"
+        game = self.selected_game
+        key = (game, str(root))
+        if not force and self._results_loaded_for.get(id(panel)) == key:
+            return
+        self._results_loaded_for[id(panel)] = key
+        if panel is self.audio_panel:
+            self.audio_panel.load(
+                root / game / "audio" if game else None,
+                game_data.find_game_file(game, game_data.TRACKS_FILE, ROOT) if game else None,
+            )
+        else:
+            self.sprite_panel.load(root / game / "sprites" if game else None)
+
+    def _sessions_changed(self, _item: QTreeWidgetItem, column: int = 0) -> None:
+        if column == 0:
+            self._set_actions_enabled(True)
+
+    def _session_items(self) -> list[QTreeWidgetItem]:
+        return [self.sessions.topLevelItem(index) for index in range(self.sessions.topLevelItemCount())]
+
+    def _populate_sessions(self, select_name: str | None = None) -> None:
+        self.sessions.blockSignals(True)
+        self.sessions.setSortingEnabled(False)
+        try:
+            self._fill_sessions(select_name)
+        finally:
+            self.sessions.setSortingEnabled(True)
+            self.sessions.blockSignals(False)
+        for column in range(len(SESSION_COLUMNS) - 1):
+            self.sessions.resizeColumnToContents(column)
+
+    def _fill_sessions(self, select_name: str | None) -> None:
+        self.sessions.clear()
+        if not self.selected_game:
+            return
+        found = []
+        sessions_dir = ROOT / "sessions"
+        if sessions_dir.is_dir():
+            for path in sessions_dir.iterdir():
+                manifest_path = path / "manifest.json"
+                if not manifest_path.is_file():
+                    continue
+                try:
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(manifest, dict) and manifest.get("setname") == self.selected_game:
+                    found.append((manifest_path.stat().st_mtime, path, manifest))
+        found.sort(reverse=True)
+        for modified, path, manifest in found:
+            item = SessionItem()
+            item.setData(0, Qt.ItemDataRole.UserRole, str(path))
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(
+                0,
+                Qt.CheckState.Checked
+                if (select_name and path.name == select_name)
+                or (not select_name and not self.sessions.topLevelItemCount())
+                else Qt.CheckState.Unchecked,
+            )
+            item.setText(0, path.name)
+            item.setText(1, datetime.fromtimestamp(modified).strftime("%Y-%m-%d %H:%M"))
+            item.setData(1, SORT_ROLE, modified)
+            item.setText(2, session_kind(path.name))
+            frames = manifest.get("frames")
+            if isinstance(frames, int):
+                item.setText(3, f"{frames:,}")
+                item.setData(3, SORT_ROLE, frames)
+            try:
+                size = directory_size(path)
+            except OSError:
+                size = 0
+            item.setText(4, format_size(size))
+            item.setData(4, SORT_ROLE, size)
+            # tours log the levels they reach; recorded games have only the per-frame level read
+            levels = tour_levels(path) or read_levels(path, profile_max_level(self._effective_profile(self.selected_game)))
+            item.setText(5, ", ".join(str(level) for level in sorted(levels)))
+            item.setData(5, SORT_ROLE, len(levels))
+            for column in (3, 4, 5):
+                item.setTextAlignment(column, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self._update_session_item(item, path)
+            self.sessions.addTopLevelItem(item)
+        self.sessions.sortByColumn(1, Qt.SortOrder.DescendingOrder)
+
+    def _update_game_controls(self) -> None:
+        profile = self.profiles.get(self.selected_game or "")
+        draft = self.profile_drafts.get(self.selected_game or "")
+        supported = profile is not None
+        if self.selected_game and draft and not supported:
+            rom_status = (
+                tr("verified")
+                if draft.get("rom_status") == "verified"
+                else tr("incomplete or not verified")
+            )
+            summary = tr("{title} ({setname})\nDraft profile: the hardware support is still to be configured.\n"
+                         "MAME ROMs: {status}.").format(title=draft['title'], setname=self.selected_game,
+                                                       status=rom_status)
+            analysis = draft.get("hardware_analysis")
+            if isinstance(analysis, dict) and analysis.get("status") == "completed":
+                machine = analysis.get("machine")
+                if isinstance(machine, dict) and machine.get("sourcefile"):
+                    summary += "\n" + tr("MAME driver: {source}.").format(source=machine['sourcefile'])
+                candidates = analysis.get("candidates")
+                if isinstance(candidates, list) and candidates:
+                    names = [
+                        str(candidate.get("name"))
+                        for candidate in candidates
+                        if isinstance(candidate, dict) and candidate.get("name")
+                    ]
+                    summary += "\n" + tr("Standard profiles to try: {names}.").format(names=', '.join(names))
+                    family = self._effective_profile(self.selected_game)
+                    if family and family.get("experimental"):
+                        summary += "\n" + tr(
+                            "Capture and sheets available with the family parameters (experimental): the scene "
+                            "validation in the summary tells whether they also hold for this game."
+                        )
+                else:
+                    family = self._effective_profile(self.selected_game)
+                    if family and family.get("experimental"):
+                        name = next((h.get("name") for h in self.hardware_profiles
+                                     if h.get("id") == family.get("hardware_profile")), family.get("hardware_profile"))
+                        summary += "\n" + tr(
+                            "Family recognised from the driver: {name}. Capture and sheets available with the family "
+                            "parameters (experimental)."
+                        ).format(name=name)
+                    else:
+                        summary += "\n" + tr("No matching standard hardware profile.")
+                inventory = analysis.get("inventory")
+                if isinstance(inventory, dict):
+                    summary += "\n" + tr("Inventory: {regions} regions, {shares} shares, {devices} devices.").format(
+                        regions=inventory.get('regions', 0), shares=inventory.get('shares', 0),
+                        devices=inventory.get('devices', 0))
+                report_path = analysis.get("report_path")
+                if report_path:
+                    summary += "\n" + tr("Report: {path}").format(path=report_path)
+            self.game_summary.setText(summary)
+        elif self.selected_game and not supported:
+            self.game_summary.setText(
+                tr("ROM set: {setname}\nNo extraction profile available at the moment.").format(
+                    setname=self.selected_game)
+            )
+        elif profile:
+            audio_status, _, _ = self._audio_report_status(self.selected_game or "")
+            audio = tr("available") + f" ({audio_status})" if profile.get('audio') else tr("not available")
+            self.game_summary.setText(
+                tr("{title} ({setname})\nGraphics extraction: {graphics} · Audio: {audio}").format(
+                    title=profile['title'], setname=profile['setname'], graphics=profile['graphics'], audio=audio)
+            )
+        else:
+            self.game_summary.setText(tr("Select a game."))
+        self._set_actions_enabled(True)
+
+    def _is_cps2_candidate(self, game: str | None) -> bool:
+        if not game:
+            return False
+        analysis = self.profile_drafts.get(game, {}).get("hardware_analysis")
+        if not isinstance(analysis, dict) or analysis.get("status") != "completed":
+            return False
+        candidates = analysis.get("candidates")
+        return isinstance(candidates, list) and any(
+            isinstance(candidate, dict) and candidate.get("id") == "capcom_cps2"
+            for candidate in candidates
+        )
+
+    def _effective_profile(self, game: str | None) -> dict | None:
+        """The game's supported profile or, for a draft with verified ROMs whose hardware analysis matched a
+        family profile carrying an `app_profile` (CPS-2), that family profile marked as experimental."""
+        if not game:
+            return None
+        profile = self.profiles.get(game)
+        if profile is not None:
+            return profile
+        return experimental_family_profile(game, self.profile_drafts.get(game), self.hardware_profiles)
+
+    def _graphics_output_path(self, game: str) -> Path:
+        value = self.output_path.text().strip()
+        root = Path(value) if value else ROOT / "output"
+        return root / game / "sprites"
+
+    def _update_session_item(self, item: QTreeWidgetItem, path: Path) -> None:
+        graphics_column = len(SESSION_COLUMNS) - 1
+        blocked = self.sessions.blockSignals(True)
+        try:
+            label, tooltip = self._session_graphics_status(path)
+            item.setText(graphics_column, label)
+            for column in range(len(SESSION_COLUMNS)):
+                item.setToolTip(column, tooltip)
+        finally:
+            self.sessions.blockSignals(blocked)
+
+    def _session_graphics_status(self, path: Path) -> tuple[str, str]:
+        """(Grafica column text, row tooltip) of a session."""
+        profile = self._effective_profile(self.selected_game)
+        session_line = tr("Session: {name}").format(name=path.name)
+        if not profile:
+            return "", session_line
+        if path in self.active_graphics_sessions:
+            return tr("Processing"), session_line + "\n" + tr("Graphics processing in progress.")
+        result = load_graphics_status(
+            path,
+            profile["graphics"],
+            self._graphics_output_path(self.selected_game or ""),
+        )
+        status = result.get("status", "unreadable")
+        summary = result.get("summary", "")
+        if status == "never":
+            state = tr("not processed")
+        elif status == "completed":
+            state = tr("completed · {summary}").format(summary=summary)
+        elif status == "partial":
+            state = tr("partial · {summary}").format(summary=summary)
+        elif status == "in_progress":
+            state = tr("in progress or not finished")
+        elif status == "failed":
+            state = tr("last attempt failed")
+            previous = result.get("last_success")
+            if isinstance(previous, dict):
+                summary = previous.get("summary", "")
+        else:
+            state = tr("unreadable status")
+        label = tr("Graphics: {state}").format(state=state)
+
+        detail_result = result
+        previous = result.get("last_success")
+        if status == "failed" and isinstance(previous, dict):
+            detail_result = previous
+
+        details = [session_line, label]
+        completed_at = result.get("completed_at") or result.get("started_at")
+        if completed_at:
+            details.append(tr("Last attempt: {date}").format(date=completed_at))
+        if status == "failed" and isinstance(previous, dict) and previous.get("completed_at"):
+            details.append(tr("Last valid result from: {date}").format(date=previous['completed_at']))
+        session_names = detail_result.get("session_names")
+        if isinstance(session_names, list) and session_names:
+            details.append(tr("Sessions in the batch: {names}").format(names=', '.join(session_names)))
+        summary = detail_result.get("summary", summary)
+        if summary:
+            details.append(
+                tr("Last valid result: {summary}").format(summary=summary) if status == "failed"
+                else tr("Result: {summary}").format(summary=summary)
+            )
+        reports = detail_result.get("reports")
+        if isinstance(reports, list) and reports:
+            details.append(tr("Report: {path}").format(path=', '.join(reports)))
+        output = detail_result.get("output")
+        if output:
+            details.append(tr("Output: {path}").format(path=output))
+        error = result.get("error")
+        if error:
+            details.append(tr("Error: {error}").format(error=error))
+        return state[:1].upper() + state[1:], "\n".join(details)
+
+    def _refresh_session_items(self) -> None:
+        for item in self._session_items():
+            self._update_session_item(item, Path(item.data(0, Qt.ItemDataRole.UserRole)))
+
+    def _selected_session_paths(self) -> list[Path]:
+        return [Path(item.data(0, Qt.ItemDataRole.UserRole)) for item in self.sessions.selectedItems()]
+
+    def delete_selected_sessions(self) -> None:
+        paths = self._selected_session_paths()
+        if not paths or self.worker is not None:
+            return
+        sessions_root = (ROOT / "sessions").resolve()
+        sizes = []
+        for path in paths:
+            if path.resolve().parent != sessions_root:
+                QMessageBox.warning(self, tr("Delete sessions"),
+                                    tr("Path outside the sessions folder: {path}").format(path=path))
+                return
+            try:
+                sizes.append(directory_size(path))
+            except OSError:
+                sizes.append(0)
+        names = "\n".join(f"• {path.name} ({format_size(size)})" for path, size in zip(paths, sizes))
+        answer = QMessageBox.question(
+            self,
+            tr("Delete sessions"),
+            ntr("Permanently delete {n} capture session ({size})?", "Permanently delete {n} capture sessions ({size})?",
+                len(paths)).format(n=len(paths), size=format_size(sum(sizes)))
+            + f"\n\n{names}\n\n" + tr("The sheets and audio already generated in the output are not touched."),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        import shutil
+
+        for path in paths:
+            try:
+                shutil.rmtree(path)
+                self._log(tr("Session deleted: {path}").format(path=path))
+            except OSError as exc:
+                self._log(tr("ERROR: cannot delete {path}: {error}").format(path=path, error=exc))
+                QMessageBox.critical(self, tr("Delete sessions"), f"{path.name}: {exc}")
+        self._populate_sessions()
+        self._set_actions_enabled(True)
+
+    def open_selected_session(self) -> None:
+        paths = self._selected_session_paths()
+        if paths:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths[0])))
+
+    def _audio_report_status(self, game: str) -> tuple[str, int | None, Path]:
+        value = self.output_path.text().strip()
+        root = Path(value) if value else ROOT / "output"
+        report_path = root / game / "audio" / "audio_report.json"
+        if not report_path.is_file():
+            return tr("not extracted"), None, report_path
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            return tr("unreadable report: {error}").format(error=exc), None, report_path
+        tracks = report.get("tracks") if isinstance(report, dict) else None
+        if not isinstance(tracks, dict):
+            return tr("invalid report"), None, report_path
+        return ntr("extracted: {n} track", "extracted: {n} tracks", len(tracks)).format(n=len(tracks)), \
+            len(tracks), report_path
+
+    def _set_actions_enabled(self, enabled: bool) -> None:
+        busy = self.worker is not None
+        is_unsupported_game = bool(
+            self.selected_game and self.selected_game not in self.profiles
+        )
+        profile = self._effective_profile(self.selected_game)
+        experimental = bool(profile and profile.get("experimental"))
+        self.create_profile_button.setText(
+            tr("Edit draft profile")
+            if self.selected_game in self.profile_drafts
+            else tr("Create draft profile")
+        )
+        self.create_profile_button.setVisible(is_unsupported_game)
+        self.create_profile_button.setEnabled(is_unsupported_game and not busy)
+        is_draft = bool(is_unsupported_game and self.selected_game in self.profile_drafts)
+        analysis = self.profile_drafts.get(self.selected_game or "", {}).get("hardware_analysis")
+        self.analyze_hardware_button.setText(
+            tr("Repeat hardware analysis")
+            if isinstance(analysis, dict) and analysis.get("status") == "completed"
+            else tr("Analyse hardware")
+        )
+        self.analyze_hardware_button.setVisible(is_draft)
+        self.analyze_hardware_button.setEnabled(is_draft and not busy)
+        record_available = profile is not None
+        self.record_button.setVisible(record_available)
+        self.record_button.setEnabled(enabled and record_available and not busy)
+        self.capture_button.setEnabled(enabled and profile is not None and not busy)
+        if experimental:
+            self.extract_button.setText(tr("Generate {family} sheets (experimental)").format(
+                family=GRAPHICS_LABELS.get(profile['graphics'], profile['graphics'])))
+        else:
+            self.extract_button.setText(tr("Generate sprite sheets"))
+        self.extract_button.setEnabled(
+            enabled
+            and not busy
+            and bool(self._checked_sessions())
+            and profile is not None
+        )
+        self.audio_button.setEnabled(enabled and not busy and profile_has_audio(profile))
+        has_tour = tour_available(profile)
+        self.tour_button.setVisible(has_tour)
+        self.tour_button.setEnabled(enabled and has_tour and not busy)
+        has_selection = bool(self.sessions.selectedItems())
+        self.delete_session_button.setEnabled(has_selection and not busy)
+        self.open_session_button.setEnabled(has_selection)
+        self.scan_button.setEnabled(not busy)
+        self.settings_button.setEnabled(not busy)
+        self.cancel_button.setVisible(busy and getattr(self, "_job_cancellable", True))
+
+    def create_profile_draft(self) -> None:
+        game = self.selected_game
+        if not game or game in self.profiles or self.worker is not None:
+            return
+        try:
+            mame = self._mame_directory()
+            rom_path = self.rom_path.text().strip()
+            if not rom_path:
+                raise ValueError(tr("Select a ROM folder."))
+            rom_dir = Path(rom_path)
+            if not rom_dir.is_dir():
+                raise ValueError(tr("The ROM folder does not exist: {folder}").format(folder=rom_dir))
+            metadata = subprocess.run(
+                [str(mame / "mame.exe"), "-listfull", game],
+                cwd=str(mame),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+                check=False,
+            )
+            if metadata.returncode:
+                raise RuntimeError(metadata.stdout.strip() or tr("MAME returned no metadata."))
+            mame_title = parse_mame_title(metadata.stdout, game)
+            if not mame_title:
+                raise ValueError(tr("MAME does not know the ROM set '{setname}'.").format(setname=game))
+            verification = subprocess.run(
+                [
+                    str(mame / "mame.exe"),
+                    "-rompath",
+                    str(rom_dir),
+                    "-verifyroms",
+                    game,
+                ],
+                cwd=str(mame),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=60,
+                check=False,
+            )
+        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
+            QMessageBox.warning(self, tr("Profile creation"), str(exc))
+            return
+
+        existing = self.profile_drafts.get(game, {})
+        title, accepted = QInputDialog.getText(
+            self,
+            tr("Draft game profile"),
+            tr("Name shown for {setname}:").format(setname=game),
+            text=str(existing.get("title", mame_title)),
+        )
+        if not accepted:
+            return
+        title = title.strip()
+        if not title:
+            QMessageBox.warning(self, tr("Profile creation"), tr("The game name cannot be empty."))
+            return
+
+        verified = romset_is_verified(game, verification.returncode, verification.stdout)
+        rom_note = None
+        if not verified and missing_roms(game, verification.stdout):
+            # only alternative BIOS versions missing (e.g. Neo Geo): MAME boots with the default BIOS
+            try:
+                listxml = subprocess.run(
+                    [str(mame / "mame.exe"), "-listxml", game],
+                    cwd=str(mame), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
+                ).stdout
+                if romset_runs_with_default_bios(game, verification.stdout, listxml):
+                    verified = True
+                    rom_note = tr(
+                        "only {n} ROMs of alternative BIOS versions are missing: the game starts with the default BIOS"
+                    ).format(n=len(missing_roms(game, verification.stdout)))
+            except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+                self._log(tr("Alternative BIOS check failed: {error}").format(error=exc))
+        draft = {
+            **existing,
+            "setname": game,
+            "title": title,
+            "mame_title": mame_title,
+            "status": "draft",
+            "capture_frames": self.frame_count.value(),
+            "rom_status": "verified" if verified else "incomplete",
+            "rom_check": verification.stdout.strip(),
+            **({"rom_note": rom_note} if rom_note else {}),
+            "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }
+        updated_drafts = {**self.profile_drafts, game: draft}
+        try:
+            save_profile_drafts(PROFILE_DRAFTS_FILE, updated_drafts)
+        except OSError as exc:
+            QMessageBox.critical(self, tr("Saving the profile"), str(exc))
+            return
+        self.profile_drafts = updated_drafts
+        item = self.games.currentItem()
+        if item and item.data(Qt.ItemDataRole.UserRole) == game:
+            item.setText(f"{title}  ({game})")
+            item.setIcon(self._status_icon("draft"))
+            item.setData(GAME_STATUS_ROLE, "draft")
+            item.setToolTip(f"{game}: {tr('draft profile')}")
+        self._update_game_controls()
+        self._log(tr("Draft profile saved for {setname}.").format(setname=game))
+        if verified:
+            self.statusBar().showMessage(
+                tr("Draft profile saved for {setname}; ROMs verified").format(setname=game)
+                + (f" ({rom_note})." if rom_note else ".")
+            )
+            if rom_note:
+                self._log(f"{game}: {rom_note}.")
+        else:
+            self.statusBar().showMessage(tr("Draft profile saved for {setname}; ROMs incomplete.").format(setname=game))
+            QMessageBox.warning(
+                self,
+                tr("ROM check"),
+                tr("The draft was saved, but MAME reports missing or invalid ROMs:") + "\n\n"
+                + (verification.stdout.strip() or tr("No details given by MAME.")),
+            )
+
+    def analyze_hardware(self) -> None:
+        game = self.selected_game
+        draft = self.profile_drafts.get(game or "")
+        if not game or not draft or game in self.profiles or self.worker is not None:
+            return
+        if draft.get("rom_status") != "verified":
+            QMessageBox.warning(
+                self,
+                tr("Hardware analysis"),
+                tr("First fix or check the ROMs again by updating the draft."),
+            )
+            return
+        try:
+            mame = self._mame_directory()
+            rom_path = self.rom_path.text().strip()
+            if not rom_path or not Path(rom_path).is_dir():
+                raise ValueError(tr("The ROM folder does not exist: {folder}").format(folder=rom_path))
+            inventory_script = ROOT / "mame_probe" / "inventory.lua"
+            if not inventory_script.is_file():
+                raise FileNotFoundError(tr("MAME probe not found: {path}").format(path=inventory_script))
+            probe_name = (
+                f"{re.sub(r'[^A-Za-z0-9_.-]+', '_', game)}_hardware_probe_"
+                f"{datetime.now():%Y%m%d_%H%M%S_%f}"
+            )
+            probe_dir = ROOT / "sessions" / probe_name
+            probe_dir.mkdir(parents=True, exist_ok=False)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Hardware analysis"), str(exc))
+            return
+
+        rom_dir = Path(rom_path)
+        self._start_job(
+            tr("Hardware analysis of {setname}").format(setname=game),
+            self._hardware_analysis_operation(
+                game,
+                mame,
+                rom_dir,
+                inventory_script,
+                probe_dir,
+            ),
+        )
+
+    def _hardware_analysis_operation(
+        self,
+        game: str,
+        mame: Path,
+        rom_dir: Path,
+        inventory_script: Path,
+        probe_dir: Path,
+    ) -> Operation:
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> object:
+            progress(0, 0, tr("Reading the MAME metadata"))
+            xml_lines: list[str] = []
+            run_process(
+                [str(mame / "mame.exe"), "-listxml", game],
+                mame,
+                log,
+                process_tree_changed=process_tree_changed,
+                output_lines=xml_lines,
+                log_output=False,
+            )
+            machine = parse_mame_machine_xml("\n".join(xml_lines), game)
+            candidates = match_hardware_profiles(machine, self.hardware_profiles)
+
+            progress(0, 0, tr("MAME runtime inventory"))
+            environment = os.environ.copy()
+            environment["SG_OUT"] = probe_dir.as_posix()
+            environment["SG_FRAME"] = "1500"
+            run_process(
+                [
+                    str(mame / "mame.exe"),
+                    "-rompath",
+                    str(rom_dir),
+                    game,
+                    "-skip_gameinfo",
+                    "-autoboot_script",
+                    str(inventory_script),
+                    "-video",
+                    "none",
+                    "-sound",
+                    "none",
+                    "-nothrottle",
+                ],
+                mame,
+                log,
+                process_tree_changed=process_tree_changed,
+                env=environment,
+            )
+            inventory_path = probe_dir / "inventory.txt"
+            inventory_text = inventory_path.read_text(encoding="utf-8")
+            inventory = summarize_mame_inventory(inventory_text)
+            analysis = {
+                "status": "completed",
+                "analyzed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "machine": machine,
+                "candidates": candidates,
+                "inventory": inventory,
+                "inventory_path": str(inventory_path),
+                "report_path": str(probe_dir / "hardware_analysis.json"),
+            }
+            Path(analysis["report_path"]).write_text(
+                json.dumps(analysis, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            log(tr("Inventory saved: {path}").format(path=inventory_path))
+            if candidates:
+                log(tr("Candidate standard profiles: {names}").format(
+                    names=", ".join(candidate["name"] for candidate in candidates)))
+            else:
+                log(tr("No matching standard hardware profile."))
+            return {
+                "kind": "hardware_analysis",
+                "setname": game,
+                "analysis": analysis,
+            }
+
+        return operation
+
+    def _checked_sessions(self) -> list[Path]:
+        return [
+            Path(item.data(0, Qt.ItemDataRole.UserRole))
+            for item in self._session_items()
+            if item.checkState(0) == Qt.CheckState.Checked
+        ]
+
+    def _mame_directory(self) -> Path:
+        path = Path(self.mame_path.text().strip())
+        if not (path / "mame.exe").is_file():
+            raise ValueError(tr("mame.exe not found in {folder}").format(folder=path))
+        return path
+
+    def _output_directory(self) -> Path:
+        value = self.output_path.text().strip()
+        if not value:
+            raise ValueError(tr("Select an output folder."))
+        path = Path(value)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def record_gameplay(self) -> None:
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        if not game or self.worker is not None or profile is None:
+            return
+        try:
+            mame = self._mame_directory()
+            rom_path = Path(self.rom_path.text().strip())
+            if not rom_path.is_dir():
+                raise ValueError(tr("The ROM folder does not exist: {folder}").format(folder=rom_path))
+            inp_dir = mame / "inp"
+            inp_dir.mkdir(parents=True, exist_ok=True)
+            name = f"{game}_play_{datetime.now():%Y%m%d_%H%M%S_%f}"
+            recording_path = inp_dir / f"{name}.inp"
+            session_path = ROOT / "sessions" / name
+            if recording_path.exists() or session_path.exists():
+                raise FileExistsError(tr("A recording or session named {name} already exists.").format(name=name))
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Game recording"), str(exc))
+            return
+
+        cheat_args = self._ask_auto_cheats(profile)
+        if cheat_args is None:
+            return
+
+        controls = tr(
+            "Default MAME controls for player 1:\n"
+            "Arrows = movement · Left Ctrl = button 1 · Left Alt = button 2\n"
+            "5 = insert coin · 1 = Start."
+        ) + "\n"
+        if profile.get("controls_note"):
+            controls += str(profile["controls_note"]) + "\n"       # e.g. what the buttons do in this game
+        controls += tr(
+            "If the keys do not match, open the menu with Tab and check \"Input (this Machine)\"."
+        ) + "\n\n"
+        if cheat_args:
+            level = cheat_args[cheat_args.index("-Level") + 1]
+            controls += tr(
+                "Automatic cheats active: infinite lives and invincibility, starting from level {level}. "
+                "They are reapplied identically in the replay."
+            ).format(level=level) + "\n\n"
+        answer = QMessageBox.question(
+            self,
+            tr("Game recording"),
+            controls
+            + tr("MAME will open in normal mode, without capture.\n"
+                 "Play the game and close MAME with Esc: the app will then replay the recording "
+                 "automatically and capture the session."),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if answer != QMessageBox.StandardButton.Ok:
+            return
+
+        script = str(ROOT / "capture.ps1")
+        common = [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            script,
+            "-Game",
+            game,
+            "-Mame",
+            str(mame),
+            "-RomPath",
+            str(rom_path),
+        ]
+        record_command = [*common, "-Record", name, *cheat_args]
+        try:
+            sampling = capture_sampling_args(profile)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Game recording"), str(exc))
+            return
+        playback_command = [*common, "-Playback", name, "-Name", name, *sampling]
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> str:
+            progress(0, 0, tr("Play in MAME and close it with Esc to start the replay"))
+            run_process(
+                record_command,
+                ROOT,
+                log,
+                process_tree_changed=process_tree_changed,
+            )
+            if not recording_path.is_file() or recording_path.stat().st_size == 0:
+                raise RuntimeError(tr("MAME did not create a valid recording: {path}").format(path=recording_path))
+
+            log(tr("Recording saved: {path}").format(path=recording_path))
+            progress(0, 0, tr("Automatic replay and capture of the session"))
+            run_process(
+                playback_command,
+                ROOT,
+                log,
+                process_tree_changed=process_tree_changed,
+            )
+            manifest_path = session_path / "manifest.json"
+            if not manifest_path.is_file():
+                raise RuntimeError(tr("The replay did not create the manifest: {path}").format(path=manifest_path))
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            frame_count = manifest.get("frames") if isinstance(manifest, dict) else None
+            if not isinstance(frame_count, int) or frame_count <= 0:
+                raise RuntimeError(tr("The captured session contains no frames: {path}").format(path=manifest_path))
+            if manifest.get("setname") != game:
+                raise RuntimeError(tr("The captured session does not belong to the set {setname}.").format(setname=game))
+            frames_path = session_path / "frames.jsonl"
+            if not frames_path.is_file() or frames_path.stat().st_size == 0:
+                raise RuntimeError(tr("The captured session lacks the per-frame data: {path}").format(path=frames_path))
+            check_captured_session(manifest, profile)
+            log(tr("Session captured: {path}").format(path=session_path))
+            return name
+
+        self.pending_session = name
+        self._start_job(tr("Recording and capture of a game of {setname}").format(setname=game), operation)
+
+    def _ask_auto_cheats(self, profile: dict | None) -> list[str] | None:
+        """Ask starting level and plane when the profile has automatic cheats.
+
+        Returns the capture.ps1 arguments ([] = no cheats configured) or None if the user cancelled."""
+        cheats = (profile or {}).get("auto_cheats")
+        if not isinstance(cheats, dict):
+            return []
+        levels = int(cheats.get("levels", 1))
+        level, accepted = QInputDialog.getInt(
+            self,
+            tr("Automatic cheats"),
+            tr("The game will use infinite lives and invincibility, so you can reach every level.\n"
+               "Starting level (1-{levels}):").format(levels=levels),
+            1,
+            1,
+            levels,
+        )
+        if not accepted:
+            return None
+        plane = None
+        planes = cheats.get("planes") or []
+        if planes:
+            choices = [tr("Chosen in the game"), *planes]
+            choice, accepted = QInputDialog.getItem(
+                self, tr("Automatic cheats"), f"{cheats.get('choice_label') or tr('Choice')}:", choices, 0, False
+            )
+            if not accepted:
+                return None
+            plane = choices.index(choice) - 1 if choice in choices[1:] else None
+        try:
+            return auto_cheat_args(profile, level, plane)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Automatic cheats"), str(exc))
+            return None
+
+    def capture_graphics(self) -> None:
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        if not profile:
+            return
+        try:
+            mame = self._mame_directory()
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("MAME configuration"), str(exc))
+            return
+        frames = self.frame_count.value()
+        name = f"{game}_capture_{datetime.now():%Y%m%d_%H%M%S}"
+        command = [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(ROOT / "capture.ps1"),
+            "-Game",
+            game,
+            "-Frames",
+            str(frames),
+            "-Name",
+            name,
+            "-Mame",
+            str(mame),
+        ]
+        rom_path = self.rom_path.text().strip()
+        if rom_path:
+            command.extend(["-RomPath", rom_path])
+        try:
+            command.extend(capture_sampling_args(profile))
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Demo capture"), str(exc))
+            return
+
+        def operation(
+            log: Callable[[str], None],
+            _progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> str:
+            run_process(command, ROOT, log, process_tree_changed=process_tree_changed)
+            session_path = ROOT / "sessions" / name
+            manifest_path = session_path / "manifest.json"
+            if not manifest_path.is_file():
+                raise RuntimeError(tr("The capture did not create the manifest: {path}").format(path=session_path))
+            check_captured_session(json.loads(manifest_path.read_text(encoding="utf-8")), profile)
+            return name
+
+        self.pending_session = name
+        self._start_job(tr("Demo capture (attract mode) of {setname}").format(setname=game), operation)
+
+    def start_tour(self) -> None:
+        """Automatic tour: the game plays itself with the profile's cheats (shmup_tour.lua) and is captured."""
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        if not game or self.worker is not None or not tour_available(profile):
+            return
+        try:
+            mame = self._mame_directory()
+            sampling = capture_sampling_args(profile)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Automatic tour"), str(exc))
+            return
+        cheats = profile.get("auto_cheats") or {}
+        planes = cheats.get("planes") or []
+        plane = None
+        suffix = "auto"
+        if planes:
+            choice, accepted = QInputDialog.getItem(
+                self,
+                tr("Automatic tour"),
+                tr("The game will complete itself with infinite lives and invincibility.") + "\n"
+                + f"{cheats.get('choice_label') or tr('Choice')}:",
+                planes,
+                int(profile["auto_tour"].get("default_choice", 0)),
+                False,
+            )
+            if not accepted:
+                return
+            plane = planes.index(choice)
+            suffix = re.sub(r"[^a-z0-9]+", "", choice.lower()) or str(plane)
+        try:
+            env = tour_environment(profile, plane)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Automatic tour"), str(exc))
+            return
+        name = f"{game}_tour_{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
+        session_path = ROOT / "sessions" / name
+        command = [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(ROOT / "capture.ps1"),
+            "-Game",
+            game,
+            "-Frames",
+            "0",
+            "-Name",
+            name,
+            "-Mame",
+            str(mame),
+            "-Script",
+            str(ROOT / "mame_probe" / "shmup_tour.lua"),
+            *sampling,
+        ]
+        rom_path = self.rom_path.text().strip()
+        if rom_path:
+            command.extend(["-RomPath", rom_path])
+        last_level = int(profile["auto_tour"].get("last_level", 7))
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> str:
+            stop = Event()
+
+            def watch_tour() -> None:
+                reported = None
+                while not stop.wait(2.0):
+                    levels = tour_levels(session_path)
+                    current = levels[-1] if levels else None
+                    if current != reported:
+                        reported = current
+                        label = (tr("level {level} of {last}").format(level=current, last=last_level) if current
+                                 else tr("game starting"))
+                        progress(0, 0, tr("Automatic tour: {state}").format(state=label))
+                        if current:
+                            log(tr("Automatic tour: level {level} reached").format(level=current))
+
+            progress(0, 0, tr("Automatic tour: {state}").format(state=tr("game starting")))
+            watcher = Thread(target=watch_tour, name="tour-progress", daemon=True)
+            watcher.start()
+            try:
+                run_process(command, ROOT, log, process_tree_changed=process_tree_changed, env=env)
+            finally:
+                stop.set()
+                watcher.join()
+            manifest_path = session_path / "manifest.json"
+            if not manifest_path.is_file():
+                raise RuntimeError(tr("The automatic tour did not create the manifest: {path}").format(path=session_path))
+            check_captured_session(json.loads(manifest_path.read_text(encoding="utf-8")), profile)
+            levels = tour_levels(session_path)
+            log(tr("Automatic tour finished: levels {levels}").format(
+                levels=', '.join(map(str, sorted(levels))) or tr("none")))
+            return name
+
+        self.pending_session = name
+        self._start_job(tr("Automatic tour of {setname}").format(setname=game), operation)
+
+    def cancel_job(self) -> None:
+        worker = self.worker
+        if worker is None or not worker.isRunning():
+            return
+        answer = QMessageBox.question(
+            self,
+            tr("Cancel task"),
+            tr("Stop the running task? MAME will be closed and the partial session will stay in the table."),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes or self.worker is not worker:
+            return
+        self.cancel_button.setEnabled(False)
+        self.statusBar().showMessage(tr("Stopping the running task…"))
+        self._log(tr("Cancellation requested."))
+        try:
+            worker.cancel()
+        except OSError as exc:
+            self._log(tr("Cannot stop the MAME processes: {error}").format(error=exc))
+            QMessageBox.critical(self, tr("Cancel task"), str(exc))
+
+    def extract_graphics(self) -> None:
+        game = self.selected_game
+        # supported profile, or CPS-2 family defaults for a verified draft (experimental)
+        profile = self._effective_profile(game)
+        sessions = self._checked_sessions()
+        if not sessions or not profile:
+            return
+        try:
+            output = self._output_directory() / game / "sprites"
+            output.mkdir(parents=True, exist_ok=True)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Output folder"), str(exc))
+            return
+        may_overwrite = []
+        previous_results = {}
+        for path in sessions:
+            result = load_graphics_status(path, profile["graphics"], output)
+            previous_results[path.name] = result
+            if result.get("status") in (
+                "completed", "partial", "in_progress", "failed", "unreadable"
+            ) or result.get("last_success"):
+                may_overwrite.append(path.name)
+        # sheets already published in the output folder from OTHER sessions are replaced as well: say which
+        selected_names = {path.name for path in sessions}
+        other_sources = [name for name in published_sheet_sessions(profile["graphics"], output)
+                         if name not in selected_names]
+        warnings = []
+        if may_overwrite:
+            warnings.append(
+                tr("These sessions already have results or an earlier / incomplete state:") + "\n"
+                + ', '.join(may_overwrite)
+            )
+        if other_sources:
+            warnings.append(
+                tr("The folder {folder} holds sheets generated from other sessions, not selected now:").format(
+                    folder=output) + "\n"
+                + "\n".join(f"• {name}" for name in other_sources)
+                + "\n" + tr("Those sheets will be replaced by the ones of the selected sessions.")
+            )
+        if warnings:
+            answer = QMessageBox.question(
+                self,
+                tr("Overwriting the sheets"),
+                "\n\n".join(warnings) + "\n\n" + tr("Do you want to continue?"),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+
+        self.active_graphics_sessions = set(sessions)
+        self._refresh_session_items()
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> None:
+            session_args = [str(path) for path in sessions]
+            started_at = datetime.now().astimezone().isoformat(timespec="seconds")
+            attempt = {
+                "status": "in_progress",
+                "started_at": started_at,
+                "session_names": [path.name for path in sessions],
+                "output": str(output),
+            }
+            save_graphics_attempt(sessions, attempt, previous_results)
+            try:
+                if profile["graphics"] == "m4":
+                    args = ["m4", *session_args, "--out", str(output)]
+                    observed = game_data.find_game_file(game, "observed_legacy.json", ROOT)
+                    if observed is not None:
+                        args.extend(["--observed", str(observed)])
+                    self._run_pysg(args, log, progress, process_tree_changed)
+                    self._run_pysg(["tilemaps", *session_args, "--out", str(output)], log, progress,
+                                   process_tree_changed)
+                elif profile["graphics"] == "bublbobl":
+                    self._run_pysg(["bublbobl", *session_args, "--out", str(output)], log, progress,
+                                   process_tree_changed)
+                elif profile["graphics"] == "konami88":
+                    if len(sessions) != 1:
+                        raise ValueError(tr("For '88 Games select a single capture session."))
+                    self._run_pysg(["88games", str(sessions[0]), "--out", str(output)], log, progress,
+                                   process_tree_changed)
+                elif profile["graphics"] == "cps2":
+                    # output = <root>\<set>\sprites: cps2 works in sprites\work\<batch> and publishes there
+                    self._run_pysg(cps2_extraction_args(profile, sessions, output.parent.parent), log, progress,
+                                   process_tree_changed)
+                elif profile["graphics"] == "neogeo":
+                    self._run_pysg(neogeo_extraction_args(profile, sessions, output.parent.parent), log, progress,
+                                   process_tree_changed)
+                else:
+                    raise ValueError(tr("Graphics command not configured: {graphics}").format(graphics=profile['graphics']))
+                result = collect_graphics_result(
+                    profile["graphics"],
+                    output,
+                    [path.name for path in sessions],
+                )
+                completed_attempt = {
+                    **attempt,
+                    **result,
+                    "status": "completed",
+                    "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                }
+                save_graphics_attempt(sessions, completed_attempt)
+            except (Exception, SystemExit) as exc:
+                failed_attempt = {
+                    **attempt,
+                    "status": "failed",
+                    "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "error": str(exc),
+                }
+                save_graphics_attempt(sessions, failed_attempt)
+                raise
+            return None
+
+        family = GRAPHICS_LABELS.get(profile["graphics"], profile["graphics"])
+        label = (tr("Experimental {family} graphics generation of {setname}") if profile.get("experimental")
+                 else tr("Graphics generation of {setname}")).format(family=family, setname=game)
+        # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
+        self._start_job(label, operation)
+
+    def extract_audio(self) -> None:
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        if not profile_has_audio(profile):
+            return
+        from .cps2_audio import audio_config_exists
+
+        # the game folder that holds the sound test configuration (local/<set> or games/<set>); new: local/<set>
+        sound_config = (game_data.find_game_file(game, game_data.SOUND_PS1_FILE, ROOT)
+                        or game_data.find_game_file(game, game_data.SOUND_JSON_FILE, ROOT))
+        game_dir = sound_config.parent if sound_config else game_data.local_game_dir(game, ROOT)
+        setup = AUDIO_SETUP.get(str(profile.get("audio_auto")))
+        auto_setup = setup is not None and not audio_config_exists(game_dir)
+        try:
+            mame = self._mame_directory()
+            output = self._output_directory() / game / "audio"
+            m1_root = Path(self.m1_path.text().strip())
+            if auto_setup and not (m1_root / "lists" / "en").is_dir():
+                raise ValueError(
+                    tr("Configuring the {family} audio needs the BridgeM1 folder (with m1.xml and lists\\en):").format(
+                        family=setup[1]) + f"\n{m1_root}"
+                )
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Configuration"), str(exc))
+            return
+        draft = self.profile_drafts.get(game) or {}
+        machine = (draft.get("hardware_analysis") or {}).get("machine") or {}
+        parent = machine.get("cloneof") if isinstance(machine, dict) else None
+        audio_status, _, audio_report = self._audio_report_status(game)
+        if audio_report.is_file():
+            answer = QMessageBox.question(
+                self,
+                tr("Audio already extracted"),
+                tr("An audio report already exists ({status}).\n"
+                   "A new extraction will update the existing WAVs. Do you want to continue?").format(status=audio_status),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        raw_name = f"{game}_audio_{datetime.now():%Y%m%d_%H%M%S}"
+        command = [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(ROOT / "soundtest.ps1"),
+            "-Game",
+            game,
+            "-Name",
+            raw_name,
+            "-Mame",
+            str(mame),
+        ]
+        rom_path = self.rom_path.text().strip()
+        if rom_path:
+            command.extend(["-RomPath", rom_path])
+        raw_dir = ROOT / "sessions" / raw_name
+        track_file = game_dir / game_data.TRACKS_FILE
+
+        def count_tracks() -> int:
+            total = sum(
+                1 for line in track_file.read_text(encoding="utf-8").splitlines()
+                if line.strip() and line.count("|") >= 2
+            )
+            if not total:
+                raise ValueError(tr("No valid track in: {path}").format(path=track_file))
+            return total
+
+        if not auto_setup:
+            try:
+                count_tracks()
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, tr("Track list"), str(exc))
+                return
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> None:
+            if auto_setup:
+                progress(0, 0, tr("{family} audio configuration (M1 track list)").format(family=setup[1]))
+                arguments = [setup[0], game, "--m1", str(m1_root), "--dir", str(game_dir)]
+                if parent:
+                    arguments += ["--parent", str(parent)]
+                self._run_pysg(arguments, log, progress, process_tree_changed)
+            track_total = count_tracks()
+            progress(0, track_total, tr("Starting MAME"))
+            run_process(
+                command,
+                ROOT,
+                log,
+                audio_log=raw_dir / "soundtest_log.txt",
+                audio_total=track_total,
+                progress=progress,
+                process_tree_changed=process_tree_changed,
+            )
+            progress(0, 0, tr("Processing the WAVs"))
+            self._run_pysg(["audio", str(raw_dir), str(output)], log, progress, process_tree_changed)
+            if has_scanned_effects(track_file):
+                progress(0, 0, tr("Grouping the sound effects"))
+                self._run_pysg(["sfx-groups", str(output), "--tracks", str(track_file)], log, progress,
+                               process_tree_changed)
+            return None
+
+        self._start_job(tr("Audio extraction of {setname}").format(setname=game), operation)
+
+    @staticmethod
+    def _run_pysg(
+        arguments: list[str],
+        log: Callable[[str], None],
+        progress: ProgressCallback | None = None,
+        process_tree_changed: ProcessTreeCallback | None = None,
+    ) -> None:
+        """Run `python -m pysg <arguments>` in a separate process.
+
+        In-process (a QThread) the CPU-bound extraction held Python's GIL and the window froze for seconds when
+        the user clicked around during a long run; a child process keeps the interface responsive and can be
+        cancelled (its process tree is closed)."""
+        from .progress import parse_progress
+
+        def emit(line: str) -> None:
+            # "@progress done total label" lines drive the progress bar instead of the log
+            parsed = parse_progress(line)
+            if parsed is None:
+                log(line)
+            elif progress is not None:
+                progress(*parsed)
+
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+        output: list[str] = []
+        try:
+            run_process(pysg_command(arguments), ROOT, emit, process_tree_changed=process_tree_changed,
+                        output_lines=output, env=env)
+        except RuntimeError as exc:
+            # the child's own message (SystemExit text or the last traceback line) is more useful than the code
+            details = [line for line in output if line.strip() and parse_progress(line) is None]
+            raise RuntimeError(details[-1] if details else str(exc)) from exc
+
+    def _start_job(
+        self,
+        title: str,
+        operation: Operation,
+        cancellable: bool = True,
+    ) -> None:
+        if self.worker is not None:
+            return
+        self._save_settings()
+        self._job_title = title
+        self._job_cancellable = cancellable
+        self._job_started = time.monotonic()
+        self._job_label = ""
+        self._job_phase = None
+        self._log(tr("Start: {title}").format(title=title))
+        self.statusBar().showMessage(title)
+        self.progress.setRange(0, 0)
+        self.progress.setVisible(True)
+        worker = JobThread(operation)
+        self.worker = worker
+        self._job_clock.start()
+        self._set_actions_enabled(False)
+        worker.log_line.connect(self._log)
+        worker.progress.connect(self._job_progress)
+        worker.completed.connect(self._job_completed)
+        worker.failed.connect(self._job_failed)
+        worker.finished.connect(self._job_finished)
+        worker.start()
+
+    def _job_progress(self, completed: int, total: int, label: str) -> None:
+        """Progress of the running job: a phase is (label, total); the estimated end uses the rate of the
+        current phase (a long command reports several phases, e.g. scenery layers then sprite analysis)."""
+        now = time.monotonic()
+        self._job_label = label
+        if total <= 0:
+            self._job_phase = None
+            self.progress.setRange(0, 0)
+        else:
+            completed = min(max(completed, 0), total)
+            phase = (label.split(" · ")[0], total)     # "Audio tracks · <track>": one phase for all tracks
+            if phase != self._job_phase:
+                self._job_phase = phase
+                self._phase_started = now
+                self._phase_start_done = completed
+            self._phase_done = completed
+            self.progress.setRange(0, total)
+            self.progress.setValue(completed)
+        self._update_job_status()
+
+    @staticmethod
+    def _format_duration(seconds: float) -> str:
+        seconds = max(0, int(round(seconds)))
+        hours, rest = divmod(seconds, 3600)
+        minutes, seconds = divmod(rest, 60)
+        return f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+
+    def job_status_text(self, now: float | None = None) -> str:
+        """'<label> · done/total (p%) · elapsed m:ss · phase ends in m:ss' for the status bar."""
+        now = time.monotonic() if now is None else now
+        parts = [self._job_label or getattr(self, "_job_title", "")]
+        if self._job_phase is not None:
+            total = self._job_phase[1]
+            done = self._phase_done
+            parts.append(f"{done}/{total} ({done * 100 // total}%)")
+        parts.append(tr("elapsed {time}").format(time=self._format_duration(now - self._job_started)))
+        if self._job_phase is not None:
+            advanced = self._phase_done - self._phase_start_done
+            phase_elapsed = now - self._phase_started
+            if advanced > 0 and phase_elapsed >= 2:
+                remaining = (self._job_phase[1] - self._phase_done) * phase_elapsed / advanced
+                parts.append(tr("phase ends in {time}").format(time=self._format_duration(remaining)))
+        return " · ".join(part for part in parts if part)
+
+    def _update_job_status(self) -> None:
+        if self.worker is None:
+            return
+        # the text goes only in the status bar message: the Windows 11 style draws a progress bar's own text beside
+        # the bar, so the same line appeared twice
+        self.statusBar().showMessage(self.job_status_text())
+
+    def _job_completed(self, result: object) -> None:
+        self._log(tr("Task completed."))
+        self.statusBar().showMessage(tr("Completed: {title}").format(title=getattr(self, '_job_title', '')))
+        QApplication.alert(self)   # flashes the taskbar button when the window is in background
+        self._results_loaded_for.clear()   # new audio or sheets may exist: reload the tabs when shown
+        self._refresh_results()
+        if isinstance(result, dict) and result.get("kind") == "hardware_analysis":
+            game = result.get("setname")
+            analysis = result.get("analysis")
+            if not isinstance(game, str) or not isinstance(analysis, dict):
+                QMessageBox.critical(
+                    self,
+                    tr("Hardware analysis"),
+                    tr("The result of the hardware analysis is not valid."),
+                )
+            elif game not in self.profile_drafts:
+                QMessageBox.critical(
+                    self,
+                    tr("Hardware analysis"),
+                    tr("No draft found for the set {setname}.").format(setname=game),
+                )
+            else:
+                updated_drafts = {
+                    **self.profile_drafts,
+                    game: {**self.profile_drafts[game], "hardware_analysis": analysis},
+                }
+                try:
+                    save_profile_drafts(PROFILE_DRAFTS_FILE, updated_drafts)
+                except OSError as exc:
+                    QMessageBox.critical(self, tr("Saving the analysis"), str(exc))
+                else:
+                    self.profile_drafts = updated_drafts
+                    self._log(tr("Hardware analysis saved for {setname}.").format(setname=game))
+        self.active_graphics_sessions.clear()
+        if isinstance(result, str):
+            self._populate_sessions(select_name=result)
+        elif self.pending_session:
+            self._populate_sessions(select_name=self.pending_session)
+        self.pending_session = None
+        self._refresh_session_items()
+        self._update_game_controls()
+
+    def _job_failed(self, message: str) -> None:
+        self._log(tr("ERROR: {message}").format(message=message))
+        self.statusBar().showMessage(tr("Task failed"))
+        self.pending_session = None
+        self.active_graphics_sessions.clear()
+        self._refresh_session_items()
+        QApplication.alert(self)
+        self.result_tabs.setCurrentWidget(self.log)
+        QMessageBox.critical(self, tr("Task failed"), message)
+
+    def _job_finished(self) -> None:
+        worker = self.worker
+        if worker is not None and worker.cancel_requested.is_set() and not self._close_requested:
+            self._log(tr("Task cancelled."))
+            self.statusBar().showMessage(tr("Task cancelled"))
+            self.pending_session = None
+            self.active_graphics_sessions.clear()
+            self._populate_sessions()
+        self.cancel_button.setEnabled(True)
+        self._job_clock.stop()
+        elapsed = time.monotonic() - getattr(self, "_job_started", time.monotonic())
+        self._log(tr("Duration: {time}").format(time=self._format_duration(elapsed)))
+        self.worker = None
+        self.progress.setRange(0, 1)
+        self.progress.setValue(0)
+        self.progress.setVisible(False)
+        self._set_actions_enabled(True)
+        if self._close_requested:
+            self._close_requested = False
+            QTimer.singleShot(0, self.close)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        worker = self.worker
+        if worker is not None and worker.isRunning():
+            event.ignore()
+            if not self._close_requested:
+                self._close_requested = True
+                self.statusBar().showMessage(tr("Stopping the running task…"))
+                try:
+                    worker.cancel()
+                except OSError as exc:
+                    self._close_requested = False
+                    self._log(tr("Cannot stop the MAME processes: {error}").format(error=exc))
+                    QMessageBox.critical(self, tr("Closing failed"), str(exc))
+            return
+        event.accept()
+
+    def _log(self, message: str) -> None:
+        self.log.append(message)
+
+    def open_output(self) -> None:
+        try:
+            path = self._output_directory()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Output folder"), str(exc))
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+
+SETTINGS_SCOPE = ("MameSpriteExtractor", "MameSpriteExtractor")
+
+
+def install_language(app: QApplication) -> str:
+    """Language from the settings ("" = the Windows display language) for our texts (gettext) and for Qt's own
+    (standard buttons and dialogs: qtbase_<lang>.qm shipped with PySide6)."""
+    from PySide6.QtCore import QLibraryInfo, QTranslator
+
+    from . import i18n
+
+    chosen = str(QSettings(*SETTINGS_SCOPE).value("language", "") or "")
+    language = i18n.setup(chosen or None)
+    translator = QTranslator(app)
+    if translator.load(f"qtbase_{language}", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(translator)
+    app._sg_translator = translator           # kept alive with the application
+    return language
+
+
+def main() -> None:
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    install_language(app)
+    try:
+        window = MainWindow()
+    except (OSError, ValueError, KeyError) as exc:
+        QMessageBox.critical(None, tr("Startup error"), str(exc))
+        return
+    window.show()
+    sys.exit(app.exec())

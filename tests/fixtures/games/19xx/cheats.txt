@@ -1,0 +1,8 @@
+# 19XX deterministic cheats (from 19xx.xml of the 0.264 MAME cheat collection, Pugsy).
+# Equivalent to cheats.lua (which wins while it is in this folder); this file is the shareable format.
+start 600                 # after the power-on checks
+write 0xFF82EC 0x06       # P1 infinite lives
+write 0xFF8244 0x02       # P1 invincibility
+write 0xFF82F2 0xFF       # ...
+level 0xFF4DD4            # starting level (level - 1, only while it is 0)
+choice 0xFF8247           # plane: 0 Lightning, 1 Sinden, 2 Mosquito

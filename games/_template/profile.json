@@ -1,0 +1,25 @@
+{
+  "setname": "_template",
+  "title": "Titolo del gioco come in MAME",
+  "graphics": "neogeo",
+  "audio": true,
+  "auto_cheats": {
+    "levels": 6,
+    "choice_label": "Arma",
+    "planes": ["Pistola", "Mitragliatrice"]
+  },
+  "auto_tour": {
+    "level_addr": "0x10E3B7",
+    "last_level": 6,
+    "default_choice": 1,
+    "env": {
+      "SG_TOUR_PROGRESS_ADDR": "0x106E98"
+    }
+  },
+  "graphics_options": {
+    "level_read": "level",
+    "level_names": {
+      "7": "ending"
+    }
+  }
+}

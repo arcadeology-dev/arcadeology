@@ -1,0 +1,106 @@
+[
+  {
+    "id": "capcom_cps2",
+    "name": "Capcom CPS-2",
+    "sourcefiles": [
+      "capcom/cps2.cpp"
+    ],
+    "status": "candidate",
+    "supported_sets": [
+      "19xx",
+      "gigawing"
+    ],
+    "probe": {
+      "work_ram": "0xFF0000-0xFFFFFF",
+      "coin": ":IN2|Coin 1",
+      "start": ":IN2|1 Player Start",
+      "fire": ":IN0|P1 Button 1"
+    },
+    "tour_templates": {
+      "shmup": {
+        "description": "Shoot'em up verticale: moneta, Start, conferma dell'aereo con il fuoco, fuoco continuo",
+        "env": {
+          "SG_TOUR_COIN": ":IN2|Coin 1",
+          "SG_TOUR_START": ":IN2|1 Player Start",
+          "SG_TOUR_FIRE": ":IN0|P1 Button 1"
+        }
+      }
+    },
+    "app_profile": {
+      "graphics": "cps2",
+      "capture_frames": 12000,
+      "audio": false,
+      "audio_auto": "cps2_qsound",
+      "capture_sampling": {
+        "every": 60,
+        "phase": 59,
+        "share_every": 5,
+        "share_phase": 3
+      },
+      "auto_tour": {
+        "template": "shmup"
+      },
+      "graphics_options": {
+        "scale": 2,
+        "sample_every": 5,
+        "validate": true
+      }
+    }
+  },
+  {
+    "id": "snk_neogeo",
+    "name": "SNK Neo Geo (MVS)",
+    "sourcefiles": [
+      "neogeo/neogeo.cpp"
+    ],
+    "status": "candidate",
+    "supported_sets": [
+      "mslug"
+    ],
+    "probe": {
+      "work_ram": "0x100000-0x10FFFF",
+      "coin": ":AUDIO_COIN|Coin 1",
+      "start": ":edge:joy:START|1 Player Start",
+      "fire": ":edge:joy:JOY1|P1 A"
+    },
+    "tour_templates": {
+      "run_and_gun": {
+        "description": "Run and gun a scorrimento (verificato su Metal Slug): avanti a destra, fuoco A continuo, salto B e granata C periodici, giri a sinistra; con SG_TOUR_PROGRESS_ADDR del gioco torna indietro quando lo scorrimento si blocca",
+        "env": {
+          "SG_TOUR_COIN": ":AUDIO_COIN|Coin 1",
+          "SG_TOUR_START": ":edge:joy:START|1 Player Start",
+          "SG_TOUR_FIRE": ":edge:joy:JOY1|P1 A",
+          "SG_TOUR_HOLD": ":edge:joy:JOY1|P1 Right",
+          "SG_TOUR_PULSE": ":edge:joy:JOY1|P1 B@90:10,:edge:joy:JOY1|P1 Down@90:30,:edge:joy:JOY1|P1 C@150:10,:edge:joy:JOY1|P1 Up@240:40",
+          "SG_TOUR_TURN": ":edge:joy:JOY1|P1 Left@360:90",
+          "SG_TOUR_STALL_FRAMES": "600"
+        }
+      },
+      "shmup": {
+        "description": "Shoot'em up: moneta, Start, conferma con A, fuoco A continuo",
+        "env": {
+          "SG_TOUR_COIN": ":AUDIO_COIN|Coin 1",
+          "SG_TOUR_START": ":edge:joy:START|1 Player Start",
+          "SG_TOUR_FIRE": ":edge:joy:JOY1|P1 A"
+        }
+      }
+    },
+    "app_profile": {
+      "graphics": "neogeo",
+      "capture_frames": 12000,
+      "audio": false,
+      "audio_auto": "neogeo_latch",
+      "capture_sampling": {
+        "share_every": 5,
+        "share_phase": 4
+      },
+      "auto_tour": {
+        "template": "run_and_gun"
+      },
+      "graphics_options": {
+        "scale": 2,
+        "validate": true
+      }
+    }
+  }
+]

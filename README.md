@@ -1,0 +1,86 @@
+# Arcadeology
+
+**Extract (rip) sprites, backgrounds and music from arcade games running in MAME — Capcom CPS-2 and SNK Neo Geo.**
+A tool for studying and preserving arcade game graphics and audio. Website: [arcadeology.dev](https://arcadeology.dev)
+
+*Versione italiana: [LEGGIMI.md](LEGGIMI.md)*
+
+Arcadeology is a Windows desktop tool that turns what MAME shows into material you can study: **sprite and background
+sheets** and **audio tracks** of arcade games. It does not read the ROMs by itself: MAME runs the game, a capture
+plugin records the video memory frame by frame, and the app rebuilds every sprite exactly as the hardware draws it
+(checked pixel by pixel against MAME's own screenshots).
+
+## What it can do
+
+- **Machine families**: Capcom CPS-2 and SNK Neo Geo (MVS). Any game of these families can be captured and
+  processed with the family settings; a small game profile (level address, cheats) adds sheets split by level and
+  the automatic tour.
+- **Capture**: the attract mode (demo), a game you play and record, or an **automatic tour** that completes the game
+  by itself with infinite lives.
+- **Sprite sheets**: every observed sprite pattern with its colours and variants, one folder per level; background
+  layers; a pixel-exact validation of the rebuilt scene.
+- **Audio**: a sound test drives the game's own sound program and records every track; loops are found and cut to
+  intro + two loops, sound effects are scanned, de-duplicated and grouped for listening.
+- **Interface in English and Italian** (Settings → Language); more languages can be added (see `locale/README.md`).
+
+## Requirements
+
+- Windows 10 or 11.
+- [Python 3.12](https://www.python.org/) (64-bit).
+- [MAME](https://www.mamedev.org/) (tested with 0.282), installed separately.
+- The ROM sets of the games, **which you must own legally** (see below). The tool does not include or download any
+  ROM.
+- Optional: BridgeM1 (the M1 arcade music player front-end) for the track names used by the automatic audio setup.
+
+## Installation
+
+    py -3.12 -m venv .venv
+    .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+Start it with `Arcadeology.cmd` (double click). In **Settings** set the MAME folder, the ROM folder, the output folder
+and, if you have it, the BridgeM1 folder.
+
+## First steps
+
+1. Pick a game in the list (green = supported profile, yellow = draft, grey = not configured yet).
+2. For a game without a profile: **Create draft profile**, then **Analyse hardware**. If the family is recognised,
+   capture and extraction become available.
+3. **Capture → Demo** for a first test, or **Automatic tour** / **Game** for full coverage.
+4. Tick the sessions and press **Generate sprite sheets**; **Extract audio** for the sound.
+5. Results are in the **Audio** and **Sprites** tabs and in the output folder.
+
+## Game profiles and contributions
+
+The families are in `families/`. Profiles of single games go in `games/<set>/` (shared, data only) and your own
+ones in `local/<set>/` (never distributed). How to write and check a profile: `games/README.en.md`.
+
+## Legal notice
+
+- Use this tool **only for personal study and preservation**, with games and ROMs you own legally. You are
+  responsible for how you use it and for what you do with the extracted material.
+- Sprites, backgrounds and music belong to their rights holders (Capcom, SNK and the others). **Do not distribute the
+  extracted material.** The project does not include any of it.
+- This project is not affiliated with or endorsed by Capcom, SNK, the MAME team or any other rights holder. Game and
+  company names are used only to describe compatibility.
+- MAME is a separate program with its own license; it is not part of this package.
+
+## License
+
+Arcadeology is **source available** under the [PolyForm Noncommercial License 1.0.0](LICENSE):
+
+- **free** for personal use, study, research, hobby projects, preservation and non-profit organisations;
+- **commercial use** (companies, paid products or services, remasters and re-releases) needs a separate license from
+  the author: see [COMMERCIAL.md](COMMERCIAL.md).
+
+If Arcadeology helped your project, a mention is always appreciated (a request, not an obligation).
+
+## Contributing
+
+Game profiles, translations and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Contributions need the
+[Contributor License Agreement](CLA.md) (you keep ownership of your work).
+
+## Credits and third-party notices
+
+- Parts of the graphics decoders reimplement the behaviour of MAME drivers (BSD-3-Clause): see
+  `THIRD_PARTY_NOTICES.md`.
+- Cheat addresses come from the MAME cheat collection (Pugsy); sources are cited in each game's `notes.md`.

@@ -1,0 +1,26 @@
+{
+  "setname": "gigawing",
+  "title": "Giga Wing (USA 990222)",
+  "graphics": "cps2",
+  "audio": true,
+  "auto_cheats": {
+    "levels": 7,
+    "choice_label": "Personaggio",
+    "planes": [
+      "Sinnosuke",
+      "Ruby",
+      "Isha",
+      "Stuck"
+    ]
+  },
+  "auto_tour": {
+    "level_addr": "0xFF7341",
+    "last_level": 7
+  },
+  "graphics_options": {
+    "level_read": "level",
+    "level_names": {
+      "8": "tutorial"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "protocol": "qsound",
+  "qs_cmd": "0xC000",
+  "qs_wait": "0x61801E",
+  "qs_wait_max": "3600",
+  "boot": "900",
+  "gap": "60",
+  "stop": "0xFF00",
+  "halt": ":maincpu:scan"
+}

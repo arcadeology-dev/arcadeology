@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcadeology: estrarre sprite e musiche dai giochi arcade in MAME</title>
+<meta name="description" content="Arcadeology è uno strumento gratuito per Windows per studiare i giochi arcade: ricostruisce sprite sheet, fondali e tracce audio dei giochi Capcom CPS-2 e SNK Neo Geo in MAME, verificati pixel per pixel.">
+<link rel="canonical" href="https://arcadeology.dev/it/">
+<link rel="alternate" hreflang="en" href="https://arcadeology.dev/">
+<link rel="alternate" hreflang="it" href="https://arcadeology.dev/it/">
+<link rel="alternate" hreflang="x-default" href="https://arcadeology.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Arcadeology">
+<meta property="og:description" content="Sprite sheet, fondali e musiche dai giochi arcade in MAME. Capcom CPS-2 e SNK Neo Geo.">
+<meta property="og:url" content="https://arcadeology.dev/it/">
+<meta property="og:locale" content="it_IT">
+<meta name="theme-color" content="#0d0f1a">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Vai al contenuto</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="../assets/logo.svg" alt="" width="28" height="28">Arcadeology</a>
+    <nav class="nav" aria-label="Principale">
+      <a href="#how">Come funziona</a>
+      <a href="#features">Funzioni</a>
+      <a href="#screenshots">Schermate</a>
+      <a href="#license">Licenza</a>
+      <a class="lang" href="../" hreflang="en" lang="en" title="English version">EN</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Archeologia arcade per MAME</p>
+      <h1>Sprite, fondali e musiche, <em>esattamente come li disegna l'hardware</em>.</h1>
+      <p class="lead">Arcadeology è uno strumento per Windows che trasforma ciò che MAME mostra in materiale di
+        studio: sprite sheet divisi per livello, strati di fondale e tracce audio dei giochi Capcom CPS-2 e SNK
+        Neo Geo.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/arcadeology-dev/arcadeology/releases/latest">Scarica per Windows</a>
+        <a class="btn btn-ghost" href="https://github.com/arcadeology-dev/arcadeology">Sorgenti su GitHub</a>
+      </div>
+      <p class="meta">Gratis per uso personale, studio e conservazione · Windows 10/11 · MAME e ROM sono tuoi</p>
+    </div>
+    <img class="hero-art" src="../assets/sheet.svg" alt="Esempio di sprite sheet: griglia di caselle con intestazioni esadecimali, fondo trasparente e una casella con cornice rossa" width="504" height="290">
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <h2><span class="tag">Come funziona</span>MAME esegue il gioco. Arcadeology legge ciò che disegna.</h2>
+    <p class="section-intro">Arcadeology non legge le ROM da solo e non emula nulla: lascia l'emulazione a MAME,
+      registra lo stato dell'hardware video e ricostruisce ogni elemento a parte.</p>
+    <div class="steps">
+      <div class="step"><h3>Cattura</h3><p>Un plugin di MAME registra memoria video, palette e schermate fotogramma
+        per fotogramma, durante la demo, durante una tua partita o durante un giro automatico.</p></div>
+      <div class="step"><h3>Ricostruzione</h3><p>Il decoder della famiglia (CPS-2 o Neo Geo) ritrasforma quella
+        memoria in sprite e strati di tile, con i colori e la trasparenza reali.</p></div>
+      <div class="step"><h3>Verifica</h3><p>Ogni scena ricostruita viene confrontata pixel per pixel con la schermata
+        di MAME: gli sheet sono fedeli, non approssimati.</p></div>
+    </div>
+    <div class="proof">
+      <div class="stat"><b>100%</b><span>dei pixel coincidenti su 1.532 schermate di un gioco CPS-2 completo</span></div>
+      <div class="stat"><b>99,96%</b><span>della scena su Neo Geo (il resto è temporizzazione del raster, non decodifica)</span></div>
+      <div class="stat"><b>RGBA</b><span>PNG con trasparenza reale, pronti per lo studio</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2><span class="tag">Funzioni</span>Dalla demo al gioco completo</h2>
+    <p class="section-intro">Qualsiasi gioco di una famiglia supportata si cattura con le impostazioni della
+      famiglia. Un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli sheet divisi per livello e il
+      giro automatico.</p>
+    <div class="features">
+      <div class="feature"><h3>Famiglie di macchine</h3><p>Capcom CPS-2 e SNK Neo Geo (MVS). L'hardware del gioco
+        viene riconosciuto dalle informazioni del driver di MAME.</p></div>
+      <div class="feature"><h3>Tre modi di catturare</h3><p>La demo (attract mode), una partita giocata e registrata
+        (rigiocata senza finestra per la cattura) o un giro automatico che completa il gioco da solo.</p></div>
+      <div class="feature"><h3>Sprite sheet per livello</h3><p>Ogni sprite osservato con i suoi colori e le sue
+        varianti, una cartella per livello, più la demo a parte.</p></div>
+      <div class="feature"><h3>Strati di fondale</h3><p>Tilemap e colonne di scenario, disposte in modo che un
+        livello si legga da sinistra a destra.</p></div>
+      <div class="feature"><h3>Audio</h3><p>Un sound test comanda il programma sonoro del gioco: le musiche vengono
+        tagliate a intro + due giri, gli effetti scansionati, senza duplicati e raggruppati.</p></div>
+      <div class="feature"><h3>Copertura onesta</h3><p>Gli elementi mai visti sono in grigio con una cornice rossa e
+        ogni sheet dichiara quanta parte della ROM grafica è stata davvero osservata.</p></div>
+      <div class="feature"><h3>Applicazione desktop</h3><p>Scegli un gioco, cattura, genera. Avanzamento con tempo
+        trascorso e fine stimata; i lavori lunghi si possono annullare e tengono sveglio il PC.</p></div>
+      <div class="feature"><h3>Italiano e inglese</h3><p>L'interfaccia è tradotta con gettext: aggiungere una lingua
+        vuol dire aggiungere un file.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <h2><span class="tag">Schermate</span>L'applicazione</h2>
+    <p class="section-intro">Le immagini mostrano solo lo strumento. Il materiale estratto dai giochi appartiene ai
+      suoi titolari e qui non viene mai pubblicato.</p>
+    <div class="shots">
+      <figure class="shot wide">
+        <div class="frame"><img src="../img/app-main.png" alt="Finestra principale di Arcadeology: lista dei giochi con lo stato, scheda del gioco e tabella delle sessioni" loading="lazy" onerror="this.parentNode.classList.add('missing');this.parentNode.textContent='app-main.png';"></div>
+        <figcaption>Lista dei giochi con lo stato del supporto, azioni di cattura ed estrazione, tabella delle sessioni catturate.</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="../img/app-progress.png" alt="Barra di stato durante la generazione degli sprite sheet con tempo trascorso e fine stimata" loading="lazy" onerror="this.parentNode.classList.add('missing');this.parentNode.textContent='app-progress.png';"></div>
+        <figcaption>I lavori lunghi mostrano fase, tempo trascorso e fine stimata, e si possono annullare.</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="../img/app-settings.png" alt="Finestra Impostazioni con le cartelle di MAME, ROM, output e BridgeM1 e la lingua dell'interfaccia" loading="lazy" onerror="this.parentNode.classList.add('missing');this.parentNode.textContent='app-settings.png';"></div>
+        <figcaption>Un'unica finestra di impostazioni: cartelle di MAME, ROM e output, lingua dell'interfaccia.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap two-col">
+    <div>
+      <h2><span class="tag">Per iniziare</span>Cosa serve</h2>
+      <ul class="checks">
+        <li>Windows 10 o 11</li>
+        <li><a href="https://www.python.org/">Python 3.12</a> (64 bit)</li>
+        <li><a href="https://www.mamedev.org/">MAME</a>, installato a parte (provato con la 0.282)</li>
+        <li>I ROM set dei giochi, <strong>che devi possedere legalmente</strong>. Arcadeology non include né scarica
+          alcuna ROM.</li>
+        <li>Facoltativo: BridgeM1, per i nomi dei brani usati dalla configurazione audio automatica</li>
+      </ul>
+    </div>
+    <div>
+      <h2><span class="tag">Installazione</span>Due comandi</h2>
+      <pre>py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt</pre>
+      <p>Poi doppio clic su <code>Arcadeology.cmd</code> e imposta le cartelle in <strong>Impostazioni</strong>. La
+        guida completa è nel <a href="https://github.com/arcadeology-dev/arcadeology/blob/main/LEGGIMI.md">LEGGIMI</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="license">
+  <div class="wrap">
+    <h2><span class="tag">Licenza</span>Libero per lo studio, con licenza per le aziende</h2>
+    <p class="section-intro">Arcadeology è a sorgente disponibile con la
+      <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial License 1.0.0</a>.</p>
+    <div class="license-cards">
+      <div class="card free">
+        <h3>Gratis, senza permesso</h3>
+        <p>Uso personale, studio, ricerca, hobby, conservazione, scuole, università, enti senza scopo di lucro ed
+          enti pubblici.</p>
+      </div>
+      <div class="card paid">
+        <h3>Licenza commerciale</h3>
+        <p>Aziende che usano lo strumento per lavoro (remaster, riedizioni, raccolte, materiale promozionale),
+          prodotti o servizi a pagamento basati su di esso. Scrivi a
+          <a href="mailto:licensing@arcadeology.dev">licensing@arcadeology.dev</a>.</p>
+      </div>
+    </div>
+    <p style="margin-top:24px;color:var(--muted)">Non sai se il tuo uso è commerciale? Chiedi prima di usarlo. Se
+      Arcadeology ti è stato utile, una citazione è sempre gradita.</p>
+  </div>
+</section>
+
+<section id="contribute">
+  <div class="wrap two-col">
+    <div>
+      <h2><span class="tag">Contribuire</span>Profili, traduzioni, codice</h2>
+      <p>I profili di gioco sono solo dati (indirizzo del livello, cheat dichiarativi, note) e si controllano con
+        <code>pysg check-game</code> prima di condividerli. Le traduzioni sono un file gettext per lingua.</p>
+      <p>I contributi richiedono il <a href="https://github.com/arcadeology-dev/arcadeology/blob/main/CLA.md">Contributor
+        License Agreement</a>: il tuo lavoro resta tuo.</p>
+    </div>
+    <div class="notice">
+      <p><strong>Avvertenze legali.</strong> Usa Arcadeology solo per studio personale e conservazione, con giochi e
+        ROM che possiedi legalmente. Sprite, fondali e musiche appartengono ai loro titolari: non distribuire il
+        materiale estratto. Questo progetto non è affiliato né approvato da Capcom, SNK, dal team di MAME o da altri
+        titolari di diritti; i loro nomi servono solo a indicare la compatibilità. MAME è un programma separato con
+        la sua licenza.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>© 2026 Francesco Donnarumma · Arcadeology</p>
+    <p><a href="https://github.com/arcadeology-dev/arcadeology">GitHub</a> · <a href="mailto:info@arcadeology.dev">info@arcadeology.dev</a> · <a href="../" hreflang="en">English</a></p>
+  </div>
+</footer>
+</body>
+</html>

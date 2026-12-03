@@ -1,0 +1,10 @@
+{
+  "plugin": {
+    "name": "spritegrab",
+    "description": "Raw capture of regions, video memory and palettes for Arcadeology",
+    "version": "0.1.0",
+    "author": "Arcadeology",
+    "type": "plugin",
+    "start": "false"
+  }
+}

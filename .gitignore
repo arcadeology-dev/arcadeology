@@ -1,0 +1,21 @@
+# --- never published: the user's data and anything from the games ---
+local/
+sessions/
+output/
+share/
+dist/
+mame_probe/cps2_inventory_*/
+
+# study probes of single games (they use the author's local profiles)
+mame_probe/bublbobl_*.lua
+mame_probe/gng_*.lua
+mame_probe/combo_cheat_objscan.lua
+
+# internal development notes
+CLAUDE.md
+
+# --- generated ---
+locale/*/LC_MESSAGES/*.mo
+.venv/
+__pycache__/
+*.pyc

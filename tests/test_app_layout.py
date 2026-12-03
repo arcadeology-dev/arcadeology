@@ -1,0 +1,265 @@
+import environment  # noqa: F401  (Italian texts, fixture game profiles: see tests/environment.py)
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from pysg import app
+
+
+class TourHelperTests(unittest.TestCase):
+    def test_tour_environment_comes_from_the_profile(self):
+        profile = {"setname": "gigawing", "auto_tour": {"level_addr": "0xFF7341", "last_level": 7, "static_seconds": 20}}
+        env = app.tour_environment(profile, 2, base={"PATH": "x"})
+        self.assertEqual(env["SG_TOUR_LEVEL_ADDR"], "0xFF7341")
+        self.assertEqual(env["SG_TOUR_LAST"], "7")
+        self.assertEqual(env["SG_TOUR_STATIC_SECONDS"], "20")
+        self.assertEqual(env["SG_PLANE"], "2")
+        self.assertEqual(env["SG_LEVEL"], "0")
+        self.assertEqual(env["PATH"], "x")
+        self.assertNotIn("SG_TOUR_END_SECONDS", env)
+        self.assertEqual(app.tour_environment(profile, None, base={})["SG_PLANE"], "")
+
+    def test_levels_of_a_recorded_game_come_from_the_level_read(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            session = Path(temp_dir)
+            (session / "manifest.json").write_text(json.dumps({"frame_reads": [
+                {"tag": "level", "cpu": ":maincpu", "start": 1, "size": 1, "file": "read_level.bin"}]}),
+                encoding="utf-8")
+            # boot garbage (183), attract on level 1 for 6 s, level 3 for 10 min, level 4 for 4 s
+            data = bytes([183]) * 209 + bytes([0]) * 363 + bytes([2]) * 38000 + bytes([3]) * 280
+            (session / "read_level.bin").write_bytes(data)
+            self.assertEqual(app.read_levels(session, 7), [3])
+            self.assertEqual(app.read_levels(session, 7, min_frames=100), [1, 3, 4])
+            self.assertEqual(app.read_levels(session, None, min_frames=100), [1, 3, 4, 184])
+        self.assertEqual(app.profile_max_level(app.load_profiles()["gigawing"]), 8)
+        self.assertEqual(app.read_levels(Path("missing-session"), 7), [])
+
+    def test_published_sheet_sessions_come_from_the_report(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir)
+            self.assertEqual(app.published_sheet_sessions("neogeo", output), [])
+            (output / "neogeo_report.json").write_text(json.dumps(
+                {"sessions": [{"session": "mslug_tour_old"}, {"session": "mslug_play_old"}]}), encoding="utf-8")
+            self.assertEqual(app.published_sheet_sessions("neogeo", output), ["mslug_tour_old", "mslug_play_old"])
+            self.assertEqual(app.published_sheet_sessions("cps2", output), [])
+
+    def test_tour_environment_requires_a_level_address(self):
+        with self.assertRaises(ValueError):
+            app.tour_environment({"setname": "x"}, None, base={})
+
+    def test_tour_environment_passes_board_specific_settings(self):
+        profile = app.load_profiles()["mslug"]
+        env = app.tour_environment(profile, profile["auto_tour"]["default_choice"], base={})
+        self.assertEqual(env["SG_TOUR_LEVEL_ADDR"], "0x10E3B7")
+        self.assertEqual(env["SG_TOUR_LAST"], "6")
+        self.assertEqual(env["SG_TOUR_FIRE"], ":edge:joy:JOY1|P1 A")
+        self.assertEqual(env["SG_TOUR_PROGRESS_ADDR"], "0x106E98")
+        self.assertEqual(env["SG_PLANE"], "4")              # heavy machine gun
+        with self.assertRaises(ValueError):
+            app.tour_environment({"auto_tour": {"level_addr": "1", "env": {"PATH": "x"}}}, None, base={})
+
+    def test_supported_cps2_profiles_have_a_tour(self):
+        profiles = app.load_profiles()
+        self.assertEqual(profiles["19xx"]["auto_tour"]["level_addr"], "0xFF4DD4")
+        self.assertEqual(profiles["gigawing"]["auto_tour"]["level_addr"], "0xFF7341")
+
+    def test_tour_levels_and_session_kind(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            session = Path(temp_dir)
+            self.assertEqual(app.tour_levels(session), [])
+            (session / "tour_log.txt").write_text(
+                "gigawing tour: level byte 0xFF7341\n"
+                "level value 7 (level 8) from frame 1736\n"
+                "level value 0 (level 1) from frame 3745\n"
+                "level value 1 (level 2) from frame 16260\n"
+                "level value 0 (level 1) from frame 20000\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(app.tour_levels(session), [8, 1, 2])
+        self.assertEqual(app.session_kind("gigawing_tour_ruby"), "Giro automatico")
+        self.assertEqual(app.session_kind("19xx_play_20261130_101010_1"), "Partita")
+        self.assertEqual(app.session_kind("19xx_capture_20261130_101010"), "Demo")
+        self.assertEqual(app.session_kind("bankprobe"), "Altro")
+        self.assertEqual(app.format_size(3 << 29), "1.50 GB")
+        self.assertEqual(app.format_size(5 << 20), "5 MB")
+
+
+class MainWindowLayoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        cls.qt_app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.project = self.root / "project"
+        self.mame = self.root / "mame"
+        self.roms = self.root / "roms"
+        for path in (self.project / "sessions", self.mame, self.roms):
+            path.mkdir(parents=True)
+        (self.mame / "mame.exe").touch()
+        for name in ("gigawing", "19xx", "pacman"):
+            (self.roms / f"{name}.zip").touch()
+        patches = [
+            patch("pysg.app.ROOT", self.project),
+            patch("pysg.app.PROFILE_DRAFTS_FILE", self.root / "drafts.json"),
+            patch.object(app.MainWindow, "_save_settings"),
+            patch.object(app.MainWindow, "_load_settings", lambda window: self._settings(window)),
+        ]
+        for item in patches:
+            item.start()
+            self.addCleanup(item.stop)
+        self.addCleanup(self.temp.cleanup)
+
+    def _settings(self, window):
+        window.mame_path.setText(str(self.mame))
+        window.rom_path.setText(str(self.roms))
+        window.output_path.setText(str(self.root / "output"))
+        window.m1_path.setText(str(self.root / "m1"))
+
+    def _session(self, name, frames, setname="gigawing", tour_log=None):
+        path = self.project / "sessions" / name
+        path.mkdir()
+        (path / "manifest.json").write_text(json.dumps({"setname": setname, "frames": frames}), encoding="utf-8")
+        if tour_log:
+            (path / "tour_log.txt").write_text(tour_log, encoding="utf-8")
+        return path
+
+    def _window(self):
+        window = app.MainWindow()
+        self.addCleanup(lambda: (window.close(), self.qt_app.processEvents()))
+        return window
+
+    def _select(self, window, setname):
+        for index in range(window.games.count()):
+            if window.games.item(index).data(Qt.ItemDataRole.UserRole) == setname:
+                window.games.setCurrentRow(index)
+                return
+        self.fail(f"{setname} not listed")
+
+    def test_game_list_has_status_and_filters(self):
+        window = self._window()
+        self.assertFalse(window.settings_banner.isVisibleTo(window))
+        statuses = {
+            window.games.item(i).data(Qt.ItemDataRole.UserRole): window.games.item(i).data(app.GAME_STATUS_ROLE)
+            for i in range(window.games.count())
+        }
+        self.assertEqual(statuses, {"19xx": "supported", "gigawing": "supported", "pacman": "unsupported"})
+        window.only_supported.setChecked(True)
+        visible = [window.games.item(i).data(Qt.ItemDataRole.UserRole)
+                   for i in range(window.games.count()) if not window.games.item(i).isHidden()]
+        self.assertEqual(visible, ["19xx", "gigawing"])
+        window.game_search.setText("giga")
+        visible = [window.games.item(i).data(Qt.ItemDataRole.UserRole)
+                   for i in range(window.games.count()) if not window.games.item(i).isHidden()]
+        self.assertEqual(visible, ["gigawing"])
+        self.assertEqual(window.selected_game, "gigawing")   # hidden selection moves to a visible game
+
+    def test_banner_reports_missing_paths(self):
+        window = self._window()
+        window.mame_path.setText(str(self.root / "missing"))
+        window._update_settings_banner()
+        self.assertTrue(window.settings_banner.isVisibleTo(window))
+        self.assertIn("mame.exe", window.settings_banner.text())
+
+    def test_sessions_table_columns_and_delete(self):
+        self._session("gigawing_capture_20261130_211355", 9000)
+        tour = self._session(
+            "gigawing_tour_ruby", 126180,
+            tour_log="level value 0 (level 1) from frame 3745\nlevel value 1 (level 2) from frame 16260\n",
+        )
+        self._session("19xx_capture_x", 10, setname="19xx")
+        window = self._window()
+        self._select(window, "gigawing")
+        self.assertEqual(window.sessions.topLevelItemCount(), 2)
+        rows = {window.sessions.topLevelItem(i).text(0): window.sessions.topLevelItem(i) for i in range(2)}
+        row = rows["gigawing_tour_ruby"]
+        self.assertEqual(row.text(2), "Giro automatico")
+        self.assertEqual(row.text(3), "126,180")
+        self.assertEqual(row.text(5), "1, 2")
+        self.assertEqual(rows["gigawing_capture_20261130_211355"].text(2), "Demo")
+        self.assertFalse(window.delete_session_button.isEnabled())
+        row.setSelected(True)
+        self.assertTrue(window.delete_session_button.isEnabled())
+        with patch("pysg.app.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+            window.delete_selected_sessions()
+        self.assertFalse(tour.exists())
+        self.assertEqual(window.sessions.topLevelItemCount(), 1)
+
+    def test_delete_is_cancelled_without_confirmation(self):
+        path = self._session("gigawing_capture_a", 10)
+        window = self._window()
+        self._select(window, "gigawing")
+        window.sessions.topLevelItem(0).setSelected(True)
+        with patch("pysg.app.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+            window.delete_selected_sessions()
+        self.assertTrue(path.exists())
+
+    def test_tour_button_runs_capture_with_the_tour_script(self):
+        calls = []
+
+        def fake_run_process(command, _cwd, _log, **kwargs):
+            calls.append((command, kwargs.get("env")))
+            name = command[command.index("-Name") + 1]
+            session = self.project / "sessions" / name
+            session.mkdir()
+            (session / "manifest.json").write_text(json.dumps({
+                "setname": "gigawing", "frames": 100,
+                "frame_shares": [{"tag": ":objram1"}, {"tag": ":objram2"}],
+                "sampled_frame_shares": [{"tag": ":gfxram"}, {"tag": ":cps_a_regs"}],
+            }), encoding="utf-8")
+            (session / "tour_log.txt").write_text("level value 0 (level 1) from frame 1\n", encoding="utf-8")
+
+        window = self._window()
+        self._select(window, "gigawing")
+        self.assertTrue(window.tour_button.isEnabled())
+        with (
+            patch("pysg.app.run_process", side_effect=fake_run_process),
+            patch("pysg.app.QInputDialog.getItem", return_value=("Ruby", True)),
+        ):
+            window.start_tour()
+            self.assertTrue(window.cancel_button.isVisibleTo(window))
+            self.assertTrue(window.worker.wait(5000))
+            self.qt_app.processEvents()
+        command, env = calls[0]
+        self.assertTrue(command[command.index("-Script") + 1].endswith("shmup_tour.lua"))
+        self.assertEqual(command[command.index("-Frames") + 1], "0")
+        self.assertIn("-ShareEvery", command)
+        self.assertTrue(command[command.index("-Name") + 1].startswith("gigawing_tour_ruby_"))
+        self.assertEqual(env["SG_TOUR_LEVEL_ADDR"], "0xFF7341")
+        self.assertEqual(env["SG_PLANE"], "1")
+        self.assertEqual(window.sessions.topLevelItem(0).text(2), "Giro automatico")
+        self.assertEqual(window.sessions.topLevelItem(0).checkState(0), Qt.CheckState.Checked)
+        self.assertFalse(window.cancel_button.isVisibleTo(window))
+
+    def test_extraction_asks_before_replacing_sheets_of_other_sessions(self):
+        self._session("gigawing_capture_new", 10)
+        output = self.root / "output" / "gigawing" / "sprites"
+        output.mkdir(parents=True)
+        (output / "cps2_report.json").write_text(json.dumps({"sessions": [{"session": "gigawing_tour_old"}]}),
+                                                 encoding="utf-8")
+        window = self._window()
+        self._select(window, "gigawing")
+        window.sessions.topLevelItem(0).setCheckState(0, Qt.CheckState.Checked)
+        with patch("pysg.app.QMessageBox.question", return_value=QMessageBox.StandardButton.No) as question:
+            window.extract_graphics()
+        self.assertIsNone(window.worker)                        # declined: nothing started
+        text = question.call_args.args[2]
+        self.assertIn("gigawing_tour_old", text)
+        self.assertIn("altre sessioni", text)
+
+    def test_tour_button_hidden_without_tour_profile(self):
+        window = self._window()
+        self._select(window, "pacman")
+        self.assertTrue(window.tour_button.isHidden())
+
+
+if __name__ == "__main__":
+    unittest.main()

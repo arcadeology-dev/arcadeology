@@ -1,0 +1,258 @@
+-- Sound test generico: zittisce il programma principale (patch ROM), poi per ogni traccia invia il codice al registro
+-- del comando sonoro e registra l'uscita audio in WAV.
+-- Env obbligatorie:
+--   SG_TRACKS  file di testo, una riga per traccia: "codice|nome_file.wav|secondi_max"
+--   SG_OUT     cartella di destinazione (percorso assoluto, con /)
+--   SG_CMD     indirizzo del comando sonoro nello spazio della CPU principale (es. 0xfa00)
+--   SG_IRQ     (opz.) indirizzo a cui scrivere per notificare la CPU audio del comando
+-- Env opzionali:
+--   SG_RESET   indirizzo del reset della CPU audio (scritto 0xFF poi 0x00) prima di ogni traccia
+--   SG_INIT    codici inviati 3 frame dopo il reset, separati da virgola
+--   SG_STOP    codici di stop inviati prima di ogni traccia (uno per frame), separati da virgola (es. "0x00")
+--   SG_GAP     frame di attesa tra lo stop e la traccia (default 60)
+--   SG_IDLE    (opz.) valore "nessun comando" scritto il frame dopo ogni comando (es. 0xff per gng)
+--   SG_PATCH   patch ROM "offset:hexbytes[;...]" nella regione :maincpu, applicate dopo SG_BOOT frame
+--   SG_BOOT    frame da attendere prima di iniziare (default 300)
+--   SG_HALT    ottimizzazione: ferma le CPU inutili dopo il boot. "tag:indirizzo:hexbytes[;...]": scrive i byte
+--              (un loop di halt) nello spazio programma della CPU e vi porta il PC. Es. ":subcpu:0xf7f0:f376"
+--   SG_KICK    indirizzi da scrivere a ogni frame (watchdog) se la CPU principale e' ferma, separati da virgola
+--   SG_EARLY   1 = interruzione anticipata: registra a blocchi da SG_CHUNK secondi (default 5) in OUT/chunks/,
+--              rilegge ogni blocco e si ferma su silenzio prolungato o, per le musiche, dopo aver riconosciuto il giro
+--              (registra fino a ~intro + 2 giri + 5 s). Il WAV finale si ricompone con `python -m pysg audio`.
+-- QSound protocol (CPS-1.5/CPS-2), SG_PROTOCOL=qsound: the command goes where the game puts it, in the shared RAM
+-- the audio CPU sees at SG_QS_CMD (default 0xC000; the 68000 sees it at 0x618000, one byte per word): 16-bit code
+-- high byte at SG_QS_CMD, low byte at SG_QS_CMD+1, then 0 at SG_QS_CMD+0x0F (the audio CPU answers 0xFF). The other
+-- parameter bytes are left as the game's last command set them, so SG_QS_WAIT (68000 address of the trigger, e.g.
+-- 0x61801E) makes the test start only after the game has sent its first sound command (or after SG_QS_WAIT_MAX
+-- frames). Codes and stop as in the M1 lists (stop 0xFF00).
+-- SG_HALT ":tag:scan": stops the CPU cleanly on the first "bra *" (0x60FE) of its decrypted opcode space, with
+-- interrupts masked (SR 0x2700): no exception handler runs (CPS-2 cannot execute a loop written in work RAM).
+local OUT = assert(os.getenv("SG_OUT"), "SG_OUT mancante")
+local PROTOCOL = os.getenv("SG_PROTOCOL") or "latch"
+local CMD = PROTOCOL == "latch" and tonumber((assert(os.getenv("SG_CMD"), "SG_CMD mancante"))) or nil
+local IRQ = os.getenv("SG_IRQ") and tonumber(os.getenv("SG_IRQ"))
+local QS_CMD = tonumber(os.getenv("SG_QS_CMD") or "0xC000")
+local QS_WAIT = os.getenv("SG_QS_WAIT") and tonumber(os.getenv("SG_QS_WAIT"))
+local QS_WAIT_MAX = tonumber(os.getenv("SG_QS_WAIT_MAX") or "3600")
+local game_sent_sound = QS_WAIT == nil
+local RESET = os.getenv("SG_RESET") and tonumber(os.getenv("SG_RESET"))
+local function list(env)
+  local t = {}
+  for v in (os.getenv(env) or ""):gmatch("[^,]+") do t[#t + 1] = tonumber(v) end
+  return t
+end
+local INIT, STOP, KICK = list("SG_INIT"), list("SG_STOP"), list("SG_KICK")
+local BOOT = tonumber(os.getenv("SG_BOOT") or "300")
+local GAP = tonumber(os.getenv("SG_GAP") or "60")
+local EARLY = os.getenv("SG_EARLY") == "1"
+local IDLE = os.getenv("SG_IDLE") and tonumber(os.getenv("SG_IDLE"))
+local idle_pending = false
+local function send(v)
+  if PROTOCOL == "qsound" then
+    local audio = manager.machine.devices[":audiocpu"].spaces["program"]
+    audio:write_u8(QS_CMD, (v >> 8) & 0xFF)
+    audio:write_u8(QS_CMD + 1, v & 0xFF)
+    audio:write_u8(QS_CMD + 0x0F, 0x00)
+    return
+  end
+  local space = manager.machine.devices[":maincpu"].spaces["program"]
+  space:write_u8(CMD, v)
+  if IRQ then space:write_u8(IRQ, v) end
+  idle_pending = IDLE ~= nil
+end
+local CHUNK_S = tonumber(os.getenv("SG_CHUNK") or "5")
+local m = manager.machine
+local FPS = 1 / m.screens[":screen"].frame_period
+
+local tracks = {}
+for line in io.lines((assert(os.getenv("SG_TRACKS"), "SG_TRACKS mancante"))) do
+  local code, name, secs = line:match("^%s*([^|]+)|([^|]+)|([^|]+)")
+  if code then tracks[#tracks + 1] = { code = tonumber(code), name = name, max_s = tonumber(secs) } end
+end
+
+local space = m.devices[":maincpu"].spaces["program"]
+local log = assert(io.open(OUT .. "/soundtest_log.txt", "w"))
+local function p(...) log:write(string.format(...) .. "\n"); log:flush() end
+-- wait for the game's own first sound command, so the parameter bytes of the command area hold its values
+wait_tap = nil
+if QS_WAIT then
+  wait_tap = space:install_write_tap(QS_WAIT, QS_WAIT + 1, "sg_qs_wait", function()
+    game_sent_sound = true
+  end)
+end
+p("tracce: %d, fps %.3f, early=%s", #tracks, FPS, tostring(EARLY))
+if EARLY then os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '\\chunks" 2>nul') end
+
+local function patch()
+  local spec = os.getenv("SG_PATCH")
+  if spec then
+    local rom = m.memory.regions[":maincpu"]
+    for item in spec:gmatch("[^;]+") do
+      local off, hex = item:match("^%s*([^:]+):(%x+)%s*$")
+      off = tonumber(off)
+      for i = 0, #hex / 2 - 1 do rom:write_u8(off + i, tonumber(hex:sub(2 * i + 1, 2 * i + 2), 16)) end
+    end
+    p("patch ROM applicate")
+  end
+  local halt = os.getenv("SG_HALT")
+  if halt then
+    for item in halt:gmatch("[^;]+") do
+      local scan_tag = item:match("^%s*(:[^:]+):scan%s*$")
+      if scan_tag then
+        local dev = m.devices[scan_tag]
+        local ops = dev.spaces["opcodes"] or dev.spaces["program"]
+        local loop_at
+        for addr = 0x400, 0x3FFFFE, 2 do
+          if ops:read_u16(addr) == 0x60FE then loop_at = addr; break end
+        end
+        assert(loop_at, "nessun 'bra *' trovato per fermare " .. scan_tag)
+        dev.state["SR"].value = 0x2700
+        dev.state["PC"].value = loop_at
+        p("CPU %s fermata su bra * a 0x%x (SR 0x2700)", scan_tag, loop_at)
+      else
+        local tag, addr, hex = item:match("^%s*(:[^:]+):([^:]+):(%x+)%s*$")
+        addr = tonumber(addr)
+        local dev = m.devices[tag]
+        local sp = dev.spaces["program"]
+        for i = 0, #hex / 2 - 1 do sp:write_u8(addr + i, tonumber(hex:sub(2 * i + 1, 2 * i + 2), 16)) end
+        dev.state["PC"].value = addr
+        p("CPU %s fermata a 0x%x", tag, addr)
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------- analisi dei blocchi (interruzione anticipata)
+local WIN = 0.05
+local env = {}            -- inviluppo RMS (finestre da 50 ms) della traccia corrente
+local function read_chunk(path)
+  local f = io.open(path, "rb")
+  if not f then return end
+  local data = f:read("a"); f:close()
+  local pcm = data:sub(45)
+  local w = math.floor(48000 * WIN)
+  local n = #pcm // 2
+  local fmt = "<" .. string.rep("i2", w)
+  for s = 0, n - w, w do
+    local vals = { string.unpack(fmt, pcm, s * 2 + 1) }
+    local acc = 0
+    for i = 1, w do acc = acc + vals[i] * vals[i] end
+    env[#env + 1] = math.sqrt(acc / w)
+  end
+end
+
+local function corr(a0, b0, len)
+  local sa, sb, saa, sbb, sab = 0, 0, 0, 0, 0
+  for i = 0, len - 1 do
+    local x, y = env[a0 + i], env[b0 + i]
+    sa = sa + x; sb = sb + y; saa = saa + x * x; sbb = sbb + y * y; sab = sab + x * y
+  end
+  local va, vb = saa - sa * sa / len, sbb - sb * sb / len
+  if va <= 1e-6 or vb <= 1e-6 then return 0 end
+  return (sab - sa * sb / len) / math.sqrt(va * vb)
+end
+
+-- cerca un giro: l'ultima finestra di 20 s confrontata con tutte le posizioni precedenti
+local MATCH_W, MIN_LOOP = math.floor(20 / WIN), math.floor(6 / WIN)
+local function detect_loop()
+  local n = #env
+  if n < MATCH_W + MIN_LOOP + 1 then return nil end
+  local b0 = n - MATCH_W + 1
+  local best, bestlag = -1, nil
+  local cands = {}
+  for lag = MIN_LOOP, b0 - 1 do
+    local c = corr(b0 - lag, b0, MATCH_W)
+    cands[#cands + 1] = { c, lag }
+    if c > best then best, bestlag = c, lag end
+  end
+  if best < 0.97 then return nil end
+  local lag = bestlag
+  for _, cl in ipairs(cands) do if cl[1] >= best - 0.01 and cl[2] < lag then lag = cl[2] end end
+  return lag
+end
+
+local function silent_tail(seconds)
+  local k = math.floor(seconds / WIN)
+  if #env < k then return false end
+  for i = #env - k + 1, #env do if env[i] > 40 then return false end end
+  return true
+end
+
+---------------------------------------------------------------- macchina a stati
+local frame, idx, phase, t0, stop_i = 0, 0, "boot", 0, 1
+local chunk_no, chunk_t0, rec_frames, target_frames, loop_found
+
+local function chunk_path(no) return string.format("%s/chunks/%s.part%03d.wav", OUT, tracks[idx].name, no) end
+
+sg_st_sub = emu.add_machine_frame_notifier(function()
+  frame = frame + 1
+  for _, a in ipairs(KICK) do space:write_u8(a, 0) end
+  if idle_pending then space:write_u8(CMD, IDLE); idle_pending = false; return end
+  if phase == "boot" then
+    if game_sent_sound and QS_WAIT and not logged_wait then
+      logged_wait = true; p("primo comando audio del gioco entro il frame %d", frame)
+    end
+    if frame >= BOOT and (game_sent_sound or frame >= QS_WAIT_MAX) then
+      if not game_sent_sound then p("nessun comando audio del gioco entro %d frame: si procede comunque", QS_WAIT_MAX) end
+      if wait_tap then wait_tap:remove(); wait_tap = nil end
+      patch(); phase = "next"
+    end
+    return
+  end
+  if phase == "next" then
+    idx = idx + 1
+    if idx > #tracks then p("fine al frame %d", frame); log:close(); m:exit(); return end
+    if RESET then space:write_u8(RESET, 0xFF); space:write_u8(RESET, 0x00) end
+    phase, t0, stop_i = "init", frame, 1
+    return
+  end
+  if phase == "init" then
+    if stop_i <= #STOP then send(STOP[stop_i]); stop_i = stop_i + 1 end
+    if frame - t0 == 3 then for _, v in ipairs(INIT) do space:write_u8(CMD, v) end end
+    if frame - t0 >= GAP then
+      local tr = tracks[idx]
+      env, chunk_no, loop_found = {}, 0, nil
+      target_frames = math.floor(tr.max_s * FPS)
+      if EARLY then m.sound:start_recording(chunk_path(0)) else m.sound:start_recording(OUT .. "/" .. tr.name) end
+      send(tr.code)
+      phase, t0, chunk_t0 = "rec", frame, frame
+    end
+    return
+  end
+  if phase == "rec" then
+    local tr = tracks[idx]
+    rec_frames = frame - t0
+    local done = rec_frames >= target_frames
+    if EARLY and (frame - chunk_t0 >= math.floor(CHUNK_S * FPS) or done) then
+      m.sound:stop_recording()
+      read_chunk(chunk_path(chunk_no))
+      local secs = #env * WIN
+      if tr.name:match("^music_") then
+        if silent_tail(3.0) then done = true end
+        if not loop_found and secs >= 30 then
+          local lag = detect_loop()
+          if lag then
+            loop_found = lag
+            -- intro <= t - 20 s - giro  =>  servono al massimo t + giro - 15 s; margine 5 s
+            local need_s = secs + lag * WIN - 10
+            target_frames = math.min(target_frames, math.floor(need_s * FPS))
+            p("  giro %.2f s riconosciuto a %.1f s, registro fino a %.1f s", lag * WIN, secs, need_s)
+          end
+        end
+      else
+        if silent_tail(1.0) then done = true end
+      end
+      if frame - t0 >= target_frames then done = true end
+      if not done then
+        chunk_no = chunk_no + 1
+        m.sound:start_recording(chunk_path(chunk_no))
+        chunk_t0 = frame
+      end
+    end
+    if done then
+      if not EARLY then m.sound:stop_recording() end
+      p("traccia %d codice %d -> %s: %.1f s registrati", idx, tr.code, tr.name, (frame - t0) / FPS)
+      phase = "next"
+    end
+  end
+end)
