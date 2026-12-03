@@ -20,12 +20,18 @@ Keep both languages in step: every change to one page goes to the other.
 
 ## Screenshots
 
-PNG files in `img/`, about 1600 px wide, **showing the app only: no sprites, sheets, backgrounds or other material
-extracted from games**. Until a file exists, its frame shows the file name as a placeholder.
+PNG files of the real app window, English in `img/`, Italian in `img/it/`, **showing the app only: no sprites,
+sheets, backgrounds or other material extracted from games**. They are generated with demo data (empty ROM zips,
+the profiles of `tests/fixtures`, demo sessions, a separate settings key: the user's settings are never touched):
 
-- `app-main.png`: main window, wide (16:9), game list + game card + sessions table.
-- `app-progress.png` (16:10): status bar during a sprite sheet generation (phase, elapsed time, estimated end).
-- `app-settings.png` (16:10): the Settings window.
+    .venv\Scripts\python.exe tools\make_demo_screenshots.py --lang en --out docs\img
+    .venv\Scripts\python.exe tools\make_demo_screenshots.py --lang it --out docs\img\it
+
+- `app-main.png`: main window, game list + game card + sessions table.
+- `app-progress.png`: compact window during a sprite sheet generation (phase, elapsed time, estimated end, Cancel).
+- `app-settings.png`: the Settings window over the dimmed main window.
+
+Regenerate them after visible changes to the interface. A missing file shows its name in a placeholder frame.
 
 ## Contacts
 
