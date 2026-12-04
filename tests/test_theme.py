@@ -27,6 +27,9 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(self.app.palette().color(QPalette.ColorRole.Window).name(), colors.window)
             self.assertIn(colors.status_idle, self.app.styleSheet())
             self.assertTrue((ICONS / f"{colors.check}.svg").is_file())
+            self.assertIn(f"background: {colors.primary}", self.app.styleSheet())
+            for chip in ("ok", "draft", "none", "family"):
+                self.assertIn(f'QLabel[chip="{chip}"]', self.app.styleSheet())
         apply_theme(self.app, DEFAULT_THEME)
 
     def test_status_bar_state_property(self):
@@ -35,6 +38,23 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(bar.property("state"), "busy")
         set_status_state(bar, "")
         self.assertEqual(bar.property("state"), "")
+
+
+    def test_activity_icons_take_the_theme_colours(self):
+        from pysg.activity_bar import ActivityBar
+
+        bar = ActivityBar()
+        for key in ("games", "sessions", "sprites", "audio", "log"):
+            bar.add(key, key)
+        bar.add("settings", "settings", kind="action")
+        for colors in THEMES.values():
+            bar.set_colors(colors)
+            for button in bar.buttons.values():
+                self.assertFalse(button.icon().isNull())
+        bar.set_checked("audio", True)
+        self.assertEqual(bar.checked_view(), "audio")
+        bar.set_checked("audio", False)
+        self.assertIsNone(bar.checked_view())
 
 
 if __name__ == "__main__":

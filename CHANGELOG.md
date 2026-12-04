@@ -16,7 +16,11 @@ First public edition.
 - Windows desktop app (PySide6): game list with search and status, game card, sessions table, Settings window,
   Sprites and Audio result tabs, progress with elapsed time and estimated end, Cancel for every long job.
 - Dark theme (default, the colours of the website) and light theme (Settings → Appearance), status bar coloured by
-  state (idle, task running, task failed) with the version number.
+  state (idle, task running, task failed) with the version number. The light theme follows the pictures of the app
+  on the website (white, warm greys, orange accent).
+- Layout in the style of VS Code: activity bar on the left (Games, Sessions, Sprites, Audio, Log, Settings), game
+  list in a side panel that can be resized and hidden (Ctrl+B), game card with title and chips (machine family,
+  status, automatic tour); panel and view are remembered between runs.
 - Machine families **Capcom CPS-2** and **SNK Neo Geo (MVS)**: capture, sprite and background sheets, pixel-exact
   scene validation (100% on 1,532 CPS-2 screenshots, 99.96% on Neo Geo).
 - Capture of the attract mode, of a recorded game (deterministic replay) and **automatic tour** of the whole game.

@@ -13,7 +13,7 @@ from threading import Event, Lock, Thread
 from typing import Callable
 
 from PySide6.QtCore import QSettings, QThread, QTimer, Qt, QUrl, Signal
-from PySide6.QtGui import QCloseEvent, QColor, QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QCloseEvent, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTabWidget,
     QTextEdit,
+    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -50,7 +51,8 @@ from .session_processing import (
 )
 from . import __version__, game_data
 from .i18n import N_, ntr, tr
-from .theme import THEME_LABELS, apply_theme, set_status_state, theme_name
+from .activity_bar import ActivityBar, svg_icon
+from .theme import THEME_LABELS, THEMES, apply_theme, set_status_state, theme_name
 from .keep_awake import keep_awake
 from .process_tree import CREATE_SUSPENDED, ProcessTree
 from .hardware_profiles import (
@@ -341,6 +343,7 @@ def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path)
 
 
 GRAPHICS_LABELS = {"cps2": "CPS-2", "neogeo": "Neo Geo"}
+SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
 SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")))
@@ -616,8 +619,11 @@ class MainWindow(QMainWindow):
         self.scan_roms()
 
     def _build_ui(self) -> None:
+        # VS Code-like frame: activity bar | side panel (game list) | game card and result tabs
         central = QWidget()
-        root_layout = QVBoxLayout(central)
+        outer_layout = QHBoxLayout(central)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.setSpacing(0)
 
         # Paths live in a separate Settings dialog: they are set once
         self.settings_dialog = QDialog(self)
@@ -664,30 +670,36 @@ class MainWindow(QMainWindow):
         for edit in (self.mame_path, self.rom_path, self.output_path, self.m1_path):
             edit.editingFinished.connect(self._update_settings_banner)
 
-        top_row = QHBoxLayout()
-        self.scan_button = QPushButton(tr("Scan ROMs"))
-        self.scan_button.clicked.connect(self.scan_roms)
-        top_row.addWidget(self.scan_button)
-        top_row.addWidget(QLabel(tr("Frames to capture:")))
-        self.frame_count = QSpinBox()
-        self.frame_count.setRange(1, 1_000_000)
-        self.frame_count.setValue(12000)
-        self.frame_count.setToolTip(tr("Length of the demo capture (about 60 frames per second of play)"))
-        top_row.addWidget(self.frame_count)
-        top_row.addStretch(1)
-        self.settings_button = QPushButton(tr("Settings…"))
-        self.settings_button.clicked.connect(self.open_settings)
-        top_row.addWidget(self.settings_button)
-        root_layout.addLayout(top_row)
-        self.settings_banner = QLabel("")
-        self.settings_banner.setWordWrap(True)
-        self.settings_banner.setObjectName("settingsBanner")   # colours from the theme (pysg/theme.py)
-        self.settings_banner.setVisible(False)
-        root_layout.addWidget(self.settings_banner)
+        self.activity_bar = ActivityBar()
+        self.activity_bar.add("games", tr("Games (Ctrl+B shows or hides the list)"), kind="toggle")
+        self.activity_bar.add("sessions", tr("Sessions"))
+        self.activity_bar.add("sprites", tr("Sprites"))
+        self.activity_bar.add("audio", tr("Audio"))
+        self.activity_bar.add("log", tr("Log"))
+        self.activity_bar.add_stretch()
+        self.settings_button = self.activity_bar.add("settings", tr("Settings…"), kind="action")
+        self.activity_bar.set_colors(THEMES[theme_name(self.settings.value("theme", ""))])
+        self.activity_bar.triggered.connect(self._activity_triggered)
+        outer_layout.addWidget(self.activity_bar)
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        game_box = QGroupBox(tr("Games"))
-        game_layout = QVBoxLayout(game_box)
+        # side panel: the ROM sets
+        self.side_panel = QWidget()
+        self.side_panel.setObjectName("sidePanel")
+        self.side_panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        game_layout = QVBoxLayout(self.side_panel)
+        game_layout.setContentsMargins(10, 8, 6, 8)
+        side_header = QHBoxLayout()
+        side_title = QLabel(tr("Games").upper())
+        side_title.setObjectName("sidePanelTitle")
+        side_header.addWidget(side_title)
+        side_header.addStretch(1)
+        self.scan_button = QToolButton()
+        self.scan_button.setObjectName("sidePanelButton")
+        self.scan_button.setToolTip(tr("Scan ROMs"))
+        self.scan_button.setAccessibleName(tr("Scan ROMs"))
+        self.scan_button.clicked.connect(self.scan_roms)
+        side_header.addWidget(self.scan_button)
+        game_layout.addLayout(side_header)
         self.game_search = QLineEdit()
         self.game_search.setPlaceholderText(tr("Search by name or set…"))
         self.game_search.setClearButtonEnabled(True)
@@ -697,15 +709,33 @@ class MainWindow(QMainWindow):
         self.only_supported.toggled.connect(lambda *_: self._apply_game_filter())
         game_layout.addWidget(self.only_supported)
         self.games = QListWidget()
+        self.games.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.games.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.games.setUniformItemSizes(True)
         self.games.currentItemChanged.connect(self._game_changed)
         game_layout.addWidget(self.games)
-        splitter.addWidget(game_box)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.addWidget(self.side_panel)
 
         right = QWidget()
         right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        # game card: summary, draft actions, grouped capture / extraction actions
+        right_layout.setContentsMargins(16, 10, 16, 6)
+        self.settings_banner = QLabel("")
+        self.settings_banner.setWordWrap(True)
+        self.settings_banner.setObjectName("settingsBanner")   # colours from the theme (pysg/theme.py)
+        self.settings_banner.setVisible(False)
+        right_layout.addWidget(self.settings_banner)
+        # game card: title, chips (family, status), summary, draft actions, grouped capture / extraction actions
+        self.game_title = QLabel("")
+        self.game_title.setObjectName("gameTitle")
+        self.game_title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        right_layout.addWidget(self.game_title)
+        self.game_chips = QHBoxLayout()
+        self.game_chips.setSpacing(6)
+        right_layout.addLayout(self.game_chips)
         self.game_summary = QLabel(tr("Select a game."))
+        self.game_summary.setObjectName("gameSummary")
         self.game_summary.setWordWrap(True)
         self.game_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         right_layout.addWidget(self.game_summary)
@@ -739,19 +769,26 @@ class MainWindow(QMainWindow):
             "every level without playing. It takes about 15-30 minutes."
         ))
         self.tour_button.clicked.connect(self.start_tour)
-        for button in (self.capture_button, self.record_button, self.tour_button):
-            capture_layout.addWidget(button)
+        self.frame_count = QSpinBox()
+        self.frame_count.setRange(1, 1_000_000)
+        self.frame_count.setValue(12000)
+        self.frame_count.setSuffix(" " + tr("frames"))
+        self.frame_count.setToolTip(tr("Length of the demo capture (about 60 frames per second of play)"))
+        for widget in (self.capture_button, self.frame_count, self.record_button, self.tour_button):
+            capture_layout.addWidget(widget)
         actions_row.addWidget(capture_box)
         extract_box = QGroupBox(tr("Extract"))
         extract_layout = QHBoxLayout(extract_box)
         self.extract_button = QPushButton(tr("Generate sprite sheets"))
         self.extract_button.setToolTip(tr("Processes the sessions ticked in the table: sprite and background sheets"))
         self.extract_button.clicked.connect(self.extract_graphics)
+        self.extract_button.setProperty("primary", True)   # main action: dark (light theme) / accent (dark theme)
         self.audio_button = QPushButton(tr("Extract audio"))
         self.audio_button.clicked.connect(self.extract_audio)
         extract_layout.addWidget(self.extract_button)
         extract_layout.addWidget(self.audio_button)
         actions_row.addWidget(extract_box)
+        actions_row.addStretch(1)
         right_layout.addLayout(actions_row)
 
         # sessions table
@@ -796,10 +833,21 @@ class MainWindow(QMainWindow):
         self.result_tabs.addTab(self.log, tr("Log"))
         self._results_loaded_for: dict[int, tuple] = {}
         self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
+        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel,
+                              "log": self.log}
+        self.result_tabs.currentChanged.connect(lambda *_: self._result_view_changed())
         right_layout.addWidget(self.result_tabs, 1)
-        splitter.addWidget(right)
-        splitter.setStretchFactor(1, 3)
-        root_layout.addWidget(splitter, 1)
+        self.splitter.addWidget(right)
+        self.splitter.setStretchFactor(1, 3)
+        self.splitter.splitterMoved.connect(lambda *_: self._side_panel_moved())
+        outer_layout.addWidget(self.splitter, 1)
+        QShortcut(QKeySequence("Ctrl+B"), self, activated=self.toggle_side_panel)
+        width = self.settings.value("side_panel_width", SIDE_PANEL_WIDTH, type=int)
+        self.splitter.setSizes([max(160, width), 1000])
+        self.set_side_panel_visible(self.settings.value("side_panel_visible", True, type=bool))
+        view = str(self.settings.value("result_view", "sessions") or "sessions")
+        self.result_tabs.setCurrentWidget(self._view_widgets.get(view, session_box))
+        self._result_view_changed()
 
         # status bar: progress, cancel
         self.progress = QProgressBar()
@@ -827,6 +875,7 @@ class MainWindow(QMainWindow):
         self.progress.setTextVisible(False)   # the status bar message carries the text
 
         self.setCentralWidget(central)
+        self._paint_icons(str(self.settings.value("theme", "") or ""))
         self.statusBar().showMessage(tr("Ready"))
         self._set_actions_enabled(False)
 
@@ -902,6 +951,73 @@ class MainWindow(QMainWindow):
         """The theme is applied at once (unlike the language, it needs no restart)."""
         name = apply_theme(QApplication.instance(), self.theme.currentData())
         self.settings.setValue("theme", name)
+        self._paint_icons(name)
+
+    def _paint_icons(self, theme: str) -> None:
+        """The SVG icons take the colours of the theme (they are repainted when it changes)."""
+        colors = THEMES[theme_name(theme)]
+        self.activity_bar.set_colors(colors)
+        self.scan_button.setIcon(QIcon(svg_icon("refresh", colors.muted, 16)))
+
+    def _activity_triggered(self, key: str) -> None:
+        if key == "games":
+            self.set_side_panel_visible(self.activity_bar.buttons["games"].isChecked())
+        elif key == "settings":
+            self.open_settings()
+        else:
+            self.result_tabs.setCurrentWidget(self._view_widgets[key])
+
+    def set_side_panel_visible(self, visible: bool) -> None:
+        """Shows or hides the game list (activity bar "Games", Ctrl+B); remembered between runs."""
+        self.side_panel.setVisible(visible)
+        self.activity_bar.set_checked("games", visible)
+        self.settings.setValue("side_panel_visible", visible)
+
+    def toggle_side_panel(self) -> None:
+        self.set_side_panel_visible(self.side_panel.isHidden())
+
+    def _side_panel_moved(self) -> None:
+        width = self.splitter.sizes()[0]
+        if width > 0:
+            self.settings.setValue("side_panel_width", width)
+
+    def _result_view_changed(self) -> None:
+        """Keeps the activity bar in step with the result tab shown, and remembers it."""
+        current = self.result_tabs.currentWidget()
+        for key, widget in self._view_widgets.items():
+            if widget is current:
+                self.activity_bar.set_checked(key, True)
+                self.settings.setValue("result_view", key)
+
+    def _update_game_header(self) -> None:
+        """Title and chips of the game card: machine family, support status, experimental, automatic tour."""
+        while self.game_chips.count():
+            widget = self.game_chips.takeAt(0).widget()
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
+        game = self.selected_game
+        if not game:
+            self.game_title.setText("")
+            return
+        record = self.profiles.get(game) or self.profile_drafts.get(game) or {}
+        self.game_title.setText(str(record.get("title") or game))
+        status = self._game_status(game)
+        chips = []
+        profile = self._effective_profile(game)
+        if profile and profile.get("graphics") in GRAPHICS_LABELS:
+            chips.append((GRAPHICS_LABELS[profile["graphics"]], "family"))
+        chips.append({"supported": (tr("Supported"), "ok"), "draft": (tr("Draft"), "draft"),
+                      "unsupported": (tr("Not supported yet"), "none")}[status])
+        if profile and profile.get("experimental"):
+            chips.append((tr("Experimental"), "draft"))
+        if tour_available(profile):
+            chips.append((tr("Automatic tour"), "none"))
+        for text, kind in chips:
+            label = QLabel(text)
+            label.setProperty("chip", kind)
+            self.game_chips.addWidget(label)
+        self.game_chips.addStretch(1)
 
     def open_settings(self) -> None:
         self.settings_dialog.show()
@@ -1089,6 +1205,7 @@ class MainWindow(QMainWindow):
         self.sessions.sortByColumn(1, Qt.SortOrder.DescendingOrder)
 
     def _update_game_controls(self) -> None:
+        self._update_game_header()
         profile = self.profiles.get(self.selected_game or "")
         draft = self.profile_drafts.get(self.selected_game or "")
         supported = profile is not None

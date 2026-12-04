@@ -167,7 +167,8 @@ def main() -> None:
 
         # 1. main window, 16:9
         window.resize(1280, 720)
-        window.findChild(appmod.QSplitter).setSizes([330, 950])
+        window.set_side_panel_visible(True)
+        window.splitter.setSizes([330, 950])
         select_game(SELECTED)
         window.result_tabs.setCurrentIndex(0)
         tick_tours()
@@ -178,7 +179,7 @@ def main() -> None:
         # 2. a sprite sheet generation in progress: compact window without the game list, so that the table and the
         #    whole status bar (phase, elapsed time, estimated end, Cancel) stay readable at half the page width
         window.resize(1180, 520)
-        window.findChild(appmod.QSplitter).setSizes([0, 1180])
+        window.set_side_panel_visible(False)                # as with Ctrl+B
         settle()
         tours = [Path(item.data(0, Qt.ItemDataRole.UserRole)) for item in window._session_items()
                  if "_tour_" in item.text(0)]
@@ -208,7 +209,8 @@ def main() -> None:
         appmod.set_status_state(window.statusBar(), "")
         window._set_actions_enabled(True)
         window.resize(1280, 800)
-        window.findChild(appmod.QSplitter).setSizes([330, 950])
+        window.set_side_panel_visible(True)
+        window.splitter.setSizes([330, 950])
         window.statusBar().showMessage(tr("Ready"))
         settle()
 

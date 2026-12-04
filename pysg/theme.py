@@ -1,7 +1,9 @@
 """Look of the desktop app: a dark theme (default, the colours of the arcadeology.dev website) and a light one.
 
 Both use Qt's Fusion style, which follows the palette everywhere (the native Windows style ignores most of it), plus a
-small style sheet for what the palette cannot express: group boxes, tabs, buttons and the coloured status bar.
+style sheet for what the palette cannot express: group boxes, tabs, buttons, the activity bar and side panel, the
+chips of the game card, the main action button (property primary=true) and the coloured status bar. The light theme
+follows the pictures of the app on arcadeology.dev.
 The status bar takes the property "state" ("" idle, "busy" while a task runs, "error" after a failed task), like the
 status bar of VS Code.
 """
@@ -22,10 +24,10 @@ THEME_LABELS = {"dark": N_("Dark"), "light": N_("Light")}
 
 @dataclass(frozen=True)
 class Colors:
-    window: str        # main background
+    window: str        # main background (game card, tables)
     base: str          # lists, text fields, tables
     alternate: str     # alternate rows, headers
-    panel: str         # buttons, tab bar
+    panel: str         # buttons
     line: str          # borders and separators
     text: str
     muted: str         # secondary and disabled text
@@ -41,6 +43,16 @@ class Colors:
     banner_text: str
     banner_line: str
     check: str         # tick of a checked box (pysg/icons/<check>.svg) drawn on the link colour
+    side: str          # side panel (game list)
+    activity: str      # activity bar
+    activity_icon: str
+    activity_active: str
+    primary: str       # main action button
+    primary_text: str
+    chip_ok: tuple[str, str]       # (background, text) of the "supported" chip
+    chip_draft: tuple[str, str]
+    chip_none: tuple[str, str]
+    chip_family: tuple[str, str]
 
 
 THEMES = {
@@ -49,12 +61,21 @@ THEMES = {
         text="#e6e8f2", muted="#9aa1bd", accent="#ffcc33", selection="#2c5f73", selection_text="#ffffff",
         link="#3ad6c5", status_idle="#1d5f6b", status_busy="#8a6a00", status_error="#a3283a", status_text="#ffffff",
         banner_bg="#3a3000", banner_text="#ffe08a", banner_line="#6b5800", check="check_dark",
+        side="#10131f", activity="#0b0d16", activity_icon="#6f7799", activity_active="#ffcc33",
+        primary="#ffcc33", primary_text="#111111",
+        chip_ok=("#173d36", "#6fe3cf"), chip_draft=("#3a3000", "#ffe08a"), chip_none=("#262b40", "#9aa1bd"),
+        chip_family=("#3a2030", "#ffb3c1"),
     ),
+    # the look of the pictures of the app on arcadeology.dev: white, warm greys, orange accent
     "light": Colors(
-        window="#f3f4f8", base="#ffffff", alternate="#eceef5", panel="#e4e7f0", line="#c9cede",
-        text="#1b1f2e", muted="#5f6680", accent="#9a6b00", selection="#bfe3ec", selection_text="#0d0f1a",
-        link="#0b7a70", status_idle="#1d6f7d", status_busy="#a07a00", status_error="#b3283d", status_text="#ffffff",
-        banner_bg="#fff3cd", banner_text="#664d03", banner_line="#ffe69c", check="check_light",
+        window="#ffffff", base="#ffffff", alternate="#faf8f5", panel="#ffffff", line="#e2dbd1",
+        text="#1d1b19", muted="#8b847b", accent="#ff5a1f", selection="#ffe8dc", selection_text="#1d1b19",
+        link="#13a08a", status_idle="#1d6f7d", status_busy="#a07a00", status_error="#b3283d", status_text="#ffffff",
+        banner_bg="#fff1d6", banner_text="#8a5a00", banner_line="#f3d9a6", check="check_light",
+        side="#faf8f5", activity="#f1ece4", activity_icon="#8b847b", activity_active="#ff5a1f",
+        primary="#1d1b19", primary_text="#ffffff",
+        chip_ok=("#e3f5ef", "#0f6e5f"), chip_draft=("#fff1d6", "#8a5a00"), chip_none=("#f2eee8", "#6b655e"),
+        chip_family=("#ffe0d3", "#8a2d0c"),
     ),
 }
 
@@ -85,29 +106,40 @@ def palette(colors: Colors) -> QPalette:
 
 def style_sheet(c: Colors) -> str:
     check = (ICONS / f"{c.check}.svg").as_posix()
+    chips = "".join(
+        f'QLabel[chip="{kind}"] {{ background: {bg}; color: {fg}; }}\n'
+        for kind, (bg, fg) in (("ok", c.chip_ok), ("draft", c.chip_draft), ("none", c.chip_none),
+                               ("family", c.chip_family))
+    )
     return f"""
 QCheckBox::indicator, QTreeView::indicator, QListView::indicator {{ width: 14px; height: 14px;
-    border: 1px solid {c.muted}; border-radius: 3px; background: {c.base}; }}
+    border: 1px solid {c.muted}; border-radius: 4px; background: {c.base}; }}
 QCheckBox::indicator:hover, QTreeView::indicator:hover {{ border-color: {c.link}; }}
 QCheckBox::indicator:checked, QTreeView::indicator:checked, QListView::indicator:checked {{
     background: {c.link}; border-color: {c.link}; image: url("{check}"); }}
 QCheckBox::indicator:disabled {{ border-color: {c.line}; }}
 QToolTip {{ color: {c.text}; background: {c.panel}; border: 1px solid {c.line}; padding: 4px; }}
-QGroupBox {{ border: 1px solid {c.line}; border-radius: 6px; margin-top: 14px; padding: 8px 6px 6px 6px; }}
-QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; color: {c.accent}; font-weight: 600; }}
-QPushButton {{ background: {c.panel}; border: 1px solid {c.line}; border-radius: 4px; padding: 5px 14px; }}
+QGroupBox {{ border: 1px solid {c.line}; border-radius: 10px; margin-top: 16px; padding: 10px 8px 8px 8px; }}
+QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 4px; color: {c.accent}; font-weight: 700; }}
+QPushButton {{ background: {c.panel}; border: 1px solid {c.line}; border-radius: 8px; padding: 6px 14px; }}
 QPushButton:hover {{ border-color: {c.link}; }}
 QPushButton:pressed {{ background: {c.alternate}; }}
 QPushButton:disabled {{ color: {c.muted}; background: {c.window}; border-color: {c.alternate}; }}
-QLineEdit {{ border: 1px solid {c.line}; border-radius: 4px; padding: 3px 6px; background: {c.base}; }}
-QLineEdit:focus {{ border-color: {c.link}; }}
-QListWidget, QTreeWidget, QTextEdit, QScrollArea {{ border: 1px solid {c.line}; background: {c.base}; }}
-QHeaderView::section {{ background: {c.alternate}; color: {c.muted}; border: none;
-    border-right: 1px solid {c.line}; border-bottom: 1px solid {c.line}; padding: 4px 6px; }}
-QTabWidget::pane {{ border: 1px solid {c.line}; top: -1px; }}
-QTabBar::tab {{ background: {c.window}; color: {c.muted}; border: 1px solid {c.line}; border-bottom: none;
-    padding: 6px 16px; margin-right: 2px; border-top: 2px solid transparent; }}
-QTabBar::tab:selected {{ background: {c.base}; color: {c.text}; border-top: 2px solid {c.accent}; }}
+QPushButton[primary="true"] {{ background: {c.primary}; color: {c.primary_text}; border-color: {c.primary};
+    font-weight: 600; }}
+QPushButton[primary="true"]:hover {{ border-color: {c.link}; }}
+QPushButton[primary="true"]:disabled {{ background: {c.alternate}; color: {c.muted}; border-color: {c.line}; }}
+QLineEdit {{ border: 1px solid {c.line}; border-radius: 8px; padding: 4px 8px; background: {c.base}; }}
+QLineEdit:focus {{ border-color: {c.accent}; }}
+QListWidget, QTreeWidget, QTextEdit, QScrollArea {{ border: 1px solid {c.line}; border-radius: 8px;
+    background: {c.base}; }}
+QTreeWidget::item {{ padding: 3px 0; }}
+QHeaderView::section {{ background: {c.window}; color: {c.muted}; border: none;
+    border-bottom: 1px solid {c.line}; padding: 5px 6px; }}
+QTabWidget::pane {{ border: none; border-top: 1px solid {c.line}; top: -1px; }}
+QTabBar::tab {{ background: transparent; color: {c.muted}; border: none; border-bottom: 2px solid transparent;
+    padding: 7px 2px; margin-right: 18px; }}
+QTabBar::tab:selected {{ color: {c.text}; border-bottom: 2px solid {c.accent}; font-weight: 600; }}
 QTabBar::tab:hover:!selected {{ color: {c.text}; }}
 QSplitter::handle {{ background: {c.line}; }}
 QSplitter::handle:horizontal {{ width: 1px; }}
@@ -118,14 +150,29 @@ QScrollBar::handle:hover {{ background: {c.muted}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
 QLabel#settingsBanner {{ background: {c.banner_bg}; color: {c.banner_text}; border: 1px solid {c.banner_line};
-    border-radius: 4px; padding: 6px; }}
-QStatusBar {{ background: {c.status_idle}; color: {c.status_text}; }}
+    border-radius: 8px; padding: 8px; }}
+#activityBar {{ background: {c.activity}; }}
+QToolButton#activityButton {{ border: none; border-left: 2px solid transparent; border-radius: 0;
+    padding: 10px 11px; background: transparent; }}
+QToolButton#activityButton[kind="view"]:checked {{ border-left: 2px solid {c.activity_active}; }}
+QToolButton#activityButton:disabled {{ background: transparent; }}
+#sidePanel {{ background: {c.side}; }}
+#sidePanel QListWidget {{ border: none; background: transparent; outline: 0; }}
+#sidePanel QListWidget::item {{ padding: 5px 6px; border-radius: 6px; }}
+#sidePanel QListWidget::item:selected {{ background: {c.selection}; color: {c.selection_text}; }}
+QLabel#sidePanelTitle {{ color: {c.muted}; font-weight: 700; }}
+QToolButton#sidePanelButton {{ border: none; border-radius: 6px; padding: 3px; background: transparent; }}
+QToolButton#sidePanelButton:hover {{ background: {c.line}; }}
+QLabel#gameTitle {{ font-size: 16px; font-weight: 700; }}
+QLabel#gameSummary {{ color: {c.muted}; }}
+QLabel[chip] {{ border-radius: 6px; padding: 2px 8px; font-weight: 600; }}
+{chips}QStatusBar {{ background: {c.status_idle}; color: {c.status_text}; }}
 QStatusBar[state="busy"] {{ background: {c.status_busy}; }}
 QStatusBar[state="error"] {{ background: {c.status_error}; }}
 QStatusBar::item {{ border: none; }}
 QStatusBar QLabel {{ color: {c.status_text}; padding: 0 8px; }}
 QStatusBar QPushButton {{ background: transparent; color: {c.status_text}; border: 1px solid {c.status_text};
-    padding: 1px 10px; }}
+    padding: 1px 10px; border-radius: 4px; }}
 QStatusBar QPushButton:hover {{ background: rgba(255, 255, 255, 40); }}
 QStatusBar QProgressBar {{ border: none; background: rgba(255, 255, 255, 60); border-radius: 3px; max-height: 6px; }}
 QStatusBar QProgressBar::chunk {{ background: {c.status_text}; border-radius: 3px; }}
@@ -142,10 +189,15 @@ def apply_theme(app: QApplication, name: object) -> str:
     return name
 
 
-def set_status_state(widget: QWidget, state: str) -> None:
-    """Colour of the status bar: "" idle, "busy", "error" (a dynamic property needs a re-polish)."""
-    if widget.property("state") == state:
+def set_style_property(widget: QWidget, name: str, value: object) -> None:
+    """Sets a dynamic property used by the style sheet (it takes effect only after a re-polish)."""
+    if widget.property(name) == value:
         return
-    widget.setProperty("state", state)
+    widget.setProperty(name, value)
     widget.style().unpolish(widget)
     widget.style().polish(widget)
+
+
+def set_status_state(widget: QWidget, state: str) -> None:
+    """Colour of the status bar: "" idle, "busy", "error"."""
+    set_style_property(widget, "state", state)

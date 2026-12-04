@@ -162,6 +162,41 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(visible, ["gigawing"])
         self.assertEqual(window.selected_game, "gigawing")   # hidden selection moves to a visible game
 
+    def test_activity_bar_switches_views_and_hides_the_game_list(self):
+        window = self._window()
+        bar = window.activity_bar
+        self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "log", "settings"])
+        self.assertIs(window.settings_button, bar.buttons["settings"])
+        bar.buttons["sprites"].click()
+        self.assertIs(window.result_tabs.currentWidget(), window.sprite_panel)
+        window.result_tabs.setCurrentWidget(window.log)          # tabs and bar stay in step both ways
+        self.assertEqual(bar.checked_view(), "log")
+        self.assertTrue(bar.buttons["games"].isChecked())
+        bar.buttons["games"].click()
+        self.assertTrue(window.side_panel.isHidden())
+        self.assertFalse(bar.buttons["games"].isChecked())
+        window.toggle_side_panel()                                # Ctrl+B
+        self.assertFalse(window.side_panel.isHidden())
+        window.set_side_panel_visible(False)
+        reopened = self._window()                                 # panel state and view are remembered
+        self.assertTrue(reopened.side_panel.isHidden())
+        self.assertIs(reopened.result_tabs.currentWidget(), reopened.log)
+        reopened.set_side_panel_visible(True)
+        reopened.result_tabs.setCurrentIndex(0)
+
+    def test_game_card_title_and_chips(self):
+        window = self._window()
+        self._select(window, "gigawing")
+        chips = [window.game_chips.itemAt(i).widget() for i in range(window.game_chips.count())]
+        chips = [(label.text(), label.property("chip")) for label in chips if label is not None]
+        self.assertEqual(window.game_title.text(), "Giga Wing (USA 990222)")
+        self.assertEqual(chips, [("CPS-2", "family"), ("Supportato", "ok"), ("Giro automatico", "none")])
+        self.assertTrue(window.extract_button.property("primary"))
+        self._select(window, "pacman")
+        chips = [window.game_chips.itemAt(i).widget() for i in range(window.game_chips.count())]
+        self.assertEqual([label.text() for label in chips if label is not None], ["Non ancora supportato"])
+        self.assertEqual(window.game_title.text(), "pacman")
+
     def test_banner_reports_missing_paths(self):
         window = self._window()
         window.mame_path.setText(str(self.root / "missing"))
