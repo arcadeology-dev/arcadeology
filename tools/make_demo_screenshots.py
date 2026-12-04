@@ -90,6 +90,7 @@ def main() -> None:
     parser.add_argument("--lang", default="en", help="interface language (en, it)")
     parser.add_argument("--out", type=Path, required=True, help="folder for the PNG files")
     parser.add_argument("--scale", type=float, default=1.25, help="Qt scale factor (1.25: 1600 px wide images)")
+    parser.add_argument("--theme", default="dark", help="app theme (dark, light)")
     args = parser.parse_args()
     os.environ["QT_SCALE_FACTOR"] = str(args.scale)
 
@@ -131,11 +132,13 @@ def main() -> None:
     settings.setValue("output_path", str(demo / "output"))
     settings.setValue("m1_path", str(demo / "BridgeM1"))
     settings.setValue("language", args.lang)
+    settings.setValue("theme", args.theme)
     settings.sync()
 
     qt_app = QApplication(sys.argv)
     qt_app.setApplicationName(appmod.APP_NAME)
     appmod.install_language(qt_app)                    # also Qt's own buttons (qtbase_<lang>.qm), as the app
+    appmod.apply_theme(qt_app, args.theme)
     args.out.mkdir(parents=True, exist_ok=True)
     try:
         window = appmod.MainWindow()
@@ -193,6 +196,7 @@ def main() -> None:
         window.progress.setValue(15_412)
         window.progress.setVisible(True)
         window.cancel_button.setVisible(True)
+        appmod.set_status_state(window.statusBar(), "busy")
         window.statusBar().showMessage(window.job_status_text(now))
         settle()
         window.grab().save(str(args.out / "app-progress.png"))
@@ -201,6 +205,7 @@ def main() -> None:
         window._refresh_session_items()
         window.progress.setVisible(False)
         window.cancel_button.setVisible(False)
+        appmod.set_status_state(window.statusBar(), "")
         window._set_actions_enabled(True)
         window.resize(1280, 800)
         window.findChild(appmod.QSplitter).setSizes([330, 950])

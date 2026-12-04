@@ -50,6 +50,7 @@ from .session_processing import (
 )
 from . import __version__, game_data
 from .i18n import N_, ntr, tr
+from .theme import THEME_LABELS, apply_theme, set_status_state, theme_name
 from .keep_awake import keep_awake
 from .process_tree import CREATE_SUSPENDED, ProcessTree
 from .hardware_profiles import (
@@ -647,6 +648,15 @@ class MainWindow(QMainWindow):
         self.language.currentIndexChanged.connect(self._language_changed)
         language_form.addRow(tr("Interface language"), self.language)
         settings_layout.addWidget(language_box)
+        appearance_box = QGroupBox(tr("Appearance"))
+        appearance_form = QFormLayout(appearance_box)
+        self.theme = QComboBox()
+        for code, label in THEME_LABELS.items():
+            self.theme.addItem(tr(label), code)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(theme_name(self.settings.value("theme", "")))))
+        self.theme.currentIndexChanged.connect(self._theme_changed)
+        appearance_form.addRow(tr("Theme"), self.theme)
+        settings_layout.addWidget(appearance_box)
         close_settings = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         close_settings.rejected.connect(self.settings_dialog.reject)
         settings_layout.addWidget(close_settings)
@@ -671,9 +681,7 @@ class MainWindow(QMainWindow):
         root_layout.addLayout(top_row)
         self.settings_banner = QLabel("")
         self.settings_banner.setWordWrap(True)
-        self.settings_banner.setStyleSheet(
-            "QLabel { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; padding: 6px; }"
-        )
+        self.settings_banner.setObjectName("settingsBanner")   # colours from the theme (pysg/theme.py)
         self.settings_banner.setVisible(False)
         root_layout.addWidget(self.settings_banner)
 
@@ -803,6 +811,9 @@ class MainWindow(QMainWindow):
         self.cancel_button.clicked.connect(self.cancel_job)
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.cancel_button)
+        self.version_label = QLabel(f"{APP_NAME} {__version__}")
+        self.statusBar().addPermanentWidget(self.version_label)
+        set_status_state(self.statusBar(), "")
         # elapsed time / estimated end refreshed every second, also between progress reports
         self._job_clock = QTimer(self)
         self._job_clock.setInterval(1000)
@@ -886,6 +897,11 @@ class MainWindow(QMainWindow):
             self, tr("Language"),
             tr("The new language will be used the next time the application starts."),
         )
+
+    def _theme_changed(self, *_args) -> None:
+        """The theme is applied at once (unlike the language, it needs no restart)."""
+        name = apply_theme(QApplication.instance(), self.theme.currentData())
+        self.settings.setValue("theme", name)
 
     def open_settings(self) -> None:
         self.settings_dialog.show()
@@ -2231,6 +2247,7 @@ class MainWindow(QMainWindow):
         self._job_label = ""
         self._job_phase = None
         self._log(tr("Start: {title}").format(title=title))
+        set_status_state(self.statusBar(), "busy")
         self.statusBar().showMessage(title)
         self.progress.setRange(0, 0)
         self.progress.setVisible(True)
@@ -2298,6 +2315,7 @@ class MainWindow(QMainWindow):
 
     def _job_completed(self, result: object) -> None:
         self._log(tr("Task completed."))
+        set_status_state(self.statusBar(), "")
         self.statusBar().showMessage(tr("Completed: {title}").format(title=getattr(self, '_job_title', '')))
         QApplication.alert(self)   # flashes the taskbar button when the window is in background
         self._results_loaded_for.clear()   # new audio or sheets may exist: reload the tabs when shown
@@ -2340,6 +2358,7 @@ class MainWindow(QMainWindow):
 
     def _job_failed(self, message: str) -> None:
         self._log(tr("ERROR: {message}").format(message=message))
+        set_status_state(self.statusBar(), "error")
         self.statusBar().showMessage(tr("Task failed"))
         self.pending_session = None
         self.active_graphics_sessions.clear()
@@ -2352,6 +2371,7 @@ class MainWindow(QMainWindow):
         worker = self.worker
         if worker is not None and worker.cancel_requested.is_set() and not self._close_requested:
             self._log(tr("Task cancelled."))
+            set_status_state(self.statusBar(), "")
             self.statusBar().showMessage(tr("Task cancelled"))
             self.pending_session = None
             self.active_graphics_sessions.clear()
@@ -2421,6 +2441,7 @@ def main() -> None:
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     install_language(app)
+    apply_theme(app, QSettings(*SETTINGS_SCOPE).value("theme", ""))
     try:
         window = MainWindow()
     except (OSError, ValueError, KeyError) as exc:
