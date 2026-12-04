@@ -108,20 +108,21 @@
         <div class="scene sky">
           <div class="v-app">
             <div class="v-win">
+              <div class="v-activity"><span class="v-act lit" title="Games (Ctrl+B)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="14" r="1"/></svg></span><span class="v-act on" title="Sessions"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M7 5v14M17 5v14"/></svg></span><span class="v-act" title="Sprites"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM16 10h4v4h-4zM10 16h4v4h-4z"/><path d="M10 10h4v4h-4z" fill="currentColor"/></svg></span><span class="v-act" title="Audio"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span class="v-act lit" title="Log (Ctrl+J)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></span><i class="v-gap"></i><span class="v-act" title="Settings"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></span></div>
               <div class="v-side">
+                <div class="v-side-head"><small>GAMES</small><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div>
                 <div class="v-search"><svg viewBox="0 0 16 16" fill="none" stroke="#6b655e" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>Search by name or set…</div>
-                <small>ROM sets</small>
                 <ul class="v-games"><li><span class="v-dot ok"></span>19XX: The War Against Destiny</li><li class="sel"><span class="v-dot ok"></span>Giga Wing</li><li><span class="v-dot ok"></span>Metal Slug</li><li><span class="v-dot draft"></span>Metal Slug 2</li><li><span class="v-dot draft"></span>The King of Fighters '98</li><li><span class="v-dot none"></span>Galaga</li><li><span class="v-dot none"></span>Pac-Man</li></ul>
               </div>
               <div class="v-main">
-                <div class="v-row"><h4>Giga Wing (USA 990222)</h4><span class="v-btn sm">Settings…</span></div>
-                <div class="v-sub">gigawing · capcom/cps2.cpp · ROMs verified</div>
+                <h4>Giga Wing (USA 990222)</h4>
                 <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">Supported</span><span class="v-chip sand">Automatic tour</span></div>
+                <div class="v-sub">gigawing · capcom/cps2.cpp · ROMs verified</div>
                 <div class="v-groups">
-                  <div class="v-group"><span>Capture</span><span class="v-btn">Demo</span><span class="v-btn">Game</span><span class="v-btn">Automatic tour</span></div>
+                  <div class="v-group"><span>Capture</span><span class="v-btn">Demo</span><span class="v-btn v-spin">12000 frames</span><span class="v-btn">Game</span><span class="v-btn">Automatic tour</span></div>
                   <div class="v-group"><span>Extract</span><span class="v-btn dark">Generate sprite sheets</span><span class="v-btn">Extract audio</span></div>
                 </div>
-                <div class="v-tabs"><span class="on">Sessions</span><span>Audio</span><span>Sprites</span><span>Log</span></div>
+                <div class="v-tabs"><span class="on">Sessions</span><span>Audio</span><span>Sprites</span></div>
                 <div class="v-scroll">
                   <table class="v-table">
                     <thead><tr><th>Session</th><th class="opt">Type</th><th class="num">Frames</th><th class="num opt">Levels</th><th>Graphics</th></tr></thead>
@@ -129,12 +130,16 @@
                   </table>
                 </div>
                 <div class="v-actions"><span class="v-btn sm">Delete selected sessions…</span><span class="v-btn sm">Open session folder</span></div>
+                <div class="v-logpanel">
+                  <div class="v-side-head"><small>LOG</small><span><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></div>
+                  <pre>Scan completed: 17 ROM sets in C:\Games\MAME\roms<br>Task completed.<br>Duration: 23:14</pre>
+                </div>
               </div>
             </div>
-            <div class="v-statusbar"><span>17 ROM sets · 3 supported, 2 drafts</span><b>Arcadeology 0.1.0</b></div>
+            <div class="v-statusbar"><span>17 ROM sets found</span><b>Arcadeology 0.1.0</b></div>
           </div>
         </div>
-        <figcaption>The main window: your ROM sets with their status, the game card with capture and extraction, and the sessions to process.</figcaption>
+        <figcaption>The main window, laid out like VS Code: activity bar, your ROM sets with their status, the game card with capture and extraction, the sessions to process and the log panel.</figcaption>
       </figure>
       <figure>
         <div class="scene sunset">
@@ -159,7 +164,7 @@
             <div class="v-main">
               <h4>Settings</h4>
               <div class="v-label">Folders</div>
-              <div class="v-form"><span>MAME</span><span class="v-field">D:\Games\MAME</span><span class="v-btn sm">Browse…</span><span>ROMs</span><span class="v-field">D:\Games\MAME\roms</span><span class="v-btn sm">Browse…</span><span>Output</span><span class="v-field">D:\Games\Arcadeology\output</span><span class="v-btn sm">Browse…</span><span>BridgeM1</span><span class="v-field">D:\Games\BridgeM1</span><span class="v-btn sm">Browse…</span></div>
+              <div class="v-form"><span>MAME</span><span class="v-field">C:\Games\MAME</span><span class="v-btn sm">Browse…</span><span>ROMs</span><span class="v-field">C:\Games\MAME\roms</span><span class="v-btn sm">Browse…</span><span>Output</span><span class="v-field">C:\Games\Arcadeology\output</span><span class="v-btn sm">Browse…</span><span>BridgeM1</span><span class="v-field">C:\Games\BridgeM1</span><span class="v-btn sm">Browse…</span></div>
               <div class="v-label">Language</div>
               <div class="v-form"><span></span><span class="v-field">English ▾</span><span></span></div>
               <div class="v-label">Appearance</div>
@@ -180,7 +185,7 @@
               </div>
             </div>
             <div class="right">
-              <div class="v-tabs"><span>Sessions</span><span>Audio</span><span class="on">Sprites</span><span>Log</span></div>
+              <div class="v-tabs"><span>Sessions</span><span>Audio</span><span class="on">Sprites</span></div>
               <div class="v-tools"><span>Folder</span><span class="v-field">level1 ▾</span><span>Zoom</span><span class="v-seg"><span>50%</span><span class="on">100%</span><span>200%</span></span><span class="v-mini-toggle">Grid</span></div>
               <div class="v-sheet"><img src="assets/sheet.svg" alt="Original mock-up of a sprite sheet: cells with hexadecimal headers, transparent background, one cell framed in red" width="504" height="290"></div>
               <div class="v-folders"><span class="on">level1</span><span>level2</span><span>level3</span><span>level4</span><span>level5</span><span>level6</span><span>level7</span><span>tutorial</span><span>attract</span></div>
