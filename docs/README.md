@@ -18,11 +18,22 @@ no scripts, no trackers.
 The two pages use relative paths, so they can be previewed by opening `docs/index.html` in a browser.
 Keep both languages in step: every change to one page goes to the other.
 
+## "The app" section: vignettes
+
+The pages do not show screenshots: the section "The app" / "L'app" has six **vignettes**, the real windows of the
+app redrawn in HTML and CSS only (`.vignettes`, `.scene`, `.v-*` in `assets/style.css`), white cards on a soft
+landscape (`sky`, `sunset`, `lagoon`, `dusk`, `rose`, `meadow`): main window (game list, game card, sessions table,
+status bar), progress of a job, Settings, Sprites tab, draft profile, Audio tab. Labels are the app's own texts
+(English source / Italian translation): when the interface changes, update them. Numbers come from real runs or are
+marked "sample"; the sheet in the Sprites tab is the original `assets/sheet.svg`: they **never show sprites, sheets,
+backgrounds or other material extracted from games**. Edit them in both pages.
+
 ## Screenshots
 
-PNG files of the real app window, English in `img/`, Italian in `img/it/`, **showing the app only: no sprites,
-sheets, backgrounds or other material extracted from games**. They are generated with demo data (empty ROM zips,
-the profiles of `tests/fixtures`, demo sessions, a separate settings key: the user's settings are never touched):
+PNG files of the real app window, English in `img/`, Italian in `img/it/`. The site no longer uses them;
+`img/app-main.png` and `img/it/app-main.png` are shown in `README.md` / `LEGGIMI.md` on GitHub. They are generated
+with demo data (empty ROM zips, the profiles of `tests/fixtures`, demo sessions, a separate settings key: the user's
+settings are never touched):
 
     .venv\Scripts\python.exe tools\make_demo_screenshots.py --lang en --out docs\img
     .venv\Scripts\python.exe tools\make_demo_screenshots.py --lang it --out docs\img\it
@@ -46,7 +57,7 @@ The repository is `github.com/arcadeology-dev/arcadeology` (organisation `arcade
 `arcadeology` belongs to someone else).
 
 Done on 2026-12-04: the DNS records below are set at the registrar and the domain is verified for the
-organisation. What remains is making the repository public, enabling Pages (`main`, `/docs`) and "Enforce HTTPS".
+organisation; the repository is public, Pages serves `main` / `docs` and "Enforce HTTPS" is on: the site is live.
 
 - DNS for GitHub Pages at the registrar: `A` records for `arcadeology.dev` → 185.199.108.153, 185.199.109.153,
   185.199.110.153, 185.199.111.153 (and `AAAA` 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153,

@@ -27,7 +27,7 @@
     <nav class="nav" aria-label="Principale">
       <a href="#how">Come funziona</a>
       <a href="#features">Funzioni</a>
-      <a href="#screenshots">Schermate</a>
+      <a href="#screenshots">L'app</a>
       <a href="#license">Licenza</a>
       <a class="lang" href="../" hreflang="en" lang="en" title="English version">EN</a>
     </nav>
@@ -104,21 +104,117 @@
 
 <section id="screenshots">
   <div class="wrap">
-    <h2><span class="tag">Schermate</span>L'applicazione</h2>
-    <p class="section-intro">Le immagini mostrano solo lo strumento. Il materiale estratto dai giochi appartiene ai
-      suoi titolari e qui non viene mai pubblicato.</p>
-    <div class="shots">
-      <figure class="shot wide">
-        <div class="frame"><img src="../img/it/app-main.png" alt="Finestra principale di Arcadeology: lista dei giochi con lo stato, scheda del gioco e tabella delle sessioni" loading="lazy" onerror="this.parentNode.classList.add('missing');this.parentNode.textContent='app-main.png';"></div>
-        <figcaption>Lista dei giochi con lo stato del supporto, azioni di cattura ed estrazione, tabella delle sessioni catturate.</figcaption>
+    <h2><span class="tag">In breve</span>L'applicazione</h2>
+    <p class="section-intro">Le vere finestre di Arcadeology, ridisegnate. I numeri vengono da esecuzioni reali o sono indicati come dati di esempio; il materiale estratto dai giochi appartiene ai rispettivi titolari e qui non viene mai pubblicato.</p>
+    <div class="vignettes">
+      <figure class="wide">
+        <div class="scene sky">
+          <div class="v-app">
+            <div class="v-win">
+              <div class="v-side">
+                <div class="v-search"><svg viewBox="0 0 16 16" fill="none" stroke="#6b655e" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>Cerca per nome o set…</div>
+                <small>Set ROM</small>
+                <ul class="v-games"><li><span class="v-dot ok"></span>19XX: The War Against Destiny</li><li class="sel"><span class="v-dot ok"></span>Giga Wing</li><li><span class="v-dot ok"></span>Metal Slug</li><li><span class="v-dot draft"></span>Metal Slug 2</li><li><span class="v-dot draft"></span>The King of Fighters '98</li><li><span class="v-dot none"></span>Galaga</li><li><span class="v-dot none"></span>Pac-Man</li></ul>
+              </div>
+              <div class="v-main">
+                <div class="v-row"><h4>Giga Wing (USA 990222)</h4><span class="v-btn sm">Impostazioni…</span></div>
+                <div class="v-sub">gigawing · capcom/cps2.cpp · ROM verificate</div>
+                <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">Supportato</span><span class="v-chip sand">Giro automatico</span></div>
+                <div class="v-groups">
+                  <div class="v-group"><span>Cattura</span><span class="v-btn">Demo</span><span class="v-btn">Partita</span><span class="v-btn">Giro automatico</span></div>
+                  <div class="v-group"><span>Estrai</span><span class="v-btn dark">Genera sprite sheet</span><span class="v-btn">Estrai audio</span></div>
+                </div>
+                <div class="v-tabs"><span class="on">Sessioni</span><span>Audio</span><span>Sprite</span><span>Registro</span></div>
+                <div class="v-scroll">
+                  <table class="v-table">
+                    <thead><tr><th>Sessione</th><th class="opt">Tipo</th><th class="num">Frame</th><th class="num opt">Livelli</th><th>Grafica</th></tr></thead>
+                    <tbody><tr><td><span class="v-check on"></span>gigawing_tour_sinnosuke</td><td class="opt">Giro automatico</td><td class="num">121.840</td><td class="num opt">7</td><td><span class="v-pill">Fatto · 99,94%</span></td></tr><tr><td><span class="v-check on"></span>gigawing_tour_ruby</td><td class="opt">Giro automatico</td><td class="num">124.310</td><td class="num opt">7</td><td><span class="v-pill">Fatto · 99,94%</span></td></tr><tr><td><span class="v-check on"></span>gigawing_tour_isha</td><td class="opt">Giro automatico</td><td class="num">124.860</td><td class="num opt">7</td><td><span class="v-pill">Fatto · 99,94%</span></td></tr><tr><td><span class="v-check on"></span>gigawing_tour_stuck</td><td class="opt">Giro automatico</td><td class="num">123.640</td><td class="num opt">7</td><td><span class="v-pill">Fatto · 99,94%</span></td></tr><tr><td><span class="v-check"></span>gigawing_capture_20261130</td><td class="opt">Demo</td><td class="num">12.000</td><td class="num opt">–</td><td><span class="v-pill grey">Non elaborata</span></td></tr></tbody>
+                  </table>
+                </div>
+                <div class="v-actions"><span class="v-btn sm">Elimina sessioni selezionate…</span><span class="v-btn sm">Apri cartella sessione</span></div>
+              </div>
+            </div>
+            <div class="v-statusbar"><span>17 set ROM · 3 supportati, 2 bozze</span><b>Arcadeology 0.1.0</b></div>
+          </div>
+        </div>
+        <figcaption>La finestra principale: i tuoi set ROM con il loro stato, la scheda del gioco con cattura ed estrazione, le sessioni da elaborare.</figcaption>
       </figure>
-      <figure class="shot">
-        <div class="frame"><img src="../img/it/app-progress.png" alt="Barra di stato durante la generazione degli sprite sheet con tempo trascorso e fine stimata" loading="lazy" onerror="this.parentNode.classList.add('missing');this.parentNode.textContent='app-progress.png';"></div>
-        <figcaption>I lavori lunghi mostrano fase, tempo trascorso e fine stimata, e si possono annullare.</figcaption>
+      <figure>
+        <div class="scene sunset">
+          <div class="v-app narrow-app">
+            <div class="v-main">
+              <div class="v-row"><h4>Genera sprite sheet · gigawing</h4><span class="v-btn sm">Annulla</span></div>
+              <div class="v-sub">Analisi gigawing_tour_isha: frame</div>
+              <div class="v-progress" style="--w:61%"></div>
+              <div class="v-sub">15.412 / 24.860 frame (61%)</div>
+              <div class="v-stats"><div>Trascorso<b>20:54</b></div><div>Fine fase tra<b>4:16</b></div></div>
+              <div class="v-label">Sessioni di questo lotto</div>
+              <ul class="v-list v-compact"><li><span class="grow"><b>gigawing_tour_sinnosuke</b></span><span class="v-pill ">✓</span></li><li><span class="grow"><b>gigawing_tour_ruby</b></span><span class="v-pill ">✓</span></li><li><span class="grow"><b>gigawing_tour_isha</b></span><span class="v-pill amber">61%</span></li><li><span class="grow"><b>gigawing_tour_stuck</b></span><span class="v-pill grey">…</span></li></ul>
+            </div>
+            <div class="v-statusbar busy"><span>Analisi gigawing_tour_isha: frame · 15.412/24.860 (61%) · trascorso 20:54</span></div>
+          </div>
+        </div>
+        <figcaption>I lavori lunghi girano in background: fase, tempo trascorso, fine stimata e Annulla in qualsiasi momento.</figcaption>
       </figure>
-      <figure class="shot">
-        <div class="frame"><img src="../img/it/app-settings.png" alt="Finestra Impostazioni con le cartelle di MAME, ROM, output e BridgeM1 e la lingua dell'interfaccia" loading="lazy" onerror="this.parentNode.classList.add('missing');this.parentNode.textContent='app-settings.png';"></div>
-        <figcaption>Un'unica finestra di impostazioni: cartelle di MAME, ROM e output, lingua dell'interfaccia.</figcaption>
+      <figure>
+        <div class="scene lagoon">
+          <div class="v-app narrow-app">
+            <div class="v-main">
+              <h4>Impostazioni</h4>
+              <div class="v-label">Cartelle</div>
+              <div class="v-form"><span>MAME</span><span class="v-field">D:\Games\MAME</span><span class="v-btn sm">Sfoglia…</span><span>ROM</span><span class="v-field">D:\Games\MAME\roms</span><span class="v-btn sm">Sfoglia…</span><span>Output</span><span class="v-field">D:\Games\Arcadeology\output</span><span class="v-btn sm">Sfoglia…</span><span>BridgeM1</span><span class="v-field">D:\Games\BridgeM1</span><span class="v-btn sm">Sfoglia…</span></div>
+              <div class="v-label">Lingua</div>
+              <div class="v-form"><span></span><span class="v-field">Italiano ▾</span><span></span></div>
+              <div class="v-label">Aspetto</div>
+              <div class="v-form"><span>Tema</span><span><span class="v-seg"><span class="on">Scuro</span><span>Chiaro</span></span></span><span></span></div>
+            </div>
+          </div>
+        </div>
+        <figcaption>Impostazioni: dove stanno MAME, i set ROM e l'output, lingua dell'interfaccia e tema.</figcaption>
+      </figure>
+      <figure class="wide">
+        <div class="scene dusk">
+          <div class="v-split">
+            <div class="left">
+              <div class="v-pop">
+                <div class="v-title"><span class="v-ok">✓</span>Sprite sheet pronti</div>
+                <p>gigawing: 7.109 pattern in 9 cartelle. Scena identica a MAME al 99,94% su 1.676 schermate.</p>
+                <span class="v-btn dark">Apri cartella</span>
+              </div>
+            </div>
+            <div class="right">
+              <div class="v-tabs"><span>Sessioni</span><span>Audio</span><span class="on">Sprite</span><span>Registro</span></div>
+              <div class="v-tools"><span>Cartella</span><span class="v-field">level1 ▾</span><span>Zoom</span><span class="v-seg"><span>50%</span><span class="on">100%</span><span>200%</span></span><span class="v-mini-toggle">Griglia</span></div>
+              <div class="v-sheet"><img src="../assets/sheet.svg" alt="Esempio originale di sprite sheet: caselle con intestazioni esadecimali, fondo trasparente, una casella con cornice rossa" width="504" height="290"></div>
+              <div class="v-folders"><span class="on">level1</span><span>level2</span><span>level3</span><span>level4</span><span>level5</span><span>level6</span><span>level7</span><span>tutorial</span><span>attract</span></div>
+              <div class="v-actions"><span class="v-btn sm">Apri nel visualizzatore di Windows</span></div>
+            </div>
+          </div>
+        </div>
+        <figcaption>La scheda Sprite: una cartella per livello, zoom, griglia accesa o spenta. L'immagine è un esempio: qui non si mostrano mai sheet di giochi reali.</figcaption>
+      </figure>
+      <figure>
+        <div class="scene rose">
+          <div class="v-card narrow">
+            <div class="v-row"><span class="v-title">The King of Fighters '98</span><span class="v-chip amber">Bozza</span></div>
+            <div class="v-sub">kof98 · neogeo/neogeo.cpp</div>
+            <div class="v-chips"><span class="v-chip sand">SNK Neo Geo</span></div>
+            <ul class="v-steps v-steps-col"><li><b>ROM verificate</b>MAME avvia il set con il BIOS predefinito</li><li><b>Hardware analizzato</b>Driver, regioni di memoria e share letti da MAME</li><li><b>Famiglia riconosciuta</b>Si applica il profilo Neo Geo, indicato come sperimentale</li></ul>
+            <div class="v-actions"><span class="v-btn sm dark">Analizza hardware</span><span class="v-btn sm">Demo</span><span class="v-btn sm">Partita</span></div>
+          </div>
+        </div>
+        <figcaption>Ogni set che MAME conosce diventa un profilo bozza: se la sua famiglia hardware è supportata, funziona anche l'estrazione.</figcaption>
+      </figure>
+      <figure>
+        <div class="scene meadow">
+          <div class="v-card narrow">
+            <div class="v-row"><span class="v-title">audio · 19xx</span><span class="v-btn sm">Rinomina…</span></div>
+            <ul class="v-list v-tracks"><li><span class="grow"><b>music_001.wav</b><small>Giro</small></span><span class="side">1:52</span></li><li class="playing"><span class="grow"><b>▶ music_002.wav</b><small>Giro</small></span><span class="side">2:31</span></li><li><span class="grow"><b>music_003.wav</b><small>Finisce</small></span><span class="side">0:07</span></li><li><span class="grow"><b>sfx_160.wav</b><small>Effetto</small></span><span class="side">0:02</span></li></ul>
+            <div class="v-player"><span class="v-go" aria-hidden="true">❚❚</span><span>0:48</span><div class="v-progress" style="--w:32%"></div><span>2:31</span></div>
+            <div class="v-foot v-row"><span>Uscita audio: Altoparlanti ▾</span><span>Nomi di esempio</span></div>
+          </div>
+        </div>
+        <figcaption>La scheda Audio: musiche con il giro trovato e tagliato, effetti sonori, un lettore e il dispositivo di uscita.</figcaption>
       </figure>
     </div>
   </div>
