@@ -13,7 +13,7 @@ from threading import Event, Lock, Thread
 from typing import Callable
 
 from PySide6.QtCore import QSettings, QThread, QTimer, Qt, QUrl, Signal
-from PySide6.QtGui import QCloseEvent, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
+from PySide6.QtGui import QCloseEvent, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -344,6 +344,7 @@ def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path)
 
 GRAPHICS_LABELS = {"cps2": "CPS-2", "neogeo": "Neo Geo"}
 SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
+BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
 SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")))
@@ -675,7 +676,7 @@ class MainWindow(QMainWindow):
         self.activity_bar.add("sessions", tr("Sessions"))
         self.activity_bar.add("sprites", tr("Sprites"))
         self.activity_bar.add("audio", tr("Audio"))
-        self.activity_bar.add("log", tr("Log"))
+        self.activity_bar.add("log", tr("Log (Ctrl+J shows or hides the panel)"), kind="toggle")
         self.activity_bar.add_stretch()
         self.settings_button = self.activity_bar.add("settings", tr("Settings…"), kind="action")
         self.activity_bar.set_colors(THEMES[theme_name(self.settings.value("theme", ""))])
@@ -827,21 +828,54 @@ class MainWindow(QMainWindow):
         self.result_tabs.addTab(self.audio_panel, tr("Audio"))
         self.sprite_panel = SpritePanel()
         self.result_tabs.addTab(self.sprite_panel, tr("Sprites"))
+        self._results_loaded_for: dict[int, tuple] = {}
+        self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
+        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel}
+        self.result_tabs.currentChanged.connect(lambda *_: self._result_view_changed())
+
+        # bottom panel: the log, as the Output panel of VS Code (opens by itself when a task fails)
+        self.bottom_panel = QWidget()
+        self.bottom_panel.setObjectName("bottomPanel")
+        bottom_layout = QVBoxLayout(self.bottom_panel)
+        bottom_layout.setContentsMargins(0, 4, 0, 0)
+        bottom_header = QHBoxLayout()
+        bottom_title = QLabel(tr("Log").upper())
+        bottom_title.setObjectName("panelTitle")
+        bottom_header.addWidget(bottom_title)
+        bottom_header.addStretch(1)
+        self.clear_log_button = QToolButton()
+        self.clear_log_button.setObjectName("sidePanelButton")
+        self.clear_log_button.setToolTip(tr("Clear the log"))
+        self.clear_log_button.setAccessibleName(tr("Clear the log"))
+        self.clear_log_button.clicked.connect(lambda: self.log.clear())
+        self.close_log_button = QToolButton()
+        self.close_log_button.setObjectName("sidePanelButton")
+        self.close_log_button.setToolTip(tr("Close the panel (Ctrl+J)"))
+        self.close_log_button.setAccessibleName(tr("Close the panel (Ctrl+J)"))
+        self.close_log_button.clicked.connect(lambda: self.set_bottom_panel_visible(False))
+        bottom_header.addWidget(self.clear_log_button)
+        bottom_header.addWidget(self.close_log_button)
+        bottom_layout.addLayout(bottom_header)
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         self.log.setPlaceholderText(tr("Tasks and their progress will appear here."))
-        self.result_tabs.addTab(self.log, tr("Log"))
-        self._results_loaded_for: dict[int, tuple] = {}
-        self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
-        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel,
-                              "log": self.log}
-        self.result_tabs.currentChanged.connect(lambda *_: self._result_view_changed())
-        right_layout.addWidget(self.result_tabs, 1)
+        bottom_layout.addWidget(self.log, 1)
+        self.vertical_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.vertical_splitter.setChildrenCollapsible(False)
+        self.vertical_splitter.addWidget(self.result_tabs)
+        self.vertical_splitter.addWidget(self.bottom_panel)
+        self.vertical_splitter.setStretchFactor(0, 1)
+        self.vertical_splitter.splitterMoved.connect(lambda *_: self._bottom_panel_moved())
+        right_layout.addWidget(self.vertical_splitter, 1)
         self.splitter.addWidget(right)
         self.splitter.setStretchFactor(1, 3)
         self.splitter.splitterMoved.connect(lambda *_: self._side_panel_moved())
         outer_layout.addWidget(self.splitter, 1)
         QShortcut(QKeySequence("Ctrl+B"), self, activated=self.toggle_side_panel)
+        QShortcut(QKeySequence("Ctrl+J"), self, activated=self.toggle_bottom_panel)
+        height = self.settings.value("bottom_panel_height", BOTTOM_PANEL_HEIGHT, type=int)
+        self.vertical_splitter.setSizes([1000, max(80, height)])
+        self.set_bottom_panel_visible(self.settings.value("bottom_panel_visible", False, type=bool))
         width = self.settings.value("side_panel_width", SIDE_PANEL_WIDTH, type=int)
         self.splitter.setSizes([max(160, width), 1000])
         self.set_side_panel_visible(self.settings.value("side_panel_visible", True, type=bool))
@@ -957,11 +991,15 @@ class MainWindow(QMainWindow):
         """The SVG icons take the colours of the theme (they are repainted when it changes)."""
         colors = THEMES[theme_name(theme)]
         self.activity_bar.set_colors(colors)
-        self.scan_button.setIcon(QIcon(svg_icon("refresh", colors.muted, 16)))
+        for button, icon in ((self.scan_button, "refresh"), (self.clear_log_button, "clear"),
+                             (self.close_log_button, "close")):
+            button.setIcon(QIcon(svg_icon(icon, colors.muted, 16)))
 
     def _activity_triggered(self, key: str) -> None:
         if key == "games":
             self.set_side_panel_visible(self.activity_bar.buttons["games"].isChecked())
+        elif key == "log":
+            self.set_bottom_panel_visible(self.activity_bar.buttons["log"].isChecked())
         elif key == "settings":
             self.open_settings()
         else:
@@ -975,6 +1013,20 @@ class MainWindow(QMainWindow):
 
     def toggle_side_panel(self) -> None:
         self.set_side_panel_visible(self.side_panel.isHidden())
+
+    def set_bottom_panel_visible(self, visible: bool) -> None:
+        """Shows or hides the log panel (activity bar "Log", Ctrl+J); remembered between runs."""
+        self.bottom_panel.setVisible(visible)
+        self.activity_bar.set_checked("log", visible)
+        self.settings.setValue("bottom_panel_visible", visible)
+
+    def toggle_bottom_panel(self) -> None:
+        self.set_bottom_panel_visible(self.bottom_panel.isHidden())
+
+    def _bottom_panel_moved(self) -> None:
+        height = self.vertical_splitter.sizes()[1]
+        if height > 0:
+            self.settings.setValue("bottom_panel_height", height)
 
     def _side_panel_moved(self) -> None:
         width = self.splitter.sizes()[0]
@@ -2481,7 +2533,8 @@ class MainWindow(QMainWindow):
         self.active_graphics_sessions.clear()
         self._refresh_session_items()
         QApplication.alert(self)
-        self.result_tabs.setCurrentWidget(self.log)
+        self.set_bottom_panel_visible(True)
+        self.log.moveCursor(QTextCursor.MoveOperation.End)
         QMessageBox.critical(self, tr("Task failed"), message)
 
     def _job_finished(self) -> None:

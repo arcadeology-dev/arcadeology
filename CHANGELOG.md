@@ -21,6 +21,8 @@ First public edition.
 - Layout in the style of VS Code: activity bar on the left (Games, Sessions, Sprites, Audio, Log, Settings), game
   list in a side panel that can be resized and hidden (Ctrl+B), game card with title and chips (machine family,
   status, automatic tour); panel and view are remembered between runs.
+- Log in a bottom panel, as the Output panel of VS Code: resizable, shown or hidden with the activity bar or Ctrl+J,
+  opened by itself when a task fails; Sessions, Audio and Sprites stay as tabs in the central area.
 - Machine families **Capcom CPS-2** and **SNK Neo Geo (MVS)**: capture, sprite and background sheets, pixel-exact
   scene validation (100% on 1,532 CPS-2 screenshots, 99.96% on Neo Geo).
 - Capture of the attract mode, of a recorded game (deterministic replay) and **automatic tour** of the whole game.

@@ -173,8 +173,17 @@ def main() -> None:
         window.result_tabs.setCurrentIndex(0)
         tick_tours()
         window.statusBar().showMessage(ntr_found(appmod, len(ROM_SETS)))
+        # the log panel open, with made-up lines (the real ones would show the temporary folders of this run)
+        window.log.clear()
+        window._log(appmod.ntr("Scan completed: {n} ROM set in {folder}", "Scan completed: {n} ROM sets in {folder}",
+                               len(ROM_SETS)).format(n=len(ROM_SETS), folder=r"C:\Games\MAME\roms"))
+        window._log(tr("Task completed."))
+        window._log(tr("Duration: {time}").format(time="23:14"))
+        window.set_bottom_panel_visible(True)
+        window.vertical_splitter.setSizes([1000, 120])
         settle()
         window.grab().save(str(args.out / "app-main.png"))
+        window.set_bottom_panel_visible(False)
 
         # 2. a sprite sheet generation in progress: compact window without the game list, so that the table and the
         #    whole status bar (phase, elapsed time, estimated end, Cancel) stay readable at half the page width

@@ -142,7 +142,7 @@ QTabBar::tab {{ background: transparent; color: {c.muted}; border: none; border-
 QTabBar::tab:selected {{ color: {c.text}; border-bottom: 2px solid {c.accent}; font-weight: 600; }}
 QTabBar::tab:hover:!selected {{ color: {c.text}; }}
 QSplitter::handle {{ background: {c.line}; }}
-QSplitter::handle:horizontal {{ width: 1px; }}
+QSplitter::handle:horizontal {{ width: 3px; }}
 QScrollBar:vertical {{ background: transparent; width: 12px; margin: 0; }}
 QScrollBar:horizontal {{ background: transparent; height: 12px; margin: 0; }}
 QScrollBar::handle {{ background: {c.line}; border-radius: 4px; min-height: 24px; min-width: 24px; margin: 2px; }}
@@ -160,7 +160,9 @@ QToolButton#activityButton:disabled {{ background: transparent; }}
 #sidePanel QListWidget {{ border: none; background: transparent; outline: 0; }}
 #sidePanel QListWidget::item {{ padding: 5px 6px; border-radius: 6px; }}
 #sidePanel QListWidget::item:selected {{ background: {c.selection}; color: {c.selection_text}; }}
-QLabel#sidePanelTitle {{ color: {c.muted}; font-weight: 700; }}
+QLabel#sidePanelTitle, QLabel#panelTitle {{ color: {c.muted}; font-weight: 700; }}
+#bottomPanel QTextEdit {{ border: none; border-top: 1px solid {c.line}; border-radius: 0; }}
+QSplitter::handle:vertical {{ height: 3px; }}
 QToolButton#sidePanelButton {{ border: none; border-radius: 6px; padding: 3px; background: transparent; }}
 QToolButton#sidePanelButton:hover {{ background: {c.line}; }}
 QLabel#gameTitle {{ font-size: 16px; font-weight: 700; }}

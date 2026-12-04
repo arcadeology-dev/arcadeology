@@ -86,7 +86,7 @@ msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen 
 msgstr "Neo Geo: {objects} oggetti, {scenery} colonne di fondale, tile ROM visti {observed}/{nonempty}; {files} sheet in {folder}"
 
 #: pysg/__main__.py:2251
-#: pysg/app.py:1748
+#: pysg/app.py:1800
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr "mame.exe non trovato in {folder}"
@@ -195,62 +195,62 @@ msgstr "nessun effetto scansionato da raggruppare"
 msgid "Validation {session}: screenshots"
 msgstr "Validazione {session}: schermate"
 
-#: pysg/app.py:1010
+#: pysg/app.py:1062
 msgid "Draft"
 msgstr "Bozza"
 
-#: pysg/app.py:1010
+#: pysg/app.py:1062
 msgid "Supported"
 msgstr "Supportato"
 
-#: pysg/app.py:1011
+#: pysg/app.py:1063
 msgid "Not supported yet"
 msgstr "Non ancora supportato"
 
-#: pysg/app.py:1013
+#: pysg/app.py:1065
 msgid "Experimental"
 msgstr "Sperimentale"
 
-#: pysg/app.py:1071
+#: pysg/app.py:1123
 msgid "Invalid ROM folder: open Settings"
 msgstr "Cartella ROM non valida: apri Impostazioni"
 
-#: pysg/app.py:1079
-#: pysg/app.py:1597
+#: pysg/app.py:1131
+#: pysg/app.py:1649
 msgid "draft profile"
 msgstr "profilo in bozza"
 
-#: pysg/app.py:1079
+#: pysg/app.py:1131
 msgid "not supported yet"
 msgstr "non ancora supportato"
 
-#: pysg/app.py:1079
+#: pysg/app.py:1131
 msgid "supported"
 msgstr "supportato"
 
-#: pysg/app.py:1099
+#: pysg/app.py:1151
 #, python-brace-format
 msgid "{n} ROM set found"
 msgid_plural "{n} ROM sets found"
 msgstr[0] "{n} set ROM trovato"
 msgstr[1] "{n} set ROM trovati"
 
-#: pysg/app.py:1101
+#: pysg/app.py:1153
 #, python-brace-format
 msgid "Scan completed: {n} ROM set in {folder}"
 msgid_plural "Scan completed: {n} ROM sets in {folder}"
 msgstr[0] "Scansione completata: {n} set ROM in {folder}"
 msgstr[1] "Scansione completata: {n} set ROM in {folder}"
 
-#: pysg/app.py:1214
+#: pysg/app.py:1266
 msgid "verified"
 msgstr "verificate"
 
-#: pysg/app.py:1216
+#: pysg/app.py:1268
 msgid "incomplete or not verified"
 msgstr "incomplete o non verificate"
 
-#: pysg/app.py:1218
+#: pysg/app.py:1270
 #, python-brace-format
 msgid ""
 "{title} ({setname})\n"
@@ -261,31 +261,31 @@ msgstr ""
 "Profilo in bozza: il supporto hardware è ancora da configurare.\n"
 "ROM MAME: {status}."
 
-#: pysg/app.py:1225
+#: pysg/app.py:1277
 #, python-brace-format
 msgid "MAME driver: {source}."
 msgstr "Driver MAME: {source}."
 
-#: pysg/app.py:1233
+#: pysg/app.py:1285
 #, python-brace-format
 msgid "Standard profiles to try: {names}."
 msgstr "Profili standard candidati da provare: {names}."
 
-#: pysg/app.py:1236
+#: pysg/app.py:1288
 msgid "Capture and sheets available with the family parameters (experimental): the scene validation in the summary tells whether they also hold for this game."
 msgstr "Cattura e sheet disponibili con i parametri della famiglia (sperimentale): la validazione della scena nel riepilogo dice se valgono anche per questo gioco."
 
-#: pysg/app.py:1245
+#: pysg/app.py:1297
 #, python-brace-format
 msgid "Family recognised from the driver: {name}. Capture and sheets available with the family parameters (experimental)."
 msgstr "Famiglia riconosciuta dal driver: {name}. Cattura e sheet disponibili con i parametri della famiglia (sperimentale)."
 
-#: pysg/app.py:1253
+#: pysg/app.py:1305
 #, python-brace-format
 msgid "Inventory: {regions} regions, {shares} shares, {devices} devices."
 msgstr "Inventario: {regions} regioni, {shares} share, {devices} dispositivi."
 
-#: pysg/app.py:1262
+#: pysg/app.py:1314
 #, python-brace-format
 msgid ""
 "ROM set: {setname}\n"
@@ -294,15 +294,15 @@ msgstr ""
 "Set ROM: {setname}\n"
 "Nessun profilo di estrazione disponibile al momento."
 
-#: pysg/app.py:1267
+#: pysg/app.py:1319
 msgid "available"
 msgstr "disponibile"
 
-#: pysg/app.py:1267
+#: pysg/app.py:1319
 msgid "not available"
 msgstr "non disponibile"
 
-#: pysg/app.py:1269
+#: pysg/app.py:1321
 #, python-brace-format
 msgid ""
 "{title} ({setname})\n"
@@ -311,185 +311,156 @@ msgstr ""
 "{title} ({setname})\n"
 "Estrazione grafica: {graphics} · Audio: {audio}"
 
-#: pysg/app.py:1317
+#: pysg/app.py:1369
 #, python-brace-format
 msgid "Session: {name}"
 msgstr "Sessione: {name}"
 
-#: pysg/app.py:1321
+#: pysg/app.py:1373
 msgid "Graphics processing in progress."
 msgstr "Elaborazione grafica in corso."
 
-#: pysg/app.py:1321
+#: pysg/app.py:1373
 msgid "Processing"
 msgstr "Elaborazione in corso"
 
-#: pysg/app.py:1330
+#: pysg/app.py:1382
 msgid "not processed"
 msgstr "non elaborata"
 
-#: pysg/app.py:1332
+#: pysg/app.py:1384
 #, python-brace-format
 msgid "completed · {summary}"
 msgstr "completata · {summary}"
 
-#: pysg/app.py:1334
+#: pysg/app.py:1386
 #, python-brace-format
 msgid "partial · {summary}"
 msgstr "parziale · {summary}"
 
-#: pysg/app.py:1336
+#: pysg/app.py:1388
 msgid "in progress or not finished"
 msgstr "in corso o non conclusa"
 
-#: pysg/app.py:1338
+#: pysg/app.py:1390
 msgid "last attempt failed"
 msgstr "ultimo tentativo non riuscito"
 
-#: pysg/app.py:1343
+#: pysg/app.py:1395
 msgid "unreadable status"
 msgstr "stato non leggibile"
 
-#: pysg/app.py:1344
+#: pysg/app.py:1396
 #: pysg/session_processing.py:102
 #, python-brace-format
 msgid "Graphics: {state}"
 msgstr "Grafica: {state}"
 
-#: pysg/app.py:1354
+#: pysg/app.py:1406
 #, python-brace-format
 msgid "Last attempt: {date}"
 msgstr "Data ultimo tentativo: {date}"
 
-#: pysg/app.py:1356
+#: pysg/app.py:1408
 #, python-brace-format
 msgid "Last valid result from: {date}"
 msgstr "Ultimo risultato valido del: {date}"
 
-#: pysg/app.py:1359
+#: pysg/app.py:1411
 #, python-brace-format
 msgid "Sessions in the batch: {names}"
 msgstr "Sessioni nel batch: {names}"
 
-#: pysg/app.py:1363
+#: pysg/app.py:1415
 #, python-brace-format
 msgid "Last valid result: {summary}"
 msgstr "Ultimo risultato valido: {summary}"
 
-#: pysg/app.py:1364
+#: pysg/app.py:1416
 #, python-brace-format
 msgid "Result: {summary}"
 msgstr "Risultato: {summary}"
 
-#: pysg/app.py:1368
-#: pysg/app.py:1258
+#: pysg/app.py:1420
+#: pysg/app.py:1310
 #, python-brace-format
 msgid "Report: {path}"
 msgstr "Report: {path}"
 
-#: pysg/app.py:1371
+#: pysg/app.py:1423
 #, python-brace-format
 msgid "Output: {path}"
 msgstr "Output: {path}"
 
-#: pysg/app.py:1374
+#: pysg/app.py:1426
 #, python-brace-format
 msgid "Error: {error}"
 msgstr "Errore: {error}"
 
-#: pysg/app.py:1393
+#: pysg/app.py:1445
 #, python-brace-format
 msgid "Path outside the sessions folder: {path}"
 msgstr "Percorso fuori dalla cartella sessioni: {path}"
 
-#: pysg/app.py:1402
-#: pysg/app.py:1392
-#: pysg/app.py:1419
+#: pysg/app.py:1454
+#: pysg/app.py:1444
+#: pysg/app.py:1471
 msgid "Delete sessions"
 msgstr "Elimina sessioni"
 
-#: pysg/app.py:1403
+#: pysg/app.py:1455
 #, python-brace-format
 msgid "Permanently delete {n} capture session ({size})?"
 msgid_plural "Permanently delete {n} capture sessions ({size})?"
 msgstr[0] "Eliminare definitivamente {n} sessione di cattura ({size})?"
 msgstr[1] "Eliminare definitivamente {n} sessioni di cattura ({size})?"
 
-#: pysg/app.py:1405
+#: pysg/app.py:1457
 msgid "The sheets and audio already generated in the output are not touched."
 msgstr "Gli sheet e l'audio già generati in output non vengono toccati."
 
-#: pysg/app.py:1416
+#: pysg/app.py:1468
 #, python-brace-format
 msgid "Session deleted: {path}"
 msgstr "Sessione eliminata: {path}"
 
-#: pysg/app.py:1418
+#: pysg/app.py:1470
 #, python-brace-format
 msgid "ERROR: cannot delete {path}: {error}"
 msgstr "ERRORE: impossibile eliminare {path}: {error}"
 
-#: pysg/app.py:1433
+#: pysg/app.py:1485
 msgid "not extracted"
 msgstr "non estratto"
 
-#: pysg/app.py:1437
+#: pysg/app.py:1489
 #, python-brace-format
 msgid "unreadable report: {error}"
 msgstr "report non leggibile: {error}"
 
-#: pysg/app.py:1440
+#: pysg/app.py:1492
 msgid "invalid report"
 msgstr "report non valido"
 
-#: pysg/app.py:1441
+#: pysg/app.py:1493
 #, python-brace-format
 msgid "extracted: {n} track"
 msgid_plural "extracted: {n} tracks"
 msgstr[0] "estratto: {n} traccia"
 msgstr[1] "estratto: {n} tracce"
 
-#: pysg/app.py:1452
+#: pysg/app.py:1504
 msgid "Edit draft profile"
 msgstr "Modifica profilo bozza"
 
-#: pysg/app.py:1461
+#: pysg/app.py:1513
 msgid "Repeat hardware analysis"
 msgstr "Ripeti analisi hardware"
 
-#: pysg/app.py:1472
+#: pysg/app.py:1524
 #, python-brace-format
 msgid "Generate {family} sheets (experimental)"
 msgstr "Genera sheet {family} (sperimentale)"
-
-#: pysg/app.py:1501
-msgid "Select a ROM folder."
-msgstr "Seleziona una cartella ROM."
-
-#: pysg/app.py:1504
-#: pysg/app.py:1632
-#: pysg/app.py:1768
-#, python-brace-format
-msgid "The ROM folder does not exist: {folder}"
-msgstr "La cartella ROM non esiste: {folder}"
-
-#: pysg/app.py:1517
-msgid "MAME returned no metadata."
-msgstr "MAME non ha restituito i metadati."
-
-#: pysg/app.py:1520
-#, python-brace-format
-msgid "MAME does not know the ROM set '{setname}'."
-msgstr "MAME non riconosce il set ROM '{setname}'."
-
-#: pysg/app.py:1545
-msgid "Draft game profile"
-msgstr "Profilo gioco in bozza"
-
-#: pysg/app.py:1546
-#, python-brace-format
-msgid "Name shown for {setname}:"
-msgstr "Nome visualizzato per {setname}:"
 
 #: pysg/app.py:155
 #: pysg/app.py:162
@@ -498,109 +469,138 @@ msgid "Invalid capture_sampling in the {setname} profile: {sampling}"
 msgstr "capture_sampling non valido nel profilo {setname}: {sampling}"
 
 #: pysg/app.py:1553
-#: pysg/app.py:1539
+msgid "Select a ROM folder."
+msgstr "Seleziona una cartella ROM."
+
+#: pysg/app.py:1556
+#: pysg/app.py:1684
+#: pysg/app.py:1820
+#, python-brace-format
+msgid "The ROM folder does not exist: {folder}"
+msgstr "La cartella ROM non esiste: {folder}"
+
+#: pysg/app.py:1569
+msgid "MAME returned no metadata."
+msgstr "MAME non ha restituito i metadati."
+
+#: pysg/app.py:1572
+#, python-brace-format
+msgid "MAME does not know the ROM set '{setname}'."
+msgstr "MAME non riconosce il set ROM '{setname}'."
+
+#: pysg/app.py:1597
+msgid "Draft game profile"
+msgstr "Profilo gioco in bozza"
+
+#: pysg/app.py:1598
+#, python-brace-format
+msgid "Name shown for {setname}:"
+msgstr "Nome visualizzato per {setname}:"
+
+#: pysg/app.py:1605
+#: pysg/app.py:1591
 msgid "Profile creation"
 msgstr "Creazione profilo"
 
-#: pysg/app.py:1553
+#: pysg/app.py:1605
 msgid "The game name cannot be empty."
 msgstr "Il nome del gioco non può essere vuoto."
 
-#: pysg/app.py:1568
+#: pysg/app.py:1620
 #, python-brace-format
 msgid "only {n} ROMs of alternative BIOS versions are missing: the game starts with the default BIOS"
 msgstr "mancano solo {n} ROM di versioni BIOS alternative: il gioco parte con il BIOS predefinito"
 
-#: pysg/app.py:1572
+#: pysg/app.py:1624
 #, python-brace-format
 msgid "Alternative BIOS check failed: {error}"
 msgstr "Controllo BIOS alternativi non riuscito: {error}"
 
-#: pysg/app.py:1589
+#: pysg/app.py:1641
 msgid "Saving the profile"
 msgstr "Salvataggio profilo"
 
-#: pysg/app.py:1599
+#: pysg/app.py:1651
 #, python-brace-format
 msgid "Draft profile saved for {setname}."
 msgstr "Profilo bozza salvato per {setname}."
 
-#: pysg/app.py:1602
+#: pysg/app.py:1654
 #, python-brace-format
 msgid "Draft profile saved for {setname}; ROMs verified"
 msgstr "Profilo bozza salvato per {setname}; ROM verificate"
 
-#: pysg/app.py:1608
+#: pysg/app.py:1660
 #, python-brace-format
 msgid "Draft profile saved for {setname}; ROMs incomplete."
 msgstr "Profilo bozza salvato per {setname}; ROM incomplete."
 
-#: pysg/app.py:1611
+#: pysg/app.py:1663
 msgid "ROM check"
 msgstr "Verifica ROM"
 
-#: pysg/app.py:1612
+#: pysg/app.py:1664
 msgid "The draft was saved, but MAME reports missing or invalid ROMs:"
 msgstr "La bozza è stata salvata, ma MAME segnala ROM mancanti o non valide:"
 
-#: pysg/app.py:1613
+#: pysg/app.py:1665
 msgid "No details given by MAME."
 msgstr "Nessun dettaglio fornito da MAME."
 
-#: pysg/app.py:1624
-#: pysg/app.py:1643
-#: pysg/app.py:2446
-#: pysg/app.py:2452
+#: pysg/app.py:1676
+#: pysg/app.py:1695
+#: pysg/app.py:2498
+#: pysg/app.py:2504
 msgid "Hardware analysis"
 msgstr "Analisi hardware"
 
-#: pysg/app.py:1625
+#: pysg/app.py:1677
 msgid "First fix or check the ROMs again by updating the draft."
 msgstr "Prima correggi o riverifica le ROM aggiornando la bozza."
 
-#: pysg/app.py:1635
+#: pysg/app.py:1687
 #, python-brace-format
 msgid "MAME probe not found: {path}"
 msgstr "Probe MAME non trovato: {path}"
 
-#: pysg/app.py:1648
+#: pysg/app.py:1700
 #, python-brace-format
 msgid "Hardware analysis of {setname}"
 msgstr "Analisi hardware di {setname}"
 
-#: pysg/app.py:1671
+#: pysg/app.py:1723
 msgid "Reading the MAME metadata"
 msgstr "Lettura metadati MAME"
 
-#: pysg/app.py:1684
+#: pysg/app.py:1736
 msgid "MAME runtime inventory"
 msgstr "Inventario runtime MAME"
 
-#: pysg/app.py:1724
+#: pysg/app.py:1776
 #, python-brace-format
 msgid "Inventory saved: {path}"
 msgstr "Inventario salvato: {path}"
 
-#: pysg/app.py:1726
+#: pysg/app.py:1778
 #, python-brace-format
 msgid "Candidate standard profiles: {names}"
 msgstr "Profili standard candidati: {names}"
 
-#: pysg/app.py:1729
-#: pysg/app.py:1250
+#: pysg/app.py:1781
+#: pysg/app.py:1302
 msgid "No matching standard hardware profile."
 msgstr "Nessun profilo hardware standard corrispondente."
 
-#: pysg/app.py:1754
+#: pysg/app.py:1806
 msgid "Select an output folder."
 msgstr "Seleziona una cartella di output."
 
-#: pysg/app.py:1775
+#: pysg/app.py:1827
 #, python-brace-format
 msgid "A recording or session named {name} already exists."
 msgstr "Esiste già una registrazione o sessione con nome {name}."
 
-#: pysg/app.py:1784
+#: pysg/app.py:1836
 msgid ""
 "Default MAME controls for player 1:\n"
 "Arrows = movement · Left Ctrl = button 1 · Left Alt = button 2\n"
@@ -610,22 +610,22 @@ msgstr ""
 "Frecce = movimento · Ctrl sinistro = pulsante 1 · Alt sinistro = pulsante 2\n"
 "5 = inserisci moneta · 1 = Start."
 
-#: pysg/app.py:1791
+#: pysg/app.py:1843
 msgid "If the keys do not match, open the menu with Tab and check \"Input (this Machine)\"."
 msgstr "Se i tasti non corrispondono, apri il menu con Tab e controlla \"Input (this Machine)\"."
 
-#: pysg/app.py:1796
+#: pysg/app.py:1848
 #, python-brace-format
 msgid "Automatic cheats active: infinite lives and invincibility, starting from level {level}. They are reapplied identically in the replay."
 msgstr "Cheat automatici attivi: vite infinite e invincibilità, partenza dal livello {level}. Vengono riapplicati identici nel replay."
 
-#: pysg/app.py:1802
-#: pysg/app.py:1777
-#: pysg/app.py:1832
+#: pysg/app.py:1854
+#: pysg/app.py:1829
+#: pysg/app.py:1884
 msgid "Game recording"
 msgstr "Registrazione partita"
 
-#: pysg/app.py:1804
+#: pysg/app.py:1856
 msgid ""
 "MAME will open in normal mode, without capture.\n"
 "Play the game and close MAME with Esc: the app will then replay the recording automatically and capture the session."
@@ -633,61 +633,61 @@ msgstr ""
 "Si aprirà MAME in modalità normale, senza cattura.\n"
 "Gioca la partita e chiudi MAME con Esc: l'app riprodurrà poi la registrazione in automatico e acquisirà la sessione."
 
-#: pysg/app.py:1841
+#: pysg/app.py:1893
 msgid "Play in MAME and close it with Esc to start the replay"
 msgstr "Gioca in MAME e chiudi con Esc per avviare il replay"
 
-#: pysg/app.py:1849
+#: pysg/app.py:1901
 #, python-brace-format
 msgid "MAME did not create a valid recording: {path}"
 msgstr "MAME non ha creato una registrazione valida: {path}"
 
-#: pysg/app.py:1851
+#: pysg/app.py:1903
 #, python-brace-format
 msgid "Recording saved: {path}"
 msgstr "Registrazione salvata: {path}"
 
-#: pysg/app.py:1852
+#: pysg/app.py:1904
 msgid "Automatic replay and capture of the session"
 msgstr "Replay automatico e cattura della sessione"
 
-#: pysg/app.py:1861
+#: pysg/app.py:1913
 #, python-brace-format
 msgid "The replay did not create the manifest: {path}"
 msgstr "Il replay non ha creato il manifesto: {path}"
 
-#: pysg/app.py:1865
+#: pysg/app.py:1917
 #, python-brace-format
 msgid "The captured session contains no frames: {path}"
 msgstr "La sessione acquisita non contiene frame: {path}"
 
-#: pysg/app.py:1867
+#: pysg/app.py:1919
 #, python-brace-format
 msgid "The captured session does not belong to the set {setname}."
 msgstr "La sessione acquisita non appartiene al set {setname}."
 
-#: pysg/app.py:1870
+#: pysg/app.py:1922
 #, python-brace-format
 msgid "The captured session lacks the per-frame data: {path}"
 msgstr "La sessione acquisita non contiene i dati per-frame: {path}"
 
-#: pysg/app.py:1872
+#: pysg/app.py:1924
 #, python-brace-format
 msgid "Session captured: {path}"
 msgstr "Sessione catturata: {path}"
 
-#: pysg/app.py:1876
+#: pysg/app.py:1928
 #, python-brace-format
 msgid "Recording and capture of a game of {setname}"
 msgstr "Registrazione e cattura della partita di {setname}"
 
-#: pysg/app.py:1888
-#: pysg/app.py:1902
-#: pysg/app.py:1910
+#: pysg/app.py:1940
+#: pysg/app.py:1954
+#: pysg/app.py:1962
 msgid "Automatic cheats"
 msgstr "Cheat automatici"
 
-#: pysg/app.py:1889
+#: pysg/app.py:1941
 #, python-brace-format
 msgid ""
 "The game will use infinite lives and invincibility, so you can reach every level.\n"
@@ -696,160 +696,160 @@ msgstr ""
 "La partita userà vite infinite e invincibilità, così puoi raggiungere tutti i livelli.\n"
 "Livello di partenza (1-{levels}):"
 
-#: pysg/app.py:1900
+#: pysg/app.py:1952
 msgid "Chosen in the game"
 msgstr "Scelta nel gioco"
 
-#: pysg/app.py:1902
-#: pysg/app.py:1987
+#: pysg/app.py:1954
+#: pysg/app.py:2039
 msgid "Choice"
 msgstr "Scelta"
 
-#: pysg/app.py:1921
+#: pysg/app.py:1973
 msgid "MAME configuration"
 msgstr "Configurazione MAME"
 
-#: pysg/app.py:1947
+#: pysg/app.py:1999
 msgid "Demo capture"
 msgstr "Cattura demo"
 
-#: pysg/app.py:1959
+#: pysg/app.py:2011
 #, python-brace-format
 msgid "The capture did not create the manifest: {path}"
 msgstr "La cattura non ha creato il manifesto: {path}"
 
-#: pysg/app.py:1964
+#: pysg/app.py:2016
 #, python-brace-format
 msgid "Demo capture (attract mode) of {setname}"
 msgstr "Cattura demo (attract mode) di {setname}"
 
-#: pysg/app.py:1986
+#: pysg/app.py:2038
 msgid "The game will complete itself with infinite lives and invincibility."
 msgstr "Il gioco verrà completato da solo con vite infinite e invincibilità."
 
-#: pysg/app.py:2041
+#: pysg/app.py:2093
 #, python-brace-format
 msgid "level {level} of {last}"
 msgstr "livello {level} di {last}"
 
-#: pysg/app.py:2045
+#: pysg/app.py:2097
 #, python-brace-format
 msgid "Automatic tour: level {level} reached"
 msgstr "Giro automatico: raggiunto il livello {level}"
 
-#: pysg/app.py:2047
-#: pysg/app.py:2043
+#: pysg/app.py:2099
+#: pysg/app.py:2095
 #, python-brace-format
 msgid "Automatic tour: {state}"
 msgstr "Giro automatico: {state}"
 
-#: pysg/app.py:2047
-#: pysg/app.py:2042
+#: pysg/app.py:2099
+#: pysg/app.py:2094
 msgid "game starting"
 msgstr "avvio della partita"
 
-#: pysg/app.py:2057
+#: pysg/app.py:2109
 #, python-brace-format
 msgid "The automatic tour did not create the manifest: {path}"
 msgstr "Il giro automatico non ha creato il manifesto: {path}"
 
-#: pysg/app.py:2060
+#: pysg/app.py:2112
 #, python-brace-format
 msgid "Automatic tour finished: levels {levels}"
 msgstr "Giro automatico concluso: livelli {levels}"
 
-#: pysg/app.py:2061
+#: pysg/app.py:2113
 msgid "none"
 msgstr "nessuno"
 
-#: pysg/app.py:2065
+#: pysg/app.py:2117
 #, python-brace-format
 msgid "Automatic tour of {setname}"
 msgstr "Giro automatico di {setname}"
 
-#: pysg/app.py:2073
-#: pysg/app.py:2087
+#: pysg/app.py:2125
+#: pysg/app.py:2139
 msgid "Cancel task"
 msgstr "Annulla attività"
 
-#: pysg/app.py:2074
+#: pysg/app.py:2126
 msgid "Stop the running task? MAME will be closed and the partial session will stay in the table."
 msgstr "Interrompere l'attività in corso? MAME verrà chiuso e la sessione parziale resterà nella tabella."
 
-#: pysg/app.py:2081
-#: pysg/app.py:2515
+#: pysg/app.py:2133
+#: pysg/app.py:2568
 msgid "Stopping the running task…"
 msgstr "Interruzione attività in corso…"
 
-#: pysg/app.py:2082
+#: pysg/app.py:2134
 msgid "Cancellation requested."
 msgstr "Annullamento richiesto."
 
-#: pysg/app.py:2086
-#: pysg/app.py:2520
+#: pysg/app.py:2138
+#: pysg/app.py:2573
 #, python-brace-format
 msgid "Cannot stop the MAME processes: {error}"
 msgstr "Impossibile interrompere i processi MAME: {error}"
 
-#: pysg/app.py:2118
+#: pysg/app.py:2170
 msgid "These sessions already have results or an earlier / incomplete state:"
 msgstr "Queste sessioni hanno già risultati oppure uno stato precedente/incompleto:"
 
-#: pysg/app.py:2123
+#: pysg/app.py:2175
 #, python-brace-format
 msgid "The folder {folder} holds sheets generated from other sessions, not selected now:"
 msgstr "La cartella {folder} contiene sheet generati da altre sessioni, non selezionate ora:"
 
-#: pysg/app.py:2126
+#: pysg/app.py:2178
 msgid "Those sheets will be replaced by the ones of the selected sessions."
 msgstr "Quegli sheet verranno sostituiti da quelli delle sessioni selezionate."
 
-#: pysg/app.py:2131
+#: pysg/app.py:2183
 msgid "Overwriting the sheets"
 msgstr "Sovrascrittura degli sheet"
 
-#: pysg/app.py:2132
+#: pysg/app.py:2184
 msgid "Do you want to continue?"
 msgstr "Vuoi continuare?"
-
-#: pysg/app.py:2170
-msgid "For '88 Games select a single capture session."
-msgstr "Per '88 Games seleziona una sola sessione di cattura."
-
-#: pysg/app.py:2181
-#, python-brace-format
-msgid "Graphics command not configured: {graphics}"
-msgstr "Comando grafico non configurato: {graphics}"
-
-#: pysg/app.py:2206
-#, python-brace-format
-msgid "Experimental {family} graphics generation of {setname}"
-msgstr "Generazione grafica {family} sperimentale di {setname}"
-
-#: pysg/app.py:2207
-#, python-brace-format
-msgid "Graphics generation of {setname}"
-msgstr "Generazione grafica di {setname}"
 
 #: pysg/app.py:222
 #, python-brace-format
 msgid "{setname}: tour template {template!r} missing in {family}"
 msgstr "{setname}: modello di giro {template!r} assente in {family}"
 
-#: pysg/app.py:2230
+#: pysg/app.py:2222
+msgid "For '88 Games select a single capture session."
+msgstr "Per '88 Games seleziona una sola sessione di cattura."
+
+#: pysg/app.py:2233
+#, python-brace-format
+msgid "Graphics command not configured: {graphics}"
+msgstr "Comando grafico non configurato: {graphics}"
+
+#: pysg/app.py:2258
+#, python-brace-format
+msgid "Experimental {family} graphics generation of {setname}"
+msgstr "Generazione grafica {family} sperimentale di {setname}"
+
+#: pysg/app.py:2259
+#, python-brace-format
+msgid "Graphics generation of {setname}"
+msgstr "Generazione grafica di {setname}"
+
+#: pysg/app.py:2282
 #, python-brace-format
 msgid "Configuring the {family} audio needs the BridgeM1 folder (with m1.xml and lists\\en):"
 msgstr "Per configurare l'audio {family} serve la cartella di BridgeM1 (con m1.xml e lists\\en):"
 
-#: pysg/app.py:2234
+#: pysg/app.py:2286
 msgid "Configuration"
 msgstr "Configurazione"
 
-#: pysg/app.py:2243
+#: pysg/app.py:2295
 msgid "Audio already extracted"
 msgstr "Audio già estratto"
 
-#: pysg/app.py:2244
+#: pysg/app.py:2296
 #, python-brace-format
 msgid ""
 "An audio report already exists ({status}).\n"
@@ -858,107 +858,107 @@ msgstr ""
 "Esiste già un report audio ({status}).\n"
 "Una nuova estrazione aggiornerà i WAV esistenti. Vuoi continuare?"
 
-#: pysg/app.py:2278
+#: pysg/app.py:2330
 #, python-brace-format
 msgid "No valid track in: {path}"
 msgstr "Nessuna traccia valida in: {path}"
 
-#: pysg/app.py:2285
+#: pysg/app.py:2337
 msgid "Track list"
 msgstr "Lista audio"
 
-#: pysg/app.py:2294
+#: pysg/app.py:2346
 #, python-brace-format
 msgid "{family} audio configuration (M1 track list)"
 msgstr "Configurazione audio {family} (lista brani M1)"
 
-#: pysg/app.py:2300
+#: pysg/app.py:2352
 msgid "Starting MAME"
 msgstr "Avvio MAME"
 
-#: pysg/app.py:2310
+#: pysg/app.py:2362
 msgid "Processing the WAVs"
 msgstr "Elaborazione dei WAV"
 
-#: pysg/app.py:2313
+#: pysg/app.py:2365
 msgid "Grouping the sound effects"
 msgstr "Raggruppamento degli effetti"
 
-#: pysg/app.py:2318
+#: pysg/app.py:2370
 #, python-brace-format
 msgid "Audio extraction of {setname}"
 msgstr "Estrazione audio di {setname}"
 
-#: pysg/app.py:2366
+#: pysg/app.py:2418
 #, python-brace-format
 msgid "Start: {title}"
 msgstr "Avvio: {title}"
 
-#: pysg/app.py:2417
+#: pysg/app.py:2469
 #, python-brace-format
 msgid "elapsed {time}"
 msgstr "trascorso {time}"
 
-#: pysg/app.py:2423
+#: pysg/app.py:2475
 #, python-brace-format
 msgid "phase ends in {time}"
 msgstr "fine fase tra {time}"
 
-#: pysg/app.py:2434
+#: pysg/app.py:2486
 msgid "Task completed."
 msgstr "Attività completata."
 
-#: pysg/app.py:2436
+#: pysg/app.py:2488
 #, python-brace-format
 msgid "Completed: {title}"
 msgstr "Completato: {title}"
 
-#: pysg/app.py:2447
+#: pysg/app.py:2499
 msgid "The result of the hardware analysis is not valid."
 msgstr "Il risultato dell'analisi hardware non è valido."
 
-#: pysg/app.py:2453
+#: pysg/app.py:2505
 #, python-brace-format
 msgid "No draft found for the set {setname}."
 msgstr "Bozza non trovata per il set {setname}."
 
-#: pysg/app.py:2463
+#: pysg/app.py:2515
 msgid "Saving the analysis"
 msgstr "Salvataggio analisi"
 
-#: pysg/app.py:2466
+#: pysg/app.py:2518
 #, python-brace-format
 msgid "Hardware analysis saved for {setname}."
 msgstr "Analisi hardware salvata per {setname}."
 
-#: pysg/app.py:2477
+#: pysg/app.py:2529
 #, python-brace-format
 msgid "ERROR: {message}"
 msgstr "ERRORE: {message}"
 
-#: pysg/app.py:2479
-#: pysg/app.py:2485
+#: pysg/app.py:2531
+#: pysg/app.py:2538
 msgid "Task failed"
 msgstr "Attività non riuscita"
 
-#: pysg/app.py:2490
+#: pysg/app.py:2543
 msgid "Task cancelled."
 msgstr "Attività annullata."
 
-#: pysg/app.py:2492
+#: pysg/app.py:2545
 msgid "Task cancelled"
 msgstr "Attività annullata"
 
-#: pysg/app.py:2499
+#: pysg/app.py:2552
 #, python-brace-format
 msgid "Duration: {time}"
 msgstr "Durata: {time}"
 
-#: pysg/app.py:2521
+#: pysg/app.py:2574
 msgid "Closing failed"
 msgstr "Chiusura non riuscita"
 
-#: pysg/app.py:2565
+#: pysg/app.py:2618
 msgid "Startup error"
 msgstr "Errore di avvio"
 
@@ -986,191 +986,190 @@ msgstr "La cattura CPS-2 è incompleta; mancano le share object RAM: {shares}"
 msgid "The CPS-2 capture lacks the :gfxram/:cps_a_regs samples the profile requires"
 msgstr "La cattura CPS-2 non contiene i campioni :gfxram/:cps_a_regs richiesti dal profilo"
 
-#: pysg/app.py:348
+#: pysg/app.py:349
 msgid "Date"
 msgstr "Data"
 
-#: pysg/app.py:348
+#: pysg/app.py:349
 msgid "Frames"
 msgstr "Frame"
 
-#: pysg/app.py:348
+#: pysg/app.py:349
 msgid "Graphics"
 msgstr "Grafica"
 
-#: pysg/app.py:348
+#: pysg/app.py:349
 msgid "Levels"
 msgstr "Livelli"
 
-#: pysg/app.py:348
+#: pysg/app.py:349
 msgid "Session"
 msgstr "Sessione"
 
-#: pysg/app.py:348
+#: pysg/app.py:349
 msgid "Size"
 msgstr "Dimensione"
 
-#: pysg/app.py:348
+#: pysg/app.py:349
 msgid "Type"
 msgstr "Tipo"
 
-#: pysg/app.py:349
-#: pysg/app.py:766
-#: pysg/app.py:1985
-#: pysg/app.py:1015
-#: pysg/app.py:1976
-#: pysg/app.py:1999
+#: pysg/app.py:350
+#: pysg/app.py:767
+#: pysg/app.py:2037
+#: pysg/app.py:1067
+#: pysg/app.py:2028
+#: pysg/app.py:2051
 msgid "Automatic tour"
 msgstr "Giro automatico"
 
-#: pysg/app.py:349
-#: pysg/app.py:755
+#: pysg/app.py:350
+#: pysg/app.py:756
 msgid "Demo"
 msgstr "Demo"
 
-#: pysg/app.py:349
-#: pysg/app.py:763
+#: pysg/app.py:350
+#: pysg/app.py:764
 msgid "Game"
 msgstr "Partita"
 
-#: pysg/app.py:372
+#: pysg/app.py:373
 msgid "Other"
 msgstr "Altro"
 
-#: pysg/app.py:466
+#: pysg/app.py:467
 #, python-brace-format
 msgid "Automatic tour not configured for {setname}"
 msgstr "Giro automatico non configurato per {setname}"
 
-#: pysg/app.py:481
+#: pysg/app.py:482
 #: pysg/game_check.py:199
 #, python-brace-format
 msgid "auto_tour.env: key not allowed {key!r}"
 msgstr "auto_tour.env: chiave non ammessa {key!r}"
 
-#: pysg/app.py:569
+#: pysg/app.py:570
 #, python-brace-format
 msgid "Audio tracks · {track}"
 msgstr "Tracce audio · {track}"
 
-#: pysg/app.py:630
+#: pysg/app.py:631
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: pysg/app.py:633
+#: pysg/app.py:634
 msgid "Folders"
 msgstr "Percorsi"
 
-#: pysg/app.py:635
+#: pysg/app.py:636
 msgid "MAME folder"
 msgstr "Cartella MAME"
 
-#: pysg/app.py:636
+#: pysg/app.py:637
 msgid "ROM folder"
 msgstr "Cartella ROM"
 
-#: pysg/app.py:637
-#: pysg/app.py:2100
-#: pysg/app.py:2532
+#: pysg/app.py:638
+#: pysg/app.py:2152
+#: pysg/app.py:2585
 msgid "Output folder"
 msgstr "Cartella output"
 
-#: pysg/app.py:638
+#: pysg/app.py:639
 msgid "BridgeM1 folder (track lists)"
 msgstr "Cartella BridgeM1 (liste brani)"
 
-#: pysg/app.py:640
+#: pysg/app.py:641
 msgid "BridgeM1 folder with m1.xml and lists\\en: used to configure the audio of CPS-2 and Neo Geo games automatically."
 msgstr "Cartella di BridgeM1 con m1.xml e lists\\en: serve per configurare in automatico l'audio dei giochi CPS-2 e Neo Geo."
 
-#: pysg/app.py:644
-#: pysg/app.py:946
+#: pysg/app.py:645
+#: pysg/app.py:980
 msgid "Language"
 msgstr "Lingua"
 
-#: pysg/app.py:649
+#: pysg/app.py:650
 msgid "Windows language"
 msgstr "Lingua di Windows"
 
-#: pysg/app.py:655
+#: pysg/app.py:656
 msgid "Interface language"
 msgstr "Lingua dell'interfaccia"
 
-#: pysg/app.py:657
+#: pysg/app.py:658
 msgid "Appearance"
 msgstr "Aspetto"
 
-#: pysg/app.py:664
+#: pysg/app.py:665
 msgid "Theme"
 msgstr "Tema"
 
-#: pysg/app.py:674
+#: pysg/app.py:675
 msgid "Games (Ctrl+B shows or hides the list)"
 msgstr "Giochi (Ctrl+B mostra o nasconde l'elenco)"
 
-#: pysg/app.py:675
-#: pysg/app.py:825
+#: pysg/app.py:676
+#: pysg/app.py:826
 msgid "Sessions"
 msgstr "Sessioni"
 
-#: pysg/app.py:676
-#: pysg/app.py:829
+#: pysg/app.py:677
+#: pysg/app.py:830
 msgid "Sprites"
 msgstr "Sprite"
 
-#: pysg/app.py:677
-#: pysg/app.py:827
+#: pysg/app.py:678
+#: pysg/app.py:828
 msgid "Audio"
 msgstr "Audio"
 
-#: pysg/app.py:678
-#: pysg/app.py:833
-msgid "Log"
-msgstr "Registro"
+#: pysg/app.py:679
+msgid "Log (Ctrl+J shows or hides the panel)"
+msgstr "Registro (Ctrl+J mostra o nasconde il pannello)"
 
-#: pysg/app.py:680
+#: pysg/app.py:681
 msgid "Settings…"
 msgstr "Impostazioni…"
 
-#: pysg/app.py:692
+#: pysg/app.py:693
 msgid "Games"
 msgstr "Giochi"
 
-#: pysg/app.py:698
 #: pysg/app.py:699
+#: pysg/app.py:700
 msgid "Scan ROMs"
 msgstr "Scansiona ROM"
 
-#: pysg/app.py:704
+#: pysg/app.py:705
 msgid "Search by name or set…"
 msgstr "Cerca per nome o set…"
 
-#: pysg/app.py:708
+#: pysg/app.py:709
 msgid "Only supported games and drafts"
 msgstr "Solo supportati e bozze"
 
-#: pysg/app.py:737
-#: pysg/app.py:1273
+#: pysg/app.py:738
+#: pysg/app.py:1325
 #: pysg/results_view.py:206
 #: pysg/results_view.py:415
 msgid "Select a game."
 msgstr "Seleziona un gioco."
 
-#: pysg/app.py:743
-#: pysg/app.py:1454
+#: pysg/app.py:744
+#: pysg/app.py:1506
 msgid "Create draft profile"
 msgstr "Crea profilo bozza"
 
-#: pysg/app.py:746
-#: pysg/app.py:1463
+#: pysg/app.py:747
+#: pysg/app.py:1515
 msgid "Analyse hardware"
 msgstr "Analizza hardware"
 
-#: pysg/app.py:753
+#: pysg/app.py:754
 msgid "Capture"
 msgstr "Cattura"
 
-#: pysg/app.py:756
+#: pysg/app.py:757
 msgid ""
 "Starts the game without playing and captures what it shows by itself (title, high scores, demo) for the given number of frames.\n"
 "Useful for a first test and for validation; the demo usually covers only a few levels: for full coverage record a game or use the automatic tour."
@@ -1178,111 +1177,125 @@ msgstr ""
 "Avvia il gioco senza giocare e cattura ciò che mostra da solo (titolo, classifica, demo) per il numero di frame indicato.\n"
 "Utile per un primo test e per la validazione; la demo di solito copre solo pochi livelli: per la copertura completa registra una partita o usa il giro automatico."
 
-#: pysg/app.py:764
+#: pysg/app.py:765
 msgid "You play in MAME; when MAME is closed the game is replayed and captured"
 msgstr "Giochi tu in MAME; chiudendo MAME la partita viene rigiocata e catturata"
 
-#: pysg/app.py:767
+#: pysg/app.py:768
 msgid "The game completes itself with infinite lives and invincibility (automatic cheats) and is captured: every level without playing. It takes about 15-30 minutes."
 msgstr "Il gioco viene completato da solo con vite infinite e invincibilità (cheat automatici) e catturato: tutti i livelli senza giocare. Dura circa 15-30 minuti."
 
-#: pysg/app.py:775
+#: pysg/app.py:776
 msgid "frames"
 msgstr "frame"
 
-#: pysg/app.py:776
+#: pysg/app.py:777
 msgid "Length of the demo capture (about 60 frames per second of play)"
 msgstr "Durata della cattura demo (circa 60 frame al secondo di gioco)"
 
-#: pysg/app.py:780
+#: pysg/app.py:781
 msgid "Extract"
 msgstr "Estrai"
 
-#: pysg/app.py:782
-#: pysg/app.py:1475
-#: pysg/app.py:799
+#: pysg/app.py:783
+#: pysg/app.py:1527
+#: pysg/app.py:800
 #: pysg/results_view.py:480
 msgid "Generate sprite sheets"
 msgstr "Genera sprite sheet"
 
-#: pysg/app.py:783
+#: pysg/app.py:784
 msgid "Processes the sessions ticked in the table: sprite and background sheets"
 msgstr "Elabora le sessioni spuntate nella tabella: sheet sprite e fondali"
 
-#: pysg/app.py:786
+#: pysg/app.py:787
 #: pysg/results_view.py:304
 msgid "Extract audio"
 msgstr "Estrai audio"
 
-#: pysg/app.py:798
+#: pysg/app.py:799
 #, python-brace-format
 msgid "Tick the sessions to process with \"{button}\"."
 msgstr "Spunta le sessioni da elaborare con \"{button}\"."
 
-#: pysg/app.py:810
+#: pysg/app.py:811
 msgid "Delete selected sessions…"
 msgstr "Elimina sessioni selezionate…"
 
-#: pysg/app.py:812
+#: pysg/app.py:813
 msgid "Open session folder"
 msgstr "Apri cartella sessione"
 
-#: pysg/app.py:814
+#: pysg/app.py:815
 msgid "Open output folder"
 msgstr "Apri cartella output"
 
-#: pysg/app.py:832
+#: pysg/app.py:842
+msgid "Log"
+msgstr "Registro"
+
+#: pysg/app.py:848
+#: pysg/app.py:849
+msgid "Clear the log"
+msgstr "Svuota il registro"
+
+#: pysg/app.py:853
+#: pysg/app.py:854
+msgid "Close the panel (Ctrl+J)"
+msgstr "Chiudi il pannello (Ctrl+J)"
+
+#: pysg/app.py:861
 msgid "Tasks and their progress will appear here."
 msgstr "Le attività e il relativo avanzamento appariranno qui."
 
-#: pysg/app.py:857
+#: pysg/app.py:891
 msgid "Cancel"
 msgstr "Annulla"
 
-#: pysg/app.py:879
+#: pysg/app.py:913
 msgid "Ready"
 msgstr "Pronto"
 
-#: pysg/app.py:887
+#: pysg/app.py:921
 msgid "Browse…"
 msgstr "Sfoglia…"
 
-#: pysg/app.py:913
+#: pysg/app.py:947
 msgid "Select the MAME folder"
 msgstr "Seleziona la cartella di MAME"
 
-#: pysg/app.py:916
+#: pysg/app.py:950
 msgid "Select the ROM folder"
 msgstr "Seleziona la cartella delle ROM"
 
-#: pysg/app.py:919
+#: pysg/app.py:953
 msgid "Select the output folder"
 msgstr "Seleziona la cartella di output"
 
-#: pysg/app.py:922
+#: pysg/app.py:956
 msgid "Select the BridgeM1 folder"
 msgstr "Seleziona la cartella di BridgeM1"
 
-#: pysg/app.py:928
+#: pysg/app.py:962
 #, python-brace-format
 msgid "mame.exe not found in the MAME folder ({folder})"
 msgstr "mame.exe non trovato nella cartella MAME ({folder})"
 
-#: pysg/app.py:931
+#: pysg/app.py:965
 #, python-brace-format
 msgid "the ROM folder does not exist ({folder})"
 msgstr "la cartella ROM non esiste ({folder})"
 
-#: pysg/app.py:933
+#: pysg/app.py:967
 msgid "output folder not set"
 msgstr "cartella output non impostata"
 
-#: pysg/app.py:939
+#: pysg/app.py:973
 #, python-brace-format
 msgid "Set the folders in Settings: {problems}."
 msgstr "Configura le cartelle in Impostazioni: {problems}."
 
-#: pysg/app.py:947
+#: pysg/app.py:981
 msgid "The new language will be used the next time the application starts."
 msgstr "La nuova lingua verrà usata al prossimo avvio dell'applicazione."
 

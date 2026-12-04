@@ -162,27 +162,49 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(visible, ["gigawing"])
         self.assertEqual(window.selected_game, "gigawing")   # hidden selection moves to a visible game
 
-    def test_activity_bar_switches_views_and_hides_the_game_list(self):
+    def test_activity_bar_switches_views_and_hides_the_panels(self):
         window = self._window()
         bar = window.activity_bar
         self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "log", "settings"])
         self.assertIs(window.settings_button, bar.buttons["settings"])
+        self.assertEqual([window.result_tabs.tabText(i) for i in range(window.result_tabs.count())],
+                         ["Sessioni", "Audio", "Sprite"])               # the log is in the bottom panel
         bar.buttons["sprites"].click()
         self.assertIs(window.result_tabs.currentWidget(), window.sprite_panel)
-        window.result_tabs.setCurrentWidget(window.log)          # tabs and bar stay in step both ways
-        self.assertEqual(bar.checked_view(), "log")
+        window.result_tabs.setCurrentWidget(window.audio_panel)       # tabs and bar stay in step both ways
+        self.assertEqual(bar.checked_view(), "audio")
         self.assertTrue(bar.buttons["games"].isChecked())
         bar.buttons["games"].click()
         self.assertTrue(window.side_panel.isHidden())
         self.assertFalse(bar.buttons["games"].isChecked())
-        window.toggle_side_panel()                                # Ctrl+B
+        window.toggle_side_panel()                                     # Ctrl+B
         self.assertFalse(window.side_panel.isHidden())
+        self.assertTrue(window.bottom_panel.isHidden())                # the log panel starts closed
+        bar.buttons["log"].click()
+        self.assertFalse(window.bottom_panel.isHidden())
+        self.assertEqual(bar.checked_view(), "audio")                  # the log is not a view
+        window.close_log_button.click()
+        self.assertTrue(window.bottom_panel.isHidden())
+        self.assertFalse(bar.buttons["log"].isChecked())
+        window.toggle_bottom_panel()                                   # Ctrl+J
         window.set_side_panel_visible(False)
-        reopened = self._window()                                 # panel state and view are remembered
+        reopened = self._window()                                      # panels and view are remembered
         self.assertTrue(reopened.side_panel.isHidden())
-        self.assertIs(reopened.result_tabs.currentWidget(), reopened.log)
+        self.assertFalse(reopened.bottom_panel.isHidden())
+        self.assertIs(reopened.result_tabs.currentWidget(), reopened.audio_panel)
         reopened.set_side_panel_visible(True)
+        reopened.set_bottom_panel_visible(False)
         reopened.result_tabs.setCurrentIndex(0)
+
+    def test_failed_task_opens_the_log_panel(self):
+        window = self._window()
+        window.set_bottom_panel_visible(False)
+        with patch.object(app.QMessageBox, "critical") as critical:
+            window._job_failed("boom")
+        critical.assert_called_once()
+        self.assertFalse(window.bottom_panel.isHidden())
+        self.assertIn("boom", window.log.toPlainText())
+        window.set_bottom_panel_visible(False)
 
     def test_game_card_title_and_chips(self):
         window = self._window()
