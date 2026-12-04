@@ -48,7 +48,7 @@ from .session_processing import (
     load_graphics_status,
     save_graphics_attempt,
 )
-from . import game_data
+from . import __version__, game_data
 from .i18n import N_, ntr, tr
 from .keep_awake import keep_awake
 from .process_tree import CREATE_SUSPENDED, ProcessTree
@@ -608,7 +608,7 @@ class MainWindow(QMainWindow):
         self.pending_session: str | None = None
         self.active_graphics_sessions: set[Path] = set()
         self._close_requested = False
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(1040, 700)
         self._build_ui()
         self._load_settings()
@@ -2419,6 +2419,7 @@ def install_language(app: QApplication) -> str:
 def main() -> None:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(__version__)
     install_language(app)
     try:
         window = MainWindow()

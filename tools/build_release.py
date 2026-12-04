@@ -22,9 +22,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-DEFAULT_VERSION = "0.1.0"
+DEFAULT_VERSION = re.search(r'^__version__ = "([^"]+)"', (ROOT / "pysg" / "__init__.py").read_text(encoding="utf-8"),
+                            re.MULTILINE).group(1)
 
 FILES = ["app.py", "Arcadeology.cmd", "capture.ps1", "soundtest.ps1", "requirements.txt", "README.md", "LEGGIMI.md",
+         "CHANGELOG.md",
          "THIRD_PARTY_NOTICES.md", "LICENSE", "CLA.md", "CONTRIBUTING.md", "COMMERCIAL.md", ".gitignore"]
 # placeholders the author fills in before a release (license notice, CLA, commercial contact)
 PLACEHOLDERS = ("[AUTHOR NAME]", "[CONTACT]")
