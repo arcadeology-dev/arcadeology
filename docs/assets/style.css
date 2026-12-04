@@ -70,6 +70,8 @@ h1 em { font-style: normal; color: var(--accent); }
 }
 .btn-primary { background: var(--accent); color: #111; box-shadow: 4px 4px 0 #b38a00; }
 .btn-primary:hover { color: #111; transform: translate(1px, 1px); box-shadow: 3px 3px 0 #b38a00; }
+.btn.is-disabled, .btn.is-disabled:hover { opacity: .45; cursor: not-allowed; transform: none; box-shadow: 4px 4px 0 #b38a00; color: #111; }
+.soon { margin: 12px 0 0; font: 600 14px var(--mono); color: var(--accent); }
 .btn-ghost { color: var(--accent); }
 .btn-ghost:hover { background: rgba(255, 204, 51, .08); }
 .meta { margin-top: 18px; font-size: 14px; color: var(--muted); }
