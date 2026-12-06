@@ -2422,6 +2422,7 @@ def cmd_moveset(args) -> None:
     from datetime import datetime
 
     from .app import with_family
+    from . import disk_space
     from .hardware_profiles import load_hardware_profiles
 
     profile = game_data.load_game_profiles().get(args.setname)
@@ -2455,10 +2456,19 @@ def cmd_moveset(args) -> None:
                "-ShareEvery", "1", "-SharePhase", "1", "-Mame", args.mame]
     if args.rompath:
         command += ["-RomPath", args.rompath]
+    session = ROOT / "sessions" / name
+    frames = int(env["SG_PLAY_AT"]) + disk_space.moves_frames(env["SG_MOVES"])
+    message = disk_space.shortage(ROOT / "sessions", disk_space.capture_bytes(profile, frames, share_every=1,
+                                                                             shot_every=0))
+    if message:
+        raise SystemExit(message)
     print(tr("{setname}: move probe with dense capture ({moves})").format(setname=args.setname, moves=env["SG_MOVES"]),
           flush=True)
-    completed = sp.run(command, env={**os.environ, **env}, creationflags=getattr(sp, "CREATE_NO_WINDOW", 0))
-    session = ROOT / "sessions" / name
+    with disk_space.DiskWatch(ROOT / "sessions", lambda: disk_space.request_stop(session)) as watch:
+        completed = sp.run(command, env={**os.environ, **env}, creationflags=getattr(sp, "CREATE_NO_WINDOW", 0))
+    (session / disk_space.STOP_REQUEST).unlink(missing_ok=True)
+    if watch.triggered:
+        raise SystemExit(watch.message())
     if completed.returncode or not (session / "frames.txt").is_file() or not (session / "manifest.json").is_file():
         raise SystemExit(tr("{setname}: the move probe failed (session {path})").format(setname=args.setname,
                                                                                       path=session))

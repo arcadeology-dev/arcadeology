@@ -4,6 +4,7 @@
 -- Configurazione da variabili d'ambiente:
 --   SG_OUT         directory di sessione (obbligatoria, usare "/")
 --   SG_FRAMES      esce dopo N frame (0 = mai, default 0)
+--   (file SG_OUT/stop_request: uscita pulita, controllato ogni 60 frame)
 --   SG_SHOT_EVERY  salva lo schermo ogni N frame (0 = mai, default 300)
 --   SG_SHARES      share da salvare ogni frame, separati da virgola (default: dalla tabella BOARDS)
 --   SG_SAMPLE_EVERY / SG_SAMPLE_PHASE  campiona le share sparse configurate per il gioco
@@ -197,6 +198,7 @@ local function start()
   st = {
     out = out, cfg = cfg, frame = 0,
     max_frames = tonumber(os.getenv("SG_FRAMES") or "0"),
+    stop_file = out .. "/stop_request",   -- created by the app (e.g. disk almost full): clean exit
     shot_every = tonumber(os.getenv("SG_SHOT_EVERY") or "300"),
     sample_every = tonumber(os.getenv("SG_SAMPLE_EVERY") or "0"),
     sample_phase = tonumber(os.getenv("SG_SAMPLE_PHASE") or "0"),
@@ -384,6 +386,15 @@ local function on_frame()
   st.frames_file:write(string.format('{"frame":%d,"pal":%d,"shot":%s}\n', n, pal_id, shot))
 
   if st.max_frames > 0 and n >= st.max_frames then m:exit() end
+  -- a stop request from outside (the app's disk space watch): exit like at the end, so the manifest is written
+  if n % 60 == 0 then
+    local request = io.open(st.stop_file, "r")
+    if request then
+      request:close()
+      emu.print_info("spritegrab: stop requested at frame " .. n)
+      m:exit()
+    end
+  end
 end
 
 local function stop()

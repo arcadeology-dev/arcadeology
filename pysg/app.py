@@ -51,7 +51,7 @@ from .session_processing import (
     load_graphics_status,
     save_graphics_attempt,
 )
-from . import __version__, game_data, notice, paths
+from . import __version__, disk_space, game_data, notice, paths
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, app_icon, svg_icon
 from .theme import THEME_LABELS, THEMES, apply_theme, set_status_state, theme_name
@@ -580,7 +580,12 @@ def run_process(
     output_lines: list[str] | None = None,
     log_output: bool = True,
     env: dict[str, str] | None = None,
+    disk_path: Path | None = None,
+    stop_session: Path | None = None,
 ) -> None:
+    """Runs `command` in its own process tree. With `disk_path`, the free space of that drive is watched: below
+    disk_space.MIN_FREE_BYTES a capture (`stop_session`) is asked to stop cleanly, then ended after a grace time;
+    other commands are ended at once. The job then fails with the reason."""
     log("> " + subprocess.list2cmdline(command))
     process_tree = ProcessTree()
     try:
@@ -639,6 +644,19 @@ def run_process(
 
         monitor = Thread(target=watch_audio_log, name="soundtest-progress", daemon=True)
         monitor.start()
+    watch = None
+    if disk_path is not None:
+        def stop_for_disk_space() -> None:
+            log(watch.message())
+            if stop_session is not None:
+                disk_space.request_stop(stop_session)
+                if not stop_monitor.wait(disk_space.STOP_GRACE_SECONDS) and process.poll() is None:
+                    process_tree.close()
+            else:
+                process_tree.close()
+
+        watch = disk_space.DiskWatch(disk_path, stop_for_disk_space)
+        watch.__enter__()
     try:
         with process.stdout:
             for line in process.stdout:
@@ -651,6 +669,10 @@ def run_process(
     finally:
         return_code = process.wait()
         stop_monitor.set()
+        if watch is not None:
+            watch.__exit__(None, None, None)
+            if stop_session is not None:
+                (stop_session / disk_space.STOP_REQUEST).unlink(missing_ok=True)
         if monitor is not None:
             monitor.join()
             report_audio_progress()
@@ -659,6 +681,11 @@ def run_process(
         finally:
             if process_tree_changed is not None:
                 process_tree_changed(None)
+    if watch is not None and watch.triggered:
+        message = watch.message()
+        if stop_session is not None and (stop_session / "manifest.json").is_file():
+            message += " " + tr("The capture so far is kept in {path}.").format(path=stop_session)
+        raise RuntimeError(message)
     if return_code:
         raise RuntimeError(f"Command failed with exit code {return_code}: {command[0]}")
 
@@ -2005,6 +2032,9 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr("Game recording"), str(exc))
             return
 
+        if not self._confirm_disk_space(tr("Game recording"),
+                                        disk_space.capture_bytes(profile, disk_space.RECORDING_FRAMES)):
+            return
         cheat_args = self._ask_auto_cheats(profile)
         if cheat_args is None:
             return
@@ -2072,6 +2102,7 @@ class MainWindow(QMainWindow):
                 ROOT,
                 log,
                 process_tree_changed=process_tree_changed,
+                disk_path=ROOT / "sessions",
             )
             if not recording_path.is_file() or recording_path.stat().st_size == 0:
                 raise RuntimeError(tr("MAME did not create a valid recording: {path}").format(path=recording_path))
@@ -2083,6 +2114,8 @@ class MainWindow(QMainWindow):
                 ROOT,
                 log,
                 process_tree_changed=process_tree_changed,
+                disk_path=ROOT / "sessions",
+                stop_session=session_path,
             )
             manifest_path = session_path / "manifest.json"
             if not manifest_path.is_file():
@@ -2151,6 +2184,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr("MAME configuration"), str(exc))
             return
         frames = self.frame_count.value()
+        if not self._confirm_disk_space(tr("Demo capture"), disk_space.capture_bytes(profile, frames)):
+            return
         name = f"{game}_capture_{datetime.now():%Y%m%d_%H%M%S}"
         command = [
             "powershell.exe",
@@ -2182,8 +2217,9 @@ class MainWindow(QMainWindow):
             _progress: ProgressCallback,
             process_tree_changed: ProcessTreeCallback,
         ) -> str:
-            run_process(command, ROOT, log, process_tree_changed=process_tree_changed)
             session_path = ROOT / "sessions" / name
+            run_process(command, ROOT, log, process_tree_changed=process_tree_changed,
+                        disk_path=ROOT / "sessions", stop_session=session_path)
             manifest_path = session_path / "manifest.json"
             if not manifest_path.is_file():
                 raise RuntimeError(tr("The capture did not create the manifest: {path}").format(path=session_path))
@@ -2230,6 +2266,9 @@ class MainWindow(QMainWindow):
             env = tour_environment(profile, plane)
         except ValueError as exc:
             QMessageBox.warning(self, tr("Automatic tour"), str(exc))
+            return
+        if not self._confirm_disk_space(tr("Automatic tour"),
+                                        disk_space.capture_bytes(profile, disk_space.TOUR_FRAMES)):
             return
         name = f"{game}_tour_{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
         session_path = ROOT / "sessions" / name
@@ -2281,7 +2320,8 @@ class MainWindow(QMainWindow):
             watcher = Thread(target=watch_tour, name="tour-progress", daemon=True)
             watcher.start()
             try:
-                run_process(command, ROOT, log, process_tree_changed=process_tree_changed, env=env)
+                run_process(command, ROOT, log, process_tree_changed=process_tree_changed, env=env,
+                            disk_path=ROOT / "sessions", stop_session=session_path)
             finally:
                 stop.set()
                 watcher.join()
@@ -2483,6 +2523,10 @@ class MainWindow(QMainWindow):
             )
             if answer != QMessageBox.StandardButton.Yes:
                 return
+        needed = (disk_space.audio_bytes(disk_space.track_seconds(game_dir / game_data.TRACKS_FILE))
+                  if (game_dir / game_data.TRACKS_FILE).is_file() else disk_space.AUDIO_DEFAULT_BYTES)
+        if not self._confirm_disk_space(tr("Audio extraction"), needed):
+            return
         raw_name = f"{game}_audio_{datetime.now():%Y%m%d_%H%M%S}"
         command = [
             "powershell.exe",
@@ -2541,6 +2585,7 @@ class MainWindow(QMainWindow):
                 audio_total=track_total,
                 progress=progress,
                 process_tree_changed=process_tree_changed,
+                disk_path=ROOT / "sessions",
             )
             progress(0, 0, tr("Processing the WAVs"))
             self._run_pysg(["audio", str(raw_dir), str(output)], log, progress, process_tree_changed)
@@ -2551,6 +2596,24 @@ class MainWindow(QMainWindow):
             return None
 
         self._start_job(tr("Audio extraction of {setname}").format(setname=game), operation, result_view="audio")
+
+    def _confirm_disk_space(self, title: str, needed: int) -> bool:
+        """True if the job fits on the sessions drive, or the user chooses to start it anyway."""
+        try:
+            message = disk_space.shortage(ROOT / "sessions", needed)
+        except OSError:
+            return True
+        if message is None:
+            return True
+        answer = QMessageBox.question(
+            self,
+            title,
+            message + "\n" + tr("If the space runs out the capture stops by itself and keeps what it saved. "
+                                 "Start anyway?"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     @staticmethod
     def _run_pysg(
