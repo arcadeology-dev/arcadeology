@@ -15,6 +15,10 @@ class SparseShareFrames:
     reading a missing one raises KeyError."""
 
     def __init__(self, rows: np.ndarray, every: int, phase: int, nframes: int):
+        if phase == 0:
+            # the plugin saves the frames n >= phase with (n - phase) % every == 0 and counts frames from 1: phase 0
+            # is the same as phase `every` (SharePhase 0 with ShareEvery 1 = every frame from frame 1)
+            phase = every
         if every <= 0 or phase <= 0:
             raise ValueError(f"Invalid sparse share layout every={every} phase={phase}")
         self.rows, self.every, self.first = rows, every, phase - 1

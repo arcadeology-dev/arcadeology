@@ -691,6 +691,10 @@ class CapcomCps2Tests(unittest.TestCase):
             share[3]
         self.assertTrue(share_has_frame(np.zeros((4, 2)), 3))
         self.assertFalse(share_has_frame(np.zeros((4, 2)), 4))
+        # phase 0 (capture.ps1 -SharePhase 0): the plugin counts frames from 1, so the first saved frame is `every`
+        dense = SparseShareFrames(rows, every=1, phase=0, nframes=3)
+        self.assertEqual(list(dense.frame_indexes()), [0, 1, 2])
+        self.assertEqual(list(SparseShareFrames(rows, every=5, phase=0, nframes=15).frame_indexes()), [4, 9, 14])
 
     def test_cps2_command_reads_sparse_object_ram(self):
         import json
