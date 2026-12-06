@@ -29,6 +29,21 @@ def svg_icon(name: str, color: str, size: int = ICON_SIZE) -> QPixmap:
     return pixmap
 
 
+def app_icon() -> QIcon:
+    """The Arcadeology logo (pysg/icons/app.svg, the site's pixel-art logo) for the windows and the taskbar, at the
+    sizes Windows asks for. Pixel art: drawn at whole multiples of its 16 px grid, so it stays sharp."""
+    renderer = QSvgRenderer(str(ICONS / "app.svg"))
+    icon = QIcon()
+    for size in (16, 32, 48, 64, 128, 256):
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        icon.addPixmap(pixmap)
+    return icon
+
+
 def two_state_icon(name: str, off: str, on: str) -> QIcon:
     icon = QIcon()
     icon.addPixmap(svg_icon(name, off), QIcon.Mode.Normal, QIcon.State.Off)

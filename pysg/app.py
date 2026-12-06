@@ -53,7 +53,7 @@ from .session_processing import (
 )
 from . import __version__, game_data, notice, paths
 from .i18n import N_, ntr, tr
-from .activity_bar import ActivityBar, svg_icon
+from .activity_bar import ActivityBar, app_icon, svg_icon
 from .theme import THEME_LABELS, THEMES, apply_theme, set_status_state, theme_name
 from .keep_awake import keep_awake
 from .process_tree import CREATE_SUSPENDED, ProcessTree
@@ -2783,7 +2783,16 @@ def install_language(app: QApplication) -> str:
 def main() -> None:
     if paths.FROZEN:
         paths.ensure_data_dir()
+    if sys.platform == "win32":
+        # own taskbar identity: from the sources Windows would group the window under Python and show its icon
+        try:
+            import ctypes
+
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ArcadeologyDev.Arcadeology")
+        except (AttributeError, OSError):
+            pass
     app = QApplication(sys.argv)
+    app.setWindowIcon(app_icon())               # every window and dialog, title bar and taskbar
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     install_language(app)
