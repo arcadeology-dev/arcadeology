@@ -33,6 +33,9 @@ First public edition.
   `arcadeology-cli.exe`, the program in `app\` and the user's data in `data\` (own profiles, sessions, output,
   `settings.ini`), created at the first start and never part of a package: a new version can be unpacked over the
   old one. Built by `tools/build_release.py --exe` (PyInstaller).
+- License and terms notice at the first start (license, no warranty, ROMs, extracted material, trademarks,
+  privacy) with the choice of the update check; it can be read again from Settings → About Arcadeology and is shown
+  once more when its text changes. Texts in `pysg/texts/notice.<language>.md`.
 - Profiles of **Metal Slug**, **19XX** and **Giga Wing** included: automatic tour, sheets by level, cheats.
 - Three-level profiles (families, community `games/`, user `local/`), `pysg check-game` and `pysg export-game`.
 - Interface in English and Italian (gettext).

@@ -49,7 +49,7 @@ from .session_processing import (
     load_graphics_status,
     save_graphics_attempt,
 )
-from . import __version__, game_data, paths
+from . import __version__, game_data, notice, paths
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, svg_icon
 from .theme import THEME_LABELS, THEMES, apply_theme, set_status_state, theme_name
@@ -685,6 +685,18 @@ class MainWindow(QMainWindow):
         self.theme.currentIndexChanged.connect(self._theme_changed)
         appearance_form.addRow(tr("Theme"), self.theme)
         settings_layout.addWidget(appearance_box)
+        about_box = QGroupBox(tr("About Arcadeology"))
+        about_layout = QHBoxLayout(about_box)
+        about_layout.addWidget(QLabel(f"Arcadeology {__version__}"))
+        self.updates_check = QCheckBox(tr("Check for new versions (once a day, on GitHub)"))
+        self.updates_check.setChecked(notice.updates_enabled(self.settings))
+        self.updates_check.toggled.connect(
+            lambda checked: self.settings.setValue(notice.CHECK_UPDATES_KEY, bool(checked)))
+        about_layout.addWidget(self.updates_check, 1)
+        self.notice_button = QPushButton(tr("License and terms…"))
+        self.notice_button.clicked.connect(self.show_notice)
+        about_layout.addWidget(self.notice_button)
+        settings_layout.addWidget(about_box)
         close_settings = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         close_settings.rejected.connect(self.settings_dialog.reject)
         settings_layout.addWidget(close_settings)
@@ -1091,6 +1103,9 @@ class MainWindow(QMainWindow):
             label.setProperty("chip", kind)
             self.game_chips.addWidget(label)
         self.game_chips.addStretch(1)
+
+    def show_notice(self) -> None:
+        notice.NoticeDialog(self.settings, self.settings_dialog, read_only=True).exec()
 
     def open_settings(self) -> None:
         self.settings_dialog.show()
@@ -2639,6 +2654,8 @@ def main() -> None:
     app.setApplicationVersion(__version__)
     install_language(app)
     apply_theme(app, QSettings(*SETTINGS_SCOPE).value("theme", ""))
+    if not notice.ensure_notice_accepted(QSettings(*SETTINGS_SCOPE)):
+        return                                  # the user did not accept the license notice
     try:
         window = MainWindow()
     except (OSError, ValueError, KeyError) as exc:

@@ -21,8 +21,9 @@ for name in ("families", "games", "locale", "mame_probe", "mame_plugin"):
             datas.append((str(path), str(Path(name) / path.relative_to(stage / name).parent)))
 for name in ("capture.ps1", "soundtest.ps1"):
     datas.append((str(stage / name), "."))
-for path in (stage / "pysg" / "icons").glob("*"):
-    datas.append((str(path), "pysg/icons"))
+for folder in ("icons", "texts"):           # icons of the interface, first-start notice
+    for path in (stage / "pysg" / folder).glob("*"):
+        datas.append((str(path), f"pysg/{folder}"))
 
 # Qt modules the app never imports (PySide6_Addons is installed whole): kept out of the package.
 excludes = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick", "PySide6.QtPdf",
