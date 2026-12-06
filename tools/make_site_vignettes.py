@@ -24,7 +24,7 @@ T = {
         sub="gigawing · capcom/cps2.cpp · ROMs verified", supported="Supported", tour_ready="Automatic tour",
         capture="Capture", demo="Demo", game="Game", tour="Automatic tour", extract="Extract",
         gen="Generate sprite sheets", audio_btn="Extract audio",
-        tabs=["Sessions", "Audio", "Sprites"], log="Log", frames="12000 frames", side_title="GAMES",
+        tabs=["Sessions", "Sprites", "Audio"], log="Log", frames="12000 frames", side_title="GAMES",
         activity=["Games (Ctrl+B)", "Sessions", "Sprites", "Audio", "Log (Ctrl+J)", "Settings"],
         log_lines=[r"Scan completed: 17 ROM sets in C:\Games\MAME\roms", "Task completed.", "Duration: 23:14"],
         cols=["Session", "Type", "Frames", "Levels", "Graphics"],
@@ -73,7 +73,7 @@ T = {
         sub="gigawing · capcom/cps2.cpp · ROM verificate", supported="Supportato", tour_ready="Giro automatico",
         capture="Cattura", demo="Demo", game="Partita", tour="Giro automatico", extract="Estrai",
         gen="Genera sprite sheet", audio_btn="Estrai audio",
-        tabs=["Sessioni", "Audio", "Sprite"], log="Registro", frames="12000 frame", side_title="GIOCHI",
+        tabs=["Sessioni", "Sprite", "Audio"], log="Registro", frames="12000 frame", side_title="GIOCHI",
         activity=["Giochi (Ctrl+B)", "Sessioni", "Sprite", "Audio", "Registro (Ctrl+J)", "Impostazioni"],
         log_lines=[r"Scansione completata: 17 set ROM in C:\Games\MAME\roms", "Attività completata.", "Durata: 23:14"],
         cols=["Sessione", "Tipo", "Frame", "Livelli", "Grafica"],
@@ -267,7 +267,7 @@ def section(lang, prefix):
               </div>
             </div>
             <div class="right">
-              <div class="v-tabs"><span>{t["tabs"][0]}</span><span>{t["tabs"][1]}</span><span class="on">{t["tabs"][2]}</span></div>
+              <div class="v-tabs"><span>{t["tabs"][0]}</span><span class="on">{t["tabs"][1]}</span><span>{t["tabs"][2]}</span></div>
               <div class="v-tools"><span>{t["sp_folder"]}</span><span class="v-field">level1 ▾</span><span>{t["sp_zoom"]}</span><span class="v-seg"><span>50%</span><span class="on">100%</span><span>200%</span></span><span class="v-mini-toggle">{t["sp_grid"]}</span></div>
               <div class="v-sheet"><img src="{prefix}assets/sheet.svg" alt="{t["sp_alt"]}" width="504" height="290"></div>
               <div class="v-folders">{folders}</div>

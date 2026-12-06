@@ -168,7 +168,7 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "log", "settings"])
         self.assertIs(window.settings_button, bar.buttons["settings"])
         self.assertEqual([window.result_tabs.tabText(i) for i in range(window.result_tabs.count())],
-                         ["Sessioni", "Audio", "Sprite"])               # the log is in the bottom panel
+                         ["Sessioni", "Sprite", "Audio"])               # the log is in the bottom panel
         bar.buttons["sprites"].click()
         self.assertIs(window.result_tabs.currentWidget(), window.sprite_panel)
         window.result_tabs.setCurrentWidget(window.audio_panel)       # tabs and bar stay in step both ways
@@ -195,6 +195,19 @@ class MainWindowLayoutTests(unittest.TestCase):
         reopened.set_side_panel_visible(True)
         reopened.set_bottom_panel_visible(False)
         reopened.result_tabs.setCurrentIndex(0)
+
+    def test_completed_task_shows_its_result_tab(self):
+        window = self._window()
+        window.result_tabs.setCurrentIndex(0)
+        window._job_title = "sheets"
+        window._job_result_view = "sprites"
+        window._job_completed(None)
+        self.assertIs(window.result_tabs.currentWidget(), window.sprite_panel)
+        self.assertEqual(window.activity_bar.checked_view(), "sprites")
+        window._job_result_view = None                                  # other tasks leave the tab alone
+        window.result_tabs.setCurrentIndex(0)
+        window._job_completed(None)
+        self.assertEqual(window.result_tabs.currentIndex(), 0)
 
     def test_failed_task_opens_the_log_panel(self):
         window = self._window()

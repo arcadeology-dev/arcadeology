@@ -931,10 +931,10 @@ class MainWindow(QMainWindow):
 
         self.result_tabs = QTabWidget()
         self.result_tabs.addTab(session_box, tr("Sessions"))
-        self.audio_panel = AudioPanel()
-        self.result_tabs.addTab(self.audio_panel, tr("Audio"))
         self.sprite_panel = SpritePanel()
         self.result_tabs.addTab(self.sprite_panel, tr("Sprites"))
+        self.audio_panel = AudioPanel()
+        self.result_tabs.addTab(self.audio_panel, tr("Audio"))
         self._results_loaded_for: dict[int, tuple] = {}
         self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
         self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel}
@@ -2441,7 +2441,7 @@ class MainWindow(QMainWindow):
         label = (tr("Experimental {family} graphics generation of {setname}") if profile.get("experimental")
                  else tr("Graphics generation of {setname}")).format(family=family, setname=game)
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
-        self._start_job(label, operation)
+        self._start_job(label, operation, result_view="sprites")
 
     def extract_audio(self) -> None:
         game = self.selected_game
@@ -2550,7 +2550,7 @@ class MainWindow(QMainWindow):
                                process_tree_changed)
             return None
 
-        self._start_job(tr("Audio extraction of {setname}").format(setname=game), operation)
+        self._start_job(tr("Audio extraction of {setname}").format(setname=game), operation, result_view="audio")
 
     @staticmethod
     def _run_pysg(
@@ -2589,9 +2589,12 @@ class MainWindow(QMainWindow):
         title: str,
         operation: Operation,
         cancellable: bool = True,
+        result_view: str | None = None,
     ) -> None:
+        """result_view: the result tab shown when the job completes (e.g. "sprites" after the sheets)."""
         if self.worker is not None:
             return
+        self._job_result_view = result_view
         self._save_settings()
         self._job_title = title
         self._job_cancellable = cancellable
@@ -2671,6 +2674,9 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(tr("Completed: {title}").format(title=getattr(self, '_job_title', '')))
         QApplication.alert(self)   # flashes the taskbar button when the window is in background
         self._results_loaded_for.clear()   # new audio or sheets may exist: reload the tabs when shown
+        view = getattr(self, "_job_result_view", None)
+        if view in self._view_widgets:
+            self.result_tabs.setCurrentWidget(self._view_widgets[view])   # its tab loads the new results
         self._refresh_results()
         if isinstance(result, dict) and result.get("kind") == "hardware_analysis":
             game = result.get("setname")

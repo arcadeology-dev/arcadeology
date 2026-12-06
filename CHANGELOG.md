@@ -22,7 +22,8 @@ First public edition.
   list in a side panel that can be resized and hidden (Ctrl+B), game card with title and chips (machine family,
   status, automatic tour); panel and view are remembered between runs.
 - Log in a bottom panel, as the Output panel of VS Code: resizable, shown or hidden with the activity bar or Ctrl+J,
-  opened by itself when a task fails; Sessions, Audio and Sprites stay as tabs in the central area.
+  opened by itself when a task fails; Sessions, Sprites and Audio stay as tabs in the central area, and the
+  Sprites (or Audio) tab opens by itself when the sheets (or the audio tracks) are ready.
 - Machine families **Capcom CPS-2** and **SNK Neo Geo (MVS)**: capture, sprite and background sheets, pixel-exact
   scene validation (100% on 1,532 CPS-2 screenshots, 99.96% on Neo Geo).
 - Capture of the attract mode, of a recorded game (deterministic replay) and **automatic tour** of the whole game.
