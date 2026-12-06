@@ -25,7 +25,7 @@ SOUND_KEYS = {"protocol", "cmd", "irq", "qs_cmd", "qs_wait", "qs_wait_max", "boo
               "halt", "kick", "source"}
 PROFILE_KEYS = {"setname", "title", "graphics", "hardware_profile", "capture_frames", "audio", "audio_auto",
                 "capture_sampling", "auto_cheats", "auto_tour", "graphics_options", "level_addr", "notes",
-                "controls_note"}
+                "controls_note", "player"}
 TRACK_RE = re.compile(r"^(music|sfx|voice)_[A-Za-z0-9_]+\.wav$")
 CHEAT_DIRECTIVES = {"start", "cpu", "write", "setbits", "level", "choice"}
 

@@ -5,7 +5,11 @@
 --      SG_COIN / SG_START "port|field", SG_COIN_AT, SG_START_AT, SG_PLAY_AT (frames: first move),
 --      SG_KEYS "name=port|field;..." (the inputs the moves use), SG_MOVES "move:frames,..." where a move is "idle" or
 --      names of SG_KEYS joined by "+" (held for the whole move; a name ending in "*" is pressed and released every 4
---      frames, e.g. to fire again), e.g. "idle:240,right:120,left:120,jump:60,right+jump:90,down+fire*:60",
+--      frames, e.g. to fire again; ending in "!" is pressed only for the first 6 frames of the move, e.g. one grenade
+--      whose throw is recorded until the move ends; the name "vulnerable" is no key: during the move the SG_VULNERABLE
+--      writes switch the invincibility cheat off, so the player can die), e.g.
+--      "idle:240,right:120,left:120,jump!:60,right+jump:90,down+fire*:60,grenade!:60,right+vulnerable:1800",
+--      SG_VULNERABLE "address=value,..." (bytes, written at every frame of the "vulnerable" moves),
 --      SG_SKIP "port|field" (optional: pressed every 30 frames between Start and SG_PLAY_AT - 240, to skip the
 --      "how to play" screens and intros), SG_SHOT_EVERY (optional: the screen every N frames, shots/<frame>.argb + shots/size.txt, to check the moves)
 local OUT = assert(os.getenv("SG_OUT"), "SG_OUT missing")
@@ -32,17 +36,24 @@ local start = field(os.getenv("SG_START") or ":IN2|1 Player Start")
 local KEYS = {}
 for name, spec in (os.getenv("SG_KEYS") or ""):gmatch("([%w_]+)=([^;]+)") do KEYS[name] = field(spec) end
 
-local MOVES = {}                              -- {label, first frame, last frame, fields}
+local MOVES = {}                              -- {label, first frame, last frame, fields, vulnerable}
+local VULNERABLE = {}                         -- {address, value}: invincibility off during "vulnerable" moves
+for address, value in (os.getenv("SG_VULNERABLE") or ""):gmatch("(%w+)%s*=%s*(%w+)") do
+  VULNERABLE[#VULNERABLE + 1] = {tonumber(address), tonumber(value)}
+end
 local at = PLAY_AT
-for label, count in (assert(os.getenv("SG_MOVES"), "SG_MOVES missing")):gmatch("([%w_+*]+):(%d+)") do
-  local fields = {}
-  if label ~= "idle" then
-    for name in label:gmatch("[^+]+") do
-      local key, repeated = name:match("^([%w_]+)(%*?)$")
-      fields[#fields + 1] = {item = assert(KEYS[key], "unknown key in SG_MOVES: " .. name), repeated = repeated == "*"}
+for label, count in (assert(os.getenv("SG_MOVES"), "SG_MOVES missing")):gmatch("([%w_+*!]+):(%d+)") do
+  local fields, vulnerable = {}, false
+  for name in label:gmatch("[^+]+") do
+    local key, mode = name:match("^([%w_]+)([%*!]?)$")
+    if key == "vulnerable" then
+      vulnerable = true
+    elseif key ~= "idle" then
+      fields[#fields + 1] = {item = assert(KEYS[key], "unknown key in SG_MOVES: " .. name), mode = mode}
     end
   end
-  MOVES[#MOVES + 1] = {label = label, from = at, to = at + tonumber(count) - 1, fields = fields}
+  MOVES[#MOVES + 1] = {label = label, from = at, to = at + tonumber(count) - 1, fields = fields,
+                       vulnerable = vulnerable}
   at = at + tonumber(count)
 end
 local END = at - 1
@@ -69,7 +80,13 @@ sg_player_sub = emu.add_machine_frame_notifier(function()
   if skip and frame > START_AT + 60 and frame < PLAY_AT - 240 then skip:set_value(frame % 30 < 6 and 1 or 0) end
   if current then
     for _, key in ipairs(current.fields) do
-      key.item:set_value((not key.repeated or (frame // 4) % 2 == 0) and 1 or 0)
+      local down = key.mode == "" or (key.mode == "*" and (frame // 4) % 2 == 0)
+                   or (key.mode == "!" and frame - current.from < 6)
+      key.item:set_value(down and 1 or 0)
+    end
+    -- after the cheats (their notifier was added first): the game runs the next frame without invincibility
+    if current.vulnerable then
+      for _, write in ipairs(VULNERABLE) do space:write_u8(write[1], write[2]) end
     end
   end
   if frame >= PLAY_AT then

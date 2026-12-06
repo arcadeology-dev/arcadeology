@@ -52,13 +52,12 @@ msgid "grouped and variant sheets copied to {folder}"
 msgstr ""
 
 #: pysg/__main__.py:2142
-#: pysg/__main__.py:2309
+#: pysg/__main__.py:2302
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr ""
 
 #: pysg/__main__.py:2147
-#: pysg/__main__.py:2303
 #, python-brace-format
 msgid "Sessions of different games: {names}"
 msgstr ""
@@ -88,7 +87,7 @@ msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen 
 msgstr ""
 
 #: pysg/__main__.py:2251
-#: pysg/__main__.py:2412
+#: pysg/__main__.py:2482
 #: pysg/app.py:1976
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
@@ -113,126 +112,146 @@ msgstr ""
 msgid "{setname}: player x {x}, y {y} (report {path})"
 msgstr ""
 
-#: pysg/__main__.py:2313
+#: pysg/__main__.py:2306
 #, python-brace-format
 msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
 msgstr ""
 
-#: pysg/__main__.py:2316
-#, python-brace-format
-msgid "Animations · {session}: frames"
-msgstr ""
-
-#: pysg/__main__.py:2337
-#, python-brace-format
-msgid "{session}: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations"
-msgstr ""
-
-#: pysg/__main__.py:2375
+#: pysg/__main__.py:2313
 #, python-brace-format
 msgid "Animations: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations in {folder} ({seconds:.0f} s)"
 msgstr ""
 
-#: pysg/__main__.py:2390
+#: pysg/__main__.py:2328
+#, python-brace-format
+msgid "Animations · {session}: frames"
+msgstr ""
+
+#: pysg/__main__.py:2352
+#, python-brace-format
+msgid "{session}: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations"
+msgstr ""
+
+#: pysg/__main__.py:2403
 #, python-brace-format
 msgid "{session}: move probe without the player's x (give --player-x and moveset.json)"
 msgstr ""
 
-#: pysg/__main__.py:2418
+#: pysg/__main__.py:2429
 #, python-brace-format
-msgid "Unknown family: {family}"
+msgid "{setname}: no game profile"
 msgstr ""
 
-#: pysg/__main__.py:2428
-msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
-msgstr ""
-
-#: pysg/__main__.py:2441
+#: pysg/__main__.py:2437
 #, python-brace-format
-msgid "{setname}: plays with the inputs of the profile's automatic tour"
-msgstr ""
-
-#: pysg/__main__.py:2442
-msgid "MAME probes"
-msgstr ""
-
-#: pysg/__main__.py:2455
-#, python-brace-format
-msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
+msgid "{setname}: the profile needs player.x (pysg find-player) and the family a moveset"
 msgstr ""
 
 #: pysg/__main__.py:2458
 #, python-brace-format
+msgid "{setname}: move probe with dense capture ({moves})"
+msgstr ""
+
+#: pysg/__main__.py:2463
+#, python-brace-format
+msgid "{setname}: the move probe failed (session {path})"
+msgstr ""
+
+#: pysg/__main__.py:2488
+#, python-brace-format
+msgid "Unknown family: {family}"
+msgstr ""
+
+#: pysg/__main__.py:2498
+msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
+msgstr ""
+
+#: pysg/__main__.py:2511
+#, python-brace-format
+msgid "{setname}: plays with the inputs of the profile's automatic tour"
+msgstr ""
+
+#: pysg/__main__.py:2512
+msgid "MAME probes"
+msgstr ""
+
+#: pysg/__main__.py:2525
+#, python-brace-format
+msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
+msgstr ""
+
+#: pysg/__main__.py:2528
+#, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr ""
 
-#: pysg/__main__.py:2470
-#: pysg/__main__.py:2490
+#: pysg/__main__.py:2540
+#: pysg/__main__.py:2560
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr ""
 
-#: pysg/__main__.py:2473
-#: pysg/__main__.py:2493
+#: pysg/__main__.py:2543
+#: pysg/__main__.py:2563
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr ""
 
-#: pysg/__main__.py:2477
+#: pysg/__main__.py:2547
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr ""
 
-#: pysg/__main__.py:2496
+#: pysg/__main__.py:2566
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2509
+#: pysg/__main__.py:2579
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr ""
 
-#: pysg/__main__.py:2517
+#: pysg/__main__.py:2587
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr ""
 
-#: pysg/__main__.py:2519
+#: pysg/__main__.py:2589
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2520
+#: pysg/__main__.py:2590
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2530
+#: pysg/__main__.py:2600
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2531
+#: pysg/__main__.py:2601
 #, python-brace-format
 msgid "included: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2533
+#: pysg/__main__.py:2603
 #, python-brace-format
 msgid "left out: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2538
+#: pysg/__main__.py:2608
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr ""
 
-#: pysg/__main__.py:2540
+#: pysg/__main__.py:2610
 msgid "check: valid and shareable profile"
 msgstr ""
 
-#: pysg/__main__.py:2548
+#: pysg/__main__.py:2618
 msgid "no scanned effect to group"
 msgstr ""
 

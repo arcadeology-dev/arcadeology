@@ -69,9 +69,14 @@
           "right": ":edge:joy:JOY1|P1 Right",
           "left": ":edge:joy:JOY1|P1 Left",
           "jump": ":edge:joy:JOY1|P1 B",
-          "down": ":edge:joy:JOY1|P1 Down"
+          "down": ":edge:joy:JOY1|P1 Down",
+          "up": ":edge:joy:JOY1|P1 Up",
+          "fire": ":edge:joy:JOY1|P1 A",
+          "grenade": ":edge:joy:JOY1|P1 C"
         },
         "moves": "idle:120,right:120,idle:60,left:120,idle:60,jump:60,idle:60,down:60,idle:60,right:60,right+jump:60,idle:60",
+        "moveset_description": "pysg moveset: the moves recorded at every frame for the animations; the last ones switch the invincibility off (the game's player.vulnerable) to record the death",
+        "moveset": "idle:240,right:240,idle:60,left:180,idle:60,jump!:90,idle:30,right+jump!:90,idle:30,down:120,down+right:120,idle:60,fire!:40,fire*:90,idle:30,up+fire*:90,idle:30,down+fire*:90,idle:30,jump!+fire*:60,idle:60,grenade!:60,idle:30,right+fire*:120,idle:60,right+fire*+jump*:900,right+vulnerable:1200,idle+vulnerable:600",
         "coin_at": 1200,
         "start_at": 1300,
         "play_at": 2400

@@ -2288,21 +2288,14 @@ ANIMATION_KINDS = ("moves", "cycles", "part_cycles", "one_shots")
 
 def cmd_animations(args) -> None:
     """Animations from dense captures (VRAM at every frame): cycles, one-shot animations and, for a move probe
-    session (frames.txt + ram.bin), the player's poses per move. See pysg/animations.py."""
+    session (frames.txt + ram.bin), the player's poses per move. See pysg/animations.py. Each session gets its own
+    folder <root>/<set>/animations/<session>: running one session replaces only its own results."""
     import time
 
-    from . import animations as anim
     from .boards import snk_neogeo as ng
-    from .layout import Cell, Panel, Sheet
-    from .neogeo_animations import NeoGeoObjects
 
     started = time.time()
     sessions = [Session.load(path) for path in args.sessions]
-    setnames = {current.manifest.get("setname") for current in sessions}
-    if len(setnames) != 1:
-        raise SystemExit(tr("Sessions of different games: {names}").format(names=', '.join(sorted(map(str, setnames)))))
-    setname = setnames.pop()
-    found: dict[str, dict] = {kind: {} for kind in ANIMATION_KINDS}   # key = layouts of the poses
     for current in sessions:
         missing = [tag for tag in ng.SESSION_ITEMS if not current.has_item(tag)]
         if missing:
@@ -2312,57 +2305,81 @@ def cmd_animations(args) -> None:
         if video.get("every", 1) != 1:
             raise SystemExit(tr("{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)")
                              .format(session=current.path))
-        objects = NeoGeoObjects(current)
-        frames = objects.collect(label=tr("Animations · {session}: frames").format(session=current.path.name))
-        results = {kind: [] for kind in ANIMATION_KINDS}
-        probe = current.path / "frames.txt"
-        if probe.is_file() and (current.path / "ram.bin").is_file():
-            results["moves"] = session_moves(current, frames, args.player_x)
-        else:
-            results.update(anim.collect(frames))
-        for kind, items in results.items():
-            limit = None if kind == "moves" else args.max
-            for animation in items[:limit]:
-                if kind != "moves" and (animation.count < args.min_count or len(animation.example) < 2):
-                    continue
-                # same pictures = same animation (layouts may differ: other sprites, other palette numbers)
-                images = [objects.render(item.pattern, index) for index, item in animation.example]
-                key = hashlib.sha1(b"".join(image.tobytes() + bytes(str(image.shape), "ascii")
-                                            for image in images)).hexdigest()
-                if key in found[kind]:
-                    found[kind][key]["count"] += animation.count
-                    continue
-                found[kind][key] = {"animation": animation, "images": images, "count": animation.count,
-                                    "session": current.path.name}
-        print(tr("{session}: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations")
-              .format(session=current.path.name, moves=len(results["moves"]), cycles=len(results["cycles"]),
-                      parts=len(results["part_cycles"]), shots=len(results["one_shots"])))
-    output = Path(args.output_root or ROOT / "output") / str(setname) / "animations"
+    totals = Counter()
+    for current in sessions:
+        output = Path(args.output_root or ROOT / "output") / str(current.manifest.get("setname")) / "animations"
+        totals.update(session_animations(current, output / current.path.name, args))
+        totals["sessions"] += 1
+    print(tr("Animations: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations in {folder} "
+             "({seconds:.0f} s)").format(moves=totals["moves"], cycles=totals["cycles"], parts=totals["part_cycles"],
+                                        shots=totals["one_shots"], folder=output if len(sessions) > 1
+                                        else output / sessions[0].path.name, seconds=time.time() - started))
+
+
+def session_animations(current, output: Path, args) -> Counter:
+    """Animations of one dense session written to `output` (replaced): an animated PNG per animation, a strip
+    sheet per kind, animations_report.json. Returns how many animations of each kind."""
+    from . import animations as anim
+    from .layout import Cell, Panel, Sheet
+    from .neogeo_animations import NeoGeoObjects
+
+    setname = str(current.manifest.get("setname"))
+    objects = NeoGeoObjects(current)
+    label = tr("Animations · {session}: frames").format(session=current.path.name)
+    results = {kind: [] for kind in ANIMATION_KINDS}
+    probe = current.path / "frames.txt"
+    if probe.is_file() and (current.path / "ram.bin").is_file():
+        # only the probe's frames: the "how to play" screens before them show the player still for seconds, and
+        # a still column is taken for scenery
+        first = int(probe.read_text().split(maxsplit=1)[0]) - 1
+        results["moves"] = session_moves(current, objects.collect(first, label=label), args.player_x)
+    else:
+        results.update(anim.collect(objects.collect(label=label)))
+    found: dict[str, dict] = {kind: {} for kind in ANIMATION_KINDS}
+    for kind, items in results.items():
+        limit = None if kind == "moves" else args.max
+        for animation in items[:limit]:
+            if kind != "moves" and (animation.count < args.min_count or len(animation.example) < 2):
+                continue
+            # same pictures = same animation (layouts may differ: other sprites, other palette numbers)
+            images = [objects.render(item.pattern, index) for index, item in animation.example]
+            key = hashlib.sha1(animation.name.encode() + b"".join(image.tobytes() + bytes(str(image.shape), "ascii")
+                                                          for image in images)).hexdigest()
+            if key in found[kind]:
+                found[kind][key]["count"] += animation.count
+                continue
+            found[kind][key] = {"animation": animation, "images": images, "count": animation.count}
+    print(tr("{session}: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations")
+          .format(session=current.path.name, moves=len(found["moves"]), cycles=len(found["cycles"]),
+                  parts=len(found["part_cycles"]), shots=len(found["one_shots"])))
     if output.is_dir():
         shutil.rmtree(output)
-    report = {"setname": setname, "sessions": [current.path.name for current in sessions], "fps": args.fps}
+    output.mkdir(parents=True)
+    report = {"setname": setname, "session": current.path.name, "fps": args.fps}
+    counts = Counter()
     for kind in ANIMATION_KINDS:
-        entries = sorted(found[kind].values(), key=lambda entry: (-len(set(entry["animation"].patterns)), -entry["count"])) if kind != "moves" \
-            else list(found[kind].values())
+        entries = list(found[kind].values())
+        if kind != "moves":
+            entries.sort(key=lambda entry: (-len(set(entry["animation"].patterns)), -entry["count"]))
         report[kind] = []
+        counts[kind] = len(entries)
         cells, labels = [], []
         columns = min(16, max([len(entry["images"]) for entry in entries] + [1]))
         for number, entry in enumerate(entries, 1):
             animation = entry["animation"]
             name = f"{number:03d}_{animation.name}" if animation.name else f"{number:03d}"
-            name = re.sub(r"[^A-Za-z0-9_+-]", "_", name).replace("*", "")
+            name = re.sub(r"[^A-Za-z0-9_+-]", "", name.replace("*", "_rapid").replace("!", "_once"))
             images = entry["images"]
             durations = animation.durations[:len(images)]
             offsets = [(-image.shape[1] // 2, -image.shape[0]) for image in images]   # feet on a common point
             anim.save_apng(output / kind / f"{name}.png", images, durations, offsets, args.fps, args.scale)
             report[kind].append({"file": f"{kind}/{name}.png", "move": animation.name or None,
-                                 "poses": len(images), "durations": list(durations),
-                                 "count": entry["count"], "session": entry["session"]})
-            for start in range(0, len(images), columns):
+                                 "poses": len(images), "durations": list(durations), "count": entry["count"]})
+            for first in range(0, len(images), columns):
                 row = [Cell(image, caption=f"{duration}f")
-                       for image, duration in zip(images[start:start + columns], durations[start:start + columns])]
+                       for image, duration in zip(images[first:first + columns], durations[first:first + columns])]
                 cells += row + [Cell(None)] * (columns - len(row))
-                labels.append(name if start == 0 else "+")
+                labels.append(name if first == 0 else "+")
         if cells:
             sheet = Sheet([Panel(cells, columns, 0, 0, title=f"{setname.upper()} {kind.replace('_', ' ').upper()}",
                                  col_labels=[str(c + 1) for c in range(columns)], row_labels=labels,
@@ -2370,12 +2387,8 @@ def cmd_animations(args) -> None:
                           legend=[f"{len(entries)} animations; captions = duration in frames ({args.fps:g} per second).",
                                   "Animated PNGs of each row in the folder of the same name."], scale=args.scale)
             save_sheet_pages(sheet, output, f"sheet_{kind}.png")
-    output.mkdir(parents=True, exist_ok=True)
     (output / "animations_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(tr("Animations: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations in {folder} "
-             "({seconds:.0f} s)").format(moves=len(report["moves"]), cycles=len(report["cycles"]),
-                                        parts=len(report["part_cycles"]), shots=len(report["one_shots"]),
-                                        folder=output, seconds=time.time() - started))
+    return counts
 
 
 def session_moves(current, frames, player_x: str | None) -> list:
@@ -2397,6 +2410,63 @@ def session_moves(current, frames, player_x: str | None) -> list:
     xs = {int(row[0]) - 1: int(ram[i, word]) for i, row in enumerate(rows)}
     moves = {int(row[0]) - 1: row[1] for row in rows}
     return anim.player_moves([(index, items) for index, items in frames if index in xs], xs, moves)
+
+
+def cmd_moveset(args) -> None:
+    """Dense capture of the player's moves (VRAM at every frame, labelled moves, the player's RAM) for the
+    animations: the family's move probe data (probe.player: keys, moveset) and the game's player addresses
+    (profile.json "player": x, y, vulnerable), then pysg animations on the new session."""
+    import argparse as ap
+    import os
+    import subprocess as sp
+    from datetime import datetime
+
+    from .app import with_family
+    from .hardware_profiles import load_hardware_profiles
+
+    profile = game_data.load_game_profiles().get(args.setname)
+    if profile is None:
+        raise SystemExit(tr("{setname}: no game profile").format(setname=args.setname))
+    hardware = load_hardware_profiles(game_data.HARDWARE_PROFILES_FILE)
+    profile = with_family(profile, hardware)
+    family = next((h for h in hardware if h["id"] == profile.get("hardware_profile")), None) or {}
+    probe_cfg = family.get("probe") or {}
+    player_cfg = probe_cfg.get("player") or {}
+    player = profile.get("player") or {}
+    if not player.get("x") or not player_cfg.get("moveset"):
+        raise SystemExit(tr("{setname}: the profile needs player.x (pysg find-player) and the family a moveset")
+                         .format(setname=args.setname))
+    base = int(player["x"], 16) & ~0xFF
+    ram = f"0x{base:X}-0x{base + 0xFF:X}"          # the player's object: x, y and their neighbours
+    choice = args.choice if args.choice is not None else (profile.get("auto_cheats") or {}).get("default_choice")
+    name = args.name or f"{args.setname}_moveset_{datetime.now():%Y%m%d_%H%M%S}"
+    env = {
+        "SG_RAM": ram, "SG_COIN": probe_cfg["coin"], "SG_START": probe_cfg["start"],
+        "SG_KEYS": ";".join(f"{key}={spec}" for key, spec in player_cfg["keys"].items()),
+        "SG_MOVES": args.moves or player_cfg["moveset"],
+        "SG_COIN_AT": str(player_cfg.get("coin_at", 1200)), "SG_START_AT": str(player_cfg.get("start_at", 1300)),
+        "SG_PLAY_AT": str(player_cfg.get("play_at", 2400)), "SG_SKIP": player_cfg.get("skip", ""),
+        "SG_VULNERABLE": player.get("vulnerable", ""), "SG_LEVEL": "0",
+        "SG_PLANE": "" if choice is None else str(choice),
+    }
+    command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+               str(paths.APP_DIR / "capture.ps1"), "-Game", args.setname, "-Frames", "0", "-ShotEvery", "0",
+               "-Name", name, "-Script", str(paths.APP_DIR / "mame_probe" / "find_player.lua"),
+               "-ShareEvery", "1", "-SharePhase", "1", "-Mame", args.mame]
+    if args.rompath:
+        command += ["-RomPath", args.rompath]
+    print(tr("{setname}: move probe with dense capture ({moves})").format(setname=args.setname, moves=env["SG_MOVES"]),
+          flush=True)
+    completed = sp.run(command, env={**os.environ, **env}, creationflags=getattr(sp, "CREATE_NO_WINDOW", 0))
+    session = ROOT / "sessions" / name
+    if completed.returncode or not (session / "frames.txt").is_file() or not (session / "manifest.json").is_file():
+        raise SystemExit(tr("{setname}: the move probe failed (session {path})").format(setname=args.setname,
+                                                                                      path=session))
+    (session / "moveset.json").write_text(json.dumps({"ram": ram, "player": player, "choice": choice,
+                                                      "moves": env["SG_MOVES"]}, indent=2), encoding="utf-8")
+    if not args.no_animations:
+        cmd_animations(ap.Namespace(sessions=[str(session)], output_root=args.output_root, player_x=None,
+                                    scale=args.scale, fps=args.fps, max=200, min_count=1))
 
 
 def cmd_find_game_flag(args) -> None:
@@ -2715,6 +2785,19 @@ def main(argv: list[str] | None = None) -> None:
     fp.add_argument("--play-at", type=int, help="frame of the first move (default: the family's probe data)")
     fp.add_argument("--shots", type=int, default=0, help="save the screen every N frames (shots/, to check the moves)")
     fp.set_defaults(func=cmd_find_player)
+    ms = sub.add_parser("moveset", help="dense capture of the player's moves (family moveset, game player "
+                        "addresses), then the animations of each move")
+    ms.add_argument("setname")
+    ms.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"), help="MAME folder (mame.exe)")
+    ms.add_argument("--rompath", help="ROM folder")
+    ms.add_argument("--choice", type=int, help="cheat choice (weapon, plane, character); default: the profile's")
+    ms.add_argument("--moves", help="moves 'move:frames,...' (default: the family's moveset)")
+    ms.add_argument("--name", help="session name (default <set>_moveset_<date>)")
+    ms.add_argument("--output-root", help="output folder (default: output)")
+    ms.add_argument("--scale", type=int, default=2)
+    ms.add_argument("--fps", type=float, default=60.0)
+    ms.add_argument("--no-animations", action="store_true", help="only the capture")
+    ms.set_defaults(func=cmd_moveset)
     an = sub.add_parser("animations", help="animations from dense captures (VRAM at every frame): cycles, one-shot "
                         "animations, the player's moves of a move probe; output in <root>\\<set>\\animations")
     an.add_argument("sessions", nargs="+")

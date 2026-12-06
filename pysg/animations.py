@@ -29,7 +29,8 @@ PART_CHAIN_DISTANCE = 1024 # a part follows the part of the previous frame with 
 MIN_TRACK_FRAMES = 30      # shorter tracks: no part analysis
 MAX_ENDING = 16
 MIN_ENDING = 4
-PLAYER_PALETTE_SHARE = 0.5 # a palette is the player's when at least this share of the chosen entities has it
+VANISHED_FRAMES = 30       # the player missing this long: a death (or a scene change), not a blink
+PLAYER_PALETTE_SHARE = 0.5 # a palette is the player's when seen at least this share as often as the most seen
 
 
 @dataclass(frozen=True)
@@ -245,7 +246,10 @@ def player_moves(frames: list[tuple[int, list[Item]]], player_x: dict[int, int],
     if not chosen:
         return []
     palettes = Counter(palette for _, _, item in chosen for palette in item.palettes)
-    usual = {palette for palette, count in palettes.items() if count >= PLAYER_PALETTE_SHARE * len(chosen)}
+    # the player's palettes: the most frequent one and those nearly as frequent (not a share of all frames: after a
+    # death or on a continue screen other objects sit at the player's x for a long time)
+    top = max(palettes.values())
+    usual = {palette for palette, count in palettes.items() if count >= PLAYER_PALETTE_SHARE * top}
     poses = []
     for index, items, item in chosen:
         if not item.palettes & usual:
@@ -261,6 +265,14 @@ def player_moves(frames: list[tuple[int, list[Item]]], player_x: dict[int, int],
         if move not in by_move:
             order.append(move)
         by_move[move].append((index, item))
+    move_segments: dict[str, list[tuple[int, int]]] = defaultdict(list)     # contiguous frames of each move
+    for index in sorted(moves):
+        move = moves[index]
+        segments = move_segments[move]
+        if segments and segments[-1][1] == index - 1:
+            segments[-1] = (segments[-1][0], index)
+        else:
+            segments.append((index, index))
     result = []
     for move in order:
         track = by_move[move]
@@ -280,6 +292,29 @@ def player_moves(frames: list[tuple[int, list[Item]]], player_x: dict[int, int],
             kept = kept[:MAX_ENDING * 2]
             result.append(Animation("move", tuple(run[0] for run in kept), tuple(run[1] for run in kept), 1,
                                     tuple((run[2], items[run[2]]) for run in kept), move))
+        # the player vanished during the move (death, then the next life): the last poses before each disappearance
+        endings = {}
+        for segment in move_segments[move]:
+            inside = [(index, item) for index, item in track if segment[0] <= index <= segment[1]]
+            for piece in pieces(inside, VANISHED_FRAMES)[:-1]:     # each piece but the last ends with a vanishing
+                tail = ending(piece)
+                if tail:
+                    patterns = tuple(run[0] for run in tail)
+                    if patterns not in endings:
+                        endings[patterns] = Animation("move", patterns, tuple(run[1] for run in tail), 0,
+                                                      tuple((run[2], items[run[2]]) for run in tail), f"{move}_end")
+                    endings[patterns].count += 1
+        result += sorted(endings.values(), key=lambda animation: -animation.count)
+    return result
+
+
+def pieces(track: list[tuple[int, Item]], gap: int) -> list[list[tuple[int, Item]]]:
+    """A track split where `gap` or more frames are missing."""
+    result: list[list[tuple[int, Item]]] = []
+    for index, item in track:
+        if not result or index - result[-1][-1][0] > gap:
+            result.append([])
+        result[-1].append((index, item))
     return result
 
 

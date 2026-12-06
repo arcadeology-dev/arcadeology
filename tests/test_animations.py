@@ -84,6 +84,27 @@ class MoveTests(unittest.TestCase):
         self.assertEqual(result[0].patterns, (1, 2))
 
 
+    def test_player_vanishing_during_a_move_gives_its_ending(self):
+        frames, xs, moves = [], {}, {}
+        for index in range(200):
+            xs[index] = 60
+            moves[index] = "idle" if index < 100 else "idle+vulnerable"
+            if 140 <= index < 180:
+                frames.append((index, []))                                     # dead: the player is gone
+                continue
+            if 120 <= index < 140:
+                pattern = 10 + (index - 120) // 4                              # falls: 10..14
+            else:
+                pattern = 1 + index // 2 % 2                                   # breathing
+            frames.append((index, [item(pattern, x=50, palettes=(7,))]))
+        result = anim.player_moves(frames, xs, moves)
+        names = [animation.name for animation in result]
+        self.assertEqual(names, ["idle", "idle+vulnerable", "idle+vulnerable_end"])
+        self.assertEqual(result[-1].patterns[-5:], (10, 11, 12, 13, 14))
+        # the change from "idle" to the next move is no ending
+        self.assertNotIn("idle_end", names)
+
+
 class ApngTests(unittest.TestCase):
     def test_animated_png_with_alpha_and_durations(self):
         from PIL import Image

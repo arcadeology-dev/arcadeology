@@ -34,7 +34,7 @@ class Segment:
     last: int
 
     def has(self, *names: str) -> bool:
-        return any(name in [part.rstrip("*") for part in self.label.split("+")] for name in names)
+        return any(name in [part.rstrip("*!") for part in self.label.split("+")] for name in names)
 
 
 @dataclass(frozen=True)
