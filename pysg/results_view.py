@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import Qt, QUrl
 
-from .i18n import N_, tr
+from .i18n import N_, ntr, tr
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -575,3 +575,244 @@ class SpritePanel(QWidget):
     def open_external(self) -> None:
         if self.current_path is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.current_path)))
+
+
+ANIMATION_KINDS = {
+    "moves": N_("Player's moves"),
+    "cycles": N_("Cycles"),
+    "part_cycles": N_("Part cycles"),
+    "one_shots": N_("One-shot animations"),
+}
+
+
+def animation_entries(animations_dir: Path) -> list[dict]:
+    """Animations of a game, one dict per session folder with an animations_report.json (move probes first,
+    then newest):
+    {"session", "folder", "fps", "kinds": {kind: [entry + "path", ...]}}."""
+    if not animations_dir or not animations_dir.is_dir():
+        return []
+    result = []
+    for folder in animations_dir.iterdir():
+        report_path = folder / "animations_report.json"
+        if not report_path.is_file():
+            continue
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        kinds = {}
+        for kind in ANIMATION_KINDS:
+            entries = [dict(entry, path=folder / entry["file"]) for entry in report.get(kind) or []
+                       if isinstance(entry, dict) and entry.get("file") and (folder / entry["file"]).is_file()]
+            if entries:
+                kinds[kind] = entries
+        if kinds:
+            result.append({"session": report.get("session") or folder.name, "folder": folder,
+                           "fps": float(report.get("fps") or 60.0), "kinds": kinds,
+                           "time": report_path.stat().st_mtime})
+    # move probes first (the player's own animations), then the newest
+    return sorted(result, key=lambda session: ("moves" not in session["kinds"], -session["time"]))
+
+
+def animation_title(entry: dict, index: int) -> str:
+    """List label: the move name (with "_rapid"/"_once" as in the file names) or the number."""
+    stem = Path(entry["file"]).stem
+    name = stem.split("_", 1)[1] if "_" in stem else ""
+    poses = ntr("{n} pose", "{n} poses", int(entry.get("poses") or 0)).format(n=entry.get("poses") or 0)
+    return f"{name or stem} · {poses}"
+
+
+def load_animation_frames(path: Path) -> list[np.ndarray]:
+    """The frames of an animated PNG as (h, w, 4) RGBA arrays (Pillow composes each frame)."""
+    from PIL import Image
+
+    frames = []
+    with Image.open(path) as image:
+        for index in range(getattr(image, "n_frames", 1)):
+            image.seek(index)
+            frames.append(np.asarray(image.convert("RGBA")).copy())
+    return frames
+
+
+class AnimationPanel(QWidget):
+    """Animations made by `pysg animations` / `pysg moveset`, by session and kind, played with the game's timing."""
+
+    ZOOMS = {"200%": 2, "100%": 1, "400%": 4}     # first = default
+    SPEEDS = {"100%": 1.0, "50%": 0.5, "25%": 0.25}
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        from PySide6.QtCore import QTimer
+
+        layout = QVBoxLayout(self)
+        self.info = QLabel(tr("Select a game."))
+        self.info.setWordWrap(True)
+        layout.addWidget(self.info)
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.setMinimumWidth(230)
+        self.tree.currentItemChanged.connect(lambda *_: self.show_selected())
+        splitter.addWidget(self.tree)
+
+        viewer = QWidget()
+        viewer_layout = QVBoxLayout(viewer)
+        viewer_layout.setContentsMargins(0, 0, 0, 0)
+        tools = QHBoxLayout()
+        self.play_button = QPushButton(tr("Pause"))
+        self.play_button.clicked.connect(self.toggle_play)
+        self.previous_button = QPushButton("<")
+        self.previous_button.setToolTip(tr("Previous pose"))
+        self.previous_button.clicked.connect(lambda: self.step(-1))
+        self.next_button = QPushButton(">")
+        self.next_button.setToolTip(tr("Next pose"))
+        self.next_button.clicked.connect(lambda: self.step(1))
+        for widget in (self.play_button, self.previous_button, self.next_button):
+            tools.addWidget(widget)
+        tools.addWidget(QLabel(tr("Speed")))
+        self.speed = QComboBox()
+        for key in self.SPEEDS:
+            self.speed.addItem(key, key)
+        self.speed.currentIndexChanged.connect(lambda *_: self._schedule())
+        tools.addWidget(self.speed)
+        tools.addWidget(QLabel(tr("Zoom")))
+        self.zoom = QComboBox()
+        for key in self.ZOOMS:
+            self.zoom.addItem(key, key)
+        self.zoom.currentIndexChanged.connect(lambda *_: self._show_frame())
+        tools.addWidget(self.zoom)
+        self.pose_label = QLabel("")
+        tools.addWidget(self.pose_label, 1)
+        self.open_button = QPushButton(tr("Open folder"))
+        self.open_button.clicked.connect(self.open_folder)
+        tools.addWidget(self.open_button)
+        viewer_layout.addLayout(tools)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        viewport_palette = self.scroll.viewport().palette()
+        viewport_palette.setColor(QPalette.ColorRole.Window, QColor("#2b2b33"))
+        self.scroll.viewport().setPalette(viewport_palette)
+        self.scroll.viewport().setAutoFillBackground(True)
+        self.image = QLabel()
+        self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.scroll.setWidget(self.image)
+        viewer_layout.addWidget(self.scroll, 1)
+        splitter.addWidget(viewer)
+        splitter.setStretchFactor(1, 3)
+        splitter.setSizes([260, 740])
+        layout.addWidget(splitter, 1)
+
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(lambda: self.step(1, keep_playing=True))
+        self.frames: list[QImage] = []
+        self.durations: list[int] = []
+        self.fps = 60.0
+        self.index = 0
+        self.playing = True
+        self.folder: Path | None = None
+        self._set_controls(False)
+
+    def _set_controls(self, enabled: bool) -> None:
+        for widget in (self.play_button, self.previous_button, self.next_button):
+            widget.setEnabled(enabled)
+        self.open_button.setEnabled(self.folder is not None)
+
+    def load(self, animations_dir: Path | None) -> None:
+        self.timer.stop()
+        self.tree.clear()
+        self.frames, self.durations, self.folder = [], [], None
+        self.image.clear()
+        self.pose_label.setText("")
+        sessions = animation_entries(animations_dir) if animations_dir else []
+        if not sessions:
+            self.info.setText(tr("No animation for this game (use \"{button}\").").format(button=tr("Moves")))
+            self._set_controls(False)
+            return
+        total = sum(len(entries) for session in sessions for entries in session["kinds"].values())
+        self.info.setText(tr("{n} animations in {folder}").format(n=total, folder=animations_dir))
+        first = None
+        for number, session in enumerate(sessions):
+            session_item = QTreeWidgetItem(self.tree, [session["session"]])
+            session_item.setData(0, Qt.ItemDataRole.UserRole + 1, str(session["folder"]))
+            session_item.setExpanded(number == 0)
+            for kind, entries in session["kinds"].items():
+                kind_item = QTreeWidgetItem(session_item, [f"{tr(ANIMATION_KINDS[kind])} ({len(entries)})"])
+                kind_item.setData(0, Qt.ItemDataRole.UserRole + 1, str(session["folder"]))
+                kind_item.setExpanded(number == 0 and kind == next(iter(session["kinds"])))
+                for index, entry in enumerate(entries):
+                    item = QTreeWidgetItem(kind_item, [animation_title(entry, index)])
+                    item.setData(0, Qt.ItemDataRole.UserRole, {"path": str(entry["path"]),
+                                                               "durations": list(entry.get("durations") or []),
+                                                               "fps": session["fps"], "count": entry.get("count")})
+                    item.setData(0, Qt.ItemDataRole.UserRole + 1, str(session["folder"]))
+                    first = first or item
+        if first is not None:
+            self.tree.setCurrentItem(first)
+
+    def show_selected(self) -> None:
+        item = self.tree.currentItem()
+        if item is None:
+            return
+        folder = item.data(0, Qt.ItemDataRole.UserRole + 1)
+        self.folder = Path(folder) if folder else None
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data:
+            self._set_controls(False)
+            return
+        self.timer.stop()
+        try:
+            arrays = load_animation_frames(Path(data["path"]))
+        except OSError:
+            self.frames = []
+            self.image.setText(tr("Cannot open {name}").format(name=Path(data["path"]).name))
+            self._set_controls(False)
+            return
+        self.frames = [QImage(np.ascontiguousarray(a).data, a.shape[1], a.shape[0], a.shape[1] * 4,
+                              QImage.Format.Format_RGBA8888).copy() for a in arrays]
+        durations = [int(d) for d in data["durations"]]
+        self.durations = durations if len(durations) == len(self.frames) else [6] * len(self.frames)
+        self.fps = float(data["fps"]) or 60.0
+        self.index = 0
+        self._set_controls(True)
+        self._show_frame()
+        self._schedule()
+
+    def _show_frame(self) -> None:
+        if not self.frames:
+            return
+        frame = self.frames[self.index]
+        factor = self.ZOOMS[self.zoom.currentData()]
+        pixmap = QPixmap.fromImage(frame)
+        if factor != 1:
+            pixmap = pixmap.scaled(frame.width() * factor, frame.height() * factor,
+                                   Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation)
+        self.image.setPixmap(pixmap)
+        duration = self.durations[self.index]
+        self.pose_label.setText(tr("Pose {i}/{n} · {frames} frames ({ms} ms)").format(
+            i=self.index + 1, n=len(self.frames), frames=duration, ms=round(duration * 1000 / self.fps)))
+
+    def _schedule(self) -> None:
+        self.timer.stop()
+        if self.playing and len(self.frames) > 1:
+            speed = self.SPEEDS[self.speed.currentData()]
+            self.timer.start(max(1, round(self.durations[self.index] * 1000 / self.fps / speed)))
+
+    def step(self, delta: int, keep_playing: bool = False) -> None:
+        if not self.frames:
+            return
+        if not keep_playing and self.playing:
+            self.toggle_play()                    # stepping by hand pauses
+        self.index = (self.index + delta) % len(self.frames)
+        self._show_frame()
+        self._schedule()
+
+    def toggle_play(self) -> None:
+        self.playing = not self.playing
+        self.play_button.setText(tr("Pause") if self.playing else tr("Play"))
+        self._schedule()
+
+    def open_folder(self) -> None:
+        if self.folder is not None:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.folder)))

@@ -238,6 +238,20 @@ def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
     return resolve_tour_template(merged, hardware)
 
 
+def move_probe(profile: dict | None, hardware_profiles: list[dict]) -> dict | None:
+    """The family's move probe (probe.player of hardware_profiles.json) if the game profile knows where the
+    player is (player.x, found with `pysg find-player`); else None."""
+    if not profile or not (profile.get("player") or {}).get("x"):
+        return None
+    family = family_of(profile, hardware_profiles) or {}
+    player = (family.get("probe") or {}).get("player") or {}
+    return player if player.get("moveset") else None
+
+
+def moves_available(profile: dict | None, hardware_profiles: list[dict]) -> bool:
+    return move_probe(profile, hardware_profiles) is not None
+
+
 def tour_available(profile: dict | None) -> bool:
     """The automatic tour needs the game's level address (the family template only gives the inputs)."""
     tour = (profile or {}).get("auto_tour")
@@ -360,7 +374,8 @@ SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
-SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")))
+SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")),
+                 ("_moveset", N_("Moves")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
 GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
 GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "unsupported": "#9e9e9e"}
@@ -777,6 +792,7 @@ class MainWindow(QMainWindow):
         self.activity_bar.add("sessions", tr("Sessions"))
         self.activity_bar.add("sprites", tr("Sprites"))
         self.activity_bar.add("audio", tr("Audio"))
+        self.activity_bar.add("animations", tr("Animations"))
         self.activity_bar.add("log", tr("Log (Ctrl+J shows or hides the panel)"), kind="toggle")
         self.activity_bar.add_stretch()
         self.settings_button = self.activity_bar.add("settings", tr("Settings…"), kind="action")
@@ -871,12 +887,19 @@ class MainWindow(QMainWindow):
             "every level without playing. It takes about 15-30 minutes."
         ))
         self.tour_button.clicked.connect(self.start_tour)
+        self.moves_button = QPushButton(tr("Moves"))
+        self.moves_button.setToolTip(tr(
+            "The player's character performs every move (run, jump, crouch, fire, grenade, death) while each frame "
+            "is captured; then its animations are extracted (Animations tab). A few minutes, ~0.5 GB."
+        ))
+        self.moves_button.clicked.connect(self.capture_moves)
         self.frame_count = QSpinBox()
         self.frame_count.setRange(1, 1_000_000)
         self.frame_count.setValue(12000)
         self.frame_count.setSuffix(" " + tr("frames"))
         self.frame_count.setToolTip(tr("Length of the demo capture (about 60 frames per second of play)"))
-        for widget in (self.capture_button, self.frame_count, self.record_button, self.tour_button):
+        for widget in (self.capture_button, self.frame_count, self.record_button, self.tour_button,
+                       self.moves_button):
             capture_layout.addWidget(widget)
         actions_row.addWidget(capture_box)
         extract_box = QGroupBox(tr("Extract"))
@@ -954,7 +977,7 @@ class MainWindow(QMainWindow):
         session_buttons.addWidget(self.open_output_button)
         session_layout.addLayout(session_buttons)
 
-        from .results_view import AudioPanel, SpritePanel
+        from .results_view import AnimationPanel, AudioPanel, SpritePanel
 
         self.result_tabs = QTabWidget()
         self.result_tabs.addTab(session_box, tr("Sessions"))
@@ -962,9 +985,12 @@ class MainWindow(QMainWindow):
         self.result_tabs.addTab(self.sprite_panel, tr("Sprites"))
         self.audio_panel = AudioPanel()
         self.result_tabs.addTab(self.audio_panel, tr("Audio"))
+        self.animation_panel = AnimationPanel()
+        self.result_tabs.addTab(self.animation_panel, tr("Animations"))
         self._results_loaded_for: dict[int, tuple] = {}
         self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
-        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel}
+        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel,
+                              "animations": self.animation_panel}
         self.result_tabs.currentChanged.connect(lambda *_: self._result_view_changed())
 
         # bottom panel: the log, as the Output panel of VS Code (opens by itself when a task fails)
@@ -1362,7 +1388,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "result_tabs"):
             return
         panel = self.result_tabs.currentWidget()
-        if panel not in (self.audio_panel, self.sprite_panel):
+        if panel not in (self.audio_panel, self.sprite_panel, self.animation_panel):
             return
         value = self.output_path.text().strip()
         root = Path(value) if value else ROOT / "output"
@@ -1376,6 +1402,8 @@ class MainWindow(QMainWindow):
                 root / game / "audio" if game else None,
                 game_data.find_game_file(game, game_data.TRACKS_FILE) if game else None,
             )
+        elif panel is self.animation_panel:
+            self.animation_panel.load(root / game / "animations" if game else None)
         else:
             self.sprite_panel.load(root / game / "sprites" if game else None)
 
@@ -1734,6 +1762,9 @@ class MainWindow(QMainWindow):
         has_tour = tour_available(profile)
         self.tour_button.setVisible(has_tour)
         self.tour_button.setEnabled(enabled and has_tour and not busy)
+        has_moves = moves_available(profile, self.hardware_profiles)
+        self.moves_button.setVisible(has_moves)
+        self.moves_button.setEnabled(enabled and has_moves and not busy)
         has_selection = bool(self.sessions.selectedItems())
         self.delete_session_button.setEnabled(has_selection and not busy)
         self.open_session_button.setEnabled(has_selection)
@@ -2482,6 +2513,57 @@ class MainWindow(QMainWindow):
                  else tr("Graphics generation of {setname}")).format(family=family, setname=game)
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
         self._start_job(label, operation, result_view="sprites")
+
+    def capture_moves(self) -> None:
+        """Move probe: `pysg moveset` (dense capture of the player's moves + animations) for the selected game."""
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        probe = move_probe(profile, self.hardware_profiles)
+        if not game or self.worker is not None or probe is None:
+            return
+        try:
+            mame = self._mame_directory()
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("MAME configuration"), str(exc))
+            return
+        cheats = profile.get("auto_cheats") or {}
+        planes = cheats.get("planes") or []
+        choice, suffix = None, "default"
+        if planes:
+            labels = [tr(name) for name in planes]
+            picked, accepted = QInputDialog.getItem(
+                self, tr("Moves"), tr("The character performs every move and is captured at every frame.") + "\n"
+                + f"{choice_label(cheats)}:", labels, int(cheats.get("default_choice", 0) or 0), False)
+            if not accepted:
+                return
+            choice = labels.index(picked)
+            suffix = re.sub(r"[^a-z0-9]+", "", str(planes[choice]).lower()) or str(choice)
+        frames = int(probe.get("play_at", 2400)) + disk_space.moves_frames(probe["moveset"])
+        if not self._confirm_disk_space(tr("Moves"), disk_space.capture_bytes(profile, frames, share_every=1,
+                                                                             shot_every=0)):
+            return
+        name = f"{game}_moveset_{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
+        arguments = ["moveset", game, "--mame", str(mame), "--name", name,
+                     "--output-root", str(self._output_directory())]
+        rom_path = self.rom_path.text().strip()
+        if rom_path:
+            arguments += ["--rompath", rom_path]
+        if choice is not None:
+            arguments += ["--choice", str(choice)]
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> str:
+            progress(0, 0, tr("Moves: dense capture"))
+            self._run_pysg(arguments, log, progress, process_tree_changed)
+            return name
+
+        self.pending_session = name
+        self._start_job(tr("Moves of {setname}").format(setname=game), operation, result_view="animations")
+        if self.worker is not None:
+            self.start_preview(ROOT / "sessions" / name)
 
     def extract_audio(self) -> None:
         game = self.selected_game

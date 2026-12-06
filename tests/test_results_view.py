@@ -13,7 +13,10 @@ from PySide6.QtWidgets import QApplication, QListWidgetItem
 
 from pysg.audio import write_wav
 from pysg.results_view import (
+    AnimationPanel,
     AudioPanel,
+    animation_entries,
+    load_animation_frames,
     SpritePanel,
     audio_entries,
     format_time,
@@ -41,6 +44,23 @@ def _make_output(root: Path, game: str) -> Path:
         Image.new("RGBA", (40, 30), (255, 0, 0, 255)).save(path)
     (sprites / "cps2_report.json").write_text("{}", encoding="utf-8")
     return root
+
+
+def _make_animations(root: Path, game: str, session: str = "mslug_moveset_test") -> Path:
+    from pysg.animations import save_apng
+
+    folder = root / game / "animations" / session
+    red = np.full((4, 2), 0xFFFF0000, np.uint32)
+    blue = np.full((2, 4), 0xFF0000FF, np.uint32)
+    save_apng(folder / "moves" / "001_right.png", [red, blue], (6, 12), [(-1, -4), (-2, -2)], fps=60)
+    save_apng(folder / "cycles" / "001.png", [blue, red], (3, 3), [(-2, -2), (-1, -4)], fps=60)
+    (folder / "animations_report.json").write_text(json.dumps({
+        "setname": game, "session": session, "fps": 60.0,
+        "moves": [{"file": "moves/001_right.png", "move": "right", "poses": 2, "durations": [6, 12], "count": 2},
+                  {"file": "moves/002_missing.png", "move": "left", "poses": 2, "durations": [6, 6], "count": 1}],
+        "cycles": [{"file": "cycles/001.png", "move": None, "poses": 2, "durations": [3, 3], "count": 5}],
+        "part_cycles": [], "one_shots": []}), encoding="utf-8")
+    return root / game / "animations"
 
 
 class ResultsViewTests(unittest.TestCase):
@@ -216,6 +236,41 @@ class ResultsViewTests(unittest.TestCase):
             finally:
                 panel.close()
 
+    def test_animation_entries_and_frames(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            animations = _make_animations(Path(temp_dir), "mslug")
+            sessions = animation_entries(animations)
+            self.assertEqual(len(sessions), 1)
+            self.assertEqual(list(sessions[0]["kinds"]), ["moves", "cycles"])
+            self.assertEqual(len(sessions[0]["kinds"]["moves"]), 1)               # missing file left out
+            frames = load_animation_frames(sessions[0]["kinds"]["moves"][0]["path"])
+            self.assertEqual(len(frames), 2)
+            self.assertEqual(frames[0].shape, (4, 4, 4))
+            self.assertEqual(animation_entries(Path(temp_dir) / "none"), [])
+
+    def test_animation_panel_plays_with_the_game_timing(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            animations = _make_animations(Path(temp_dir), "mslug")
+            panel = AnimationPanel()
+            try:
+                panel.load(animations)
+                self.assertEqual(len(panel.frames), 2)                              # first move selected
+                self.assertTrue(panel.timer.isActive())
+                self.assertEqual(panel.timer.interval(), 100)                       # 6 frames at 60 fps
+                self.assertEqual(panel.image.pixmap().width(), 8)                   # 200% by default
+                self.assertIn("Posa 1/2", panel.pose_label.text())
+                panel.step(1)                                                       # by hand: pauses
+                self.assertFalse(panel.playing)
+                self.assertFalse(panel.timer.isActive())
+                self.assertIn("Posa 2/2 · 12 frame (200 ms)", panel.pose_label.text())
+                panel.speed.setCurrentText("50%")
+                panel.toggle_play()
+                self.assertEqual(panel.timer.interval(), 400)
+                panel.load(None)
+                self.assertIn("Nessuna animazione", panel.info.text())
+            finally:
+                panel.close()
+
     def test_main_window_loads_result_tabs_when_shown(self):
         from pysg.app import MainWindow
 
@@ -235,6 +290,10 @@ class ResultsViewTests(unittest.TestCase):
                     self.assertEqual(window.audio_panel.tracks.count(), 2)
                     window.result_tabs.setCurrentWidget(window.sprite_panel)
                     self.assertEqual(window.sprite_panel.sheets.topLevelItemCount(), 2)
+                    _make_animations(root, "19xx")
+                    window.activity_bar.buttons["animations"].click()
+                    self.assertIs(window.result_tabs.currentWidget(), window.animation_panel)
+                    self.assertEqual(window.animation_panel.tree.topLevelItemCount(), 1)
                 finally:
                     window.audio_panel.player.stop()
                     window.close()
