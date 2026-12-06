@@ -86,106 +86,126 @@ msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen 
 msgstr "Neo Geo: {objects} oggetti, {scenery} colonne di fondale, tile ROM visti {observed}/{nonempty}; {files} sheet in {folder}"
 
 #: pysg/__main__.py:2251
+#: pysg/__main__.py:2296
 #: pysg/app.py:1976
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr "mame.exe non trovato in {folder}"
 
-#: pysg/__main__.py:2257
+#: pysg/__main__.py:2264
+msgid "Hardware family without data for the player probe"
+msgstr "Famiglia hardware senza dati per la sonda del giocatore"
+
+#: pysg/__main__.py:2272
+#, python-brace-format
+msgid "{setname}: MAME probe with known moves ({moves})"
+msgstr "{setname}: sonda MAME con movimenti noti ({moves})"
+
+#: pysg/__main__.py:2279
+#, python-brace-format
+msgid "{setname}: no x/y pair found ({xs} x candidates, {ys} y candidates; report {path})"
+msgstr "{setname}: nessuna coppia x/y trovata ({xs} candidati x, {ys} candidati y; report {path})"
+
+#: pysg/__main__.py:2282
+#, python-brace-format
+msgid "{setname}: player x {x}, y {y} (report {path})"
+msgstr "{setname}: giocatore x {x}, y {y} (report {path})"
+
+#: pysg/__main__.py:2302
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr "Famiglia sconosciuta: {family}"
 
-#: pysg/__main__.py:2267
+#: pysg/__main__.py:2312
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr "Famiglia hardware senza dati di sonda: indica --ram, --coin, --start e --fire"
 
-#: pysg/__main__.py:2280
+#: pysg/__main__.py:2325
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr "{setname}: gioca con i comandi del giro automatico del profilo"
 
-#: pysg/__main__.py:2281
+#: pysg/__main__.py:2326
 msgid "MAME probes"
 msgstr "Sonde MAME"
 
-#: pysg/__main__.py:2294
+#: pysg/__main__.py:2339
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr "{setname}: {count} byte candidati per 'partita in corso' (report {path})"
 
-#: pysg/__main__.py:2297
+#: pysg/__main__.py:2342
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr "{address}: in partita {game}, in attract {attract}"
 
-#: pysg/__main__.py:2309
-#: pysg/__main__.py:2329
+#: pysg/__main__.py:2354
+#: pysg/__main__.py:2374
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr "{setname}: configurazione audio {family} non possibile: {error}"
 
-#: pysg/__main__.py:2312
-#: pysg/__main__.py:2332
+#: pysg/__main__.py:2357
+#: pysg/__main__.py:2377
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr "{setname}: configurazione audio manuale già presente ({path})"
 
-#: pysg/__main__.py:2316
+#: pysg/__main__.py:2361
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr "{setname}: audio QSound configurato (comandi in {address}, stop {stop}); {tracks} brani da {source}"
 
-#: pysg/__main__.py:2335
+#: pysg/__main__.py:2380
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr "{setname}: audio Neo Geo configurato (comando {address}, stop {stop}); {tracks} brani dalla lista M1 + {scanned} codici da scansionare come effetti"
 
-#: pysg/__main__.py:2348
+#: pysg/__main__.py:2393
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr "{game}: nessuna cartella in local/ o games/"
 
-#: pysg/__main__.py:2356
+#: pysg/__main__.py:2401
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr "{folder}: {errors} errori, {warnings} avvisi"
 
-#: pysg/__main__.py:2358
+#: pysg/__main__.py:2403
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido e condivisibile ({warnings} avvisi)"
 
-#: pysg/__main__.py:2359
+#: pysg/__main__.py:2404
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido ({warnings} avvisi)"
 
-#: pysg/__main__.py:2369
+#: pysg/__main__.py:2414
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr "{setname}: copia condivisibile in {folder}"
 
-#: pysg/__main__.py:2370
+#: pysg/__main__.py:2415
 #, python-brace-format
 msgid "included: {files}"
 msgstr "inclusi: {files}"
 
-#: pysg/__main__.py:2372
+#: pysg/__main__.py:2417
 #, python-brace-format
 msgid "left out: {files}"
 msgstr "esclusi: {files}"
 
-#: pysg/__main__.py:2377
+#: pysg/__main__.py:2422
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr "{setname}: la copia non supera il controllo ({errors} errori)"
 
-#: pysg/__main__.py:2379
+#: pysg/__main__.py:2424
 msgid "check: valid and shareable profile"
 msgstr "controllo: profilo valido e condivisibile"
 
-#: pysg/__main__.py:2387
+#: pysg/__main__.py:2432
 msgid "no scanned effect to group"
 msgstr "nessun effetto scansionato da raggruppare"
 
@@ -631,8 +651,8 @@ msgstr "Nessun dettaglio fornito da MAME."
 
 #: pysg/app.py:1852
 #: pysg/app.py:1871
-#: pysg/app.py:2681
 #: pysg/app.py:2687
+#: pysg/app.py:2693
 msgid "Hardware analysis"
 msgstr "Analisi hardware"
 
@@ -859,7 +879,7 @@ msgid "Stop the running task? MAME will be closed and the partial session will s
 msgstr "Interrompere l'attività in corso? MAME verrà chiuso e la sessione parziale resterà nella tabella."
 
 #: pysg/app.py:2316
-#: pysg/app.py:2752
+#: pysg/app.py:2758
 msgid "Stopping the running task…"
 msgstr "Interruzione attività in corso…"
 
@@ -868,7 +888,7 @@ msgid "Cancellation requested."
 msgstr "Annullamento richiesto."
 
 #: pysg/app.py:2321
-#: pysg/app.py:2757
+#: pysg/app.py:2763
 #, python-brace-format
 msgid "Cannot stop the MAME processes: {error}"
 msgstr "Impossibile interrompere i processi MAME: {error}"
@@ -966,76 +986,76 @@ msgstr "Raggruppamento degli effetti"
 msgid "Audio extraction of {setname}"
 msgstr "Estrazione audio di {setname}"
 
-#: pysg/app.py:2601
+#: pysg/app.py:2604
 #, python-brace-format
 msgid "Start: {title}"
 msgstr "Avvio: {title}"
 
-#: pysg/app.py:2652
+#: pysg/app.py:2655
 #, python-brace-format
 msgid "elapsed {time}"
 msgstr "trascorso {time}"
 
-#: pysg/app.py:2658
+#: pysg/app.py:2661
 #, python-brace-format
 msgid "phase ends in {time}"
 msgstr "fine fase tra {time}"
 
-#: pysg/app.py:2669
+#: pysg/app.py:2672
 msgid "Task completed."
 msgstr "Attività completata."
 
-#: pysg/app.py:2671
+#: pysg/app.py:2674
 #, python-brace-format
 msgid "Completed: {title}"
 msgstr "Completato: {title}"
 
-#: pysg/app.py:2682
+#: pysg/app.py:2688
 msgid "The result of the hardware analysis is not valid."
 msgstr "Il risultato dell'analisi hardware non è valido."
 
-#: pysg/app.py:2688
+#: pysg/app.py:2694
 #, python-brace-format
 msgid "No draft found for the set {setname}."
 msgstr "Bozza non trovata per il set {setname}."
 
-#: pysg/app.py:2698
+#: pysg/app.py:2704
 msgid "Saving the analysis"
 msgstr "Salvataggio analisi"
 
-#: pysg/app.py:2701
+#: pysg/app.py:2707
 #, python-brace-format
 msgid "Hardware analysis saved for {setname}."
 msgstr "Analisi hardware salvata per {setname}."
 
-#: pysg/app.py:2712
+#: pysg/app.py:2718
 #, python-brace-format
 msgid "ERROR: {message}"
 msgstr "ERRORE: {message}"
 
-#: pysg/app.py:2714
-#: pysg/app.py:2721
+#: pysg/app.py:2720
+#: pysg/app.py:2727
 msgid "Task failed"
 msgstr "Attività non riuscita"
 
-#: pysg/app.py:2727
+#: pysg/app.py:2733
 msgid "Task cancelled."
 msgstr "Attività annullata."
 
-#: pysg/app.py:2729
+#: pysg/app.py:2735
 msgid "Task cancelled"
 msgstr "Attività annullata"
 
-#: pysg/app.py:2736
+#: pysg/app.py:2742
 #, python-brace-format
 msgid "Duration: {time}"
 msgstr "Durata: {time}"
 
-#: pysg/app.py:2758
+#: pysg/app.py:2764
 msgid "Closing failed"
 msgstr "Chiusura non riuscita"
 
-#: pysg/app.py:2818
+#: pysg/app.py:2824
 msgid "Startup error"
 msgstr "Errore di avvio"
 
@@ -1144,11 +1164,7 @@ msgstr "auto_tour.env: chiave non ammessa {key!r}"
 #: pysg/app.py:534
 #, python-brace-format
 msgid "Only {key} is missing: the decryption key of CPS-2 games. Every other ROM is correct, but without the key MAME cannot start the game. Older ROM sets do not contain it: you need a set updated for recent MAME versions, with {key} inside the zip."
-msgstr ""
-"Manca solo {key}: la chiave di decrittazione dei giochi CPS-2. Tutte le altre "
-"ROM sono corrette, ma senza la chiave MAME non può avviare il gioco. I set di "
-"ROM più vecchi non la contengono: serve un set aggiornato per le versioni "
-"recenti di MAME, con {key} dentro lo zip."
+msgstr "Manca solo {key}: la chiave di decrittazione dei giochi CPS-2. Tutte le altre ROM sono corrette, ma senza la chiave MAME non può avviare il gioco. I set di ROM più vecchi non la contengono: serve un set aggiornato per le versioni recenti di MAME, con {key} dentro lo zip."
 
 #: pysg/app.py:632
 #, python-brace-format
@@ -1173,7 +1189,7 @@ msgstr "Cartella ROM"
 
 #: pysg/app.py:700
 #: pysg/app.py:2335
-#: pysg/app.py:2769
+#: pysg/app.py:2775
 msgid "Output folder"
 msgstr "Cartella output"
 
@@ -1229,12 +1245,12 @@ msgid "Sessions"
 msgstr "Sessioni"
 
 #: pysg/app.py:751
-#: pysg/app.py:937
+#: pysg/app.py:935
 msgid "Sprites"
 msgstr "Sprite"
 
 #: pysg/app.py:752
-#: pysg/app.py:935
+#: pysg/app.py:937
 msgid "Audio"
 msgstr "Audio"
 

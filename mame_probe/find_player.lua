@@ -1,0 +1,89 @@
+-- Probe for "find-player" (pysg): starts a game (coin, Start, the set's cheats), then performs a known sequence of
+-- moves and dumps the main CPU work RAM at every frame, with the move in progress, so Python can look for the
+-- player's position (a word that grows while moving right, shrinks while moving left, stays still when idle...).
+-- Env: SG_OUT (folder: ram.bin + frames.txt), SG_RAM "start-end" (hex, inclusive),
+--      SG_COIN / SG_START "port|field", SG_COIN_AT, SG_START_AT, SG_PLAY_AT (frames: first move),
+--      SG_KEYS "name=port|field;..." (the inputs the moves use), SG_MOVES "move:frames,..." where a move is "idle" or
+--      names of SG_KEYS joined by "+" (held for the whole move), e.g. "idle:240,right:120,left:120,jump:60,right+jump:90",
+--      SG_SKIP "port|field" (optional: pressed every 30 frames between Start and SG_PLAY_AT - 240, to skip the
+--      "how to play" screens and intros), SG_SHOT_EVERY (optional: the screen every N frames, shots/<frame>.argb + shots/size.txt, to check the moves)
+local OUT = assert(os.getenv("SG_OUT"), "SG_OUT missing")
+local first, last = (assert(os.getenv("SG_RAM"), "SG_RAM missing")):match("^%s*(%w+)%s*%-%s*(%w+)%s*$")
+first, last = tonumber(first), tonumber(last)
+local COIN_AT = tonumber(os.getenv("SG_COIN_AT") or "1200")
+local START_AT = tonumber(os.getenv("SG_START_AT") or tostring(COIN_AT + 100))
+local PLAY_AT = tonumber(os.getenv("SG_PLAY_AT") or tostring(START_AT + 600))
+
+local root = debug.getinfo(1, "S").source:match("^@(.*)[/\\]mame_probe[/\\]") or "."
+dofile(root .. "/mame_probe/sg_paths.lua")
+sg_load_cheats(root, emu.romname())          -- invincibility and infinite lives: the moves must not be interrupted
+
+local m = manager.machine
+local space = m.devices[":maincpu"].spaces["program"]
+local function field(spec)
+  local tag, name = spec:match("^%s*([^|]+)|(.-)%s*$")
+  local port = m.ioport.ports[tag]
+  return assert(port and port.fields[name], "input field not found: " .. spec)
+end
+local coin = field(os.getenv("SG_COIN") or ":IN2|Coin 1")
+local skip = os.getenv("SG_SKIP") and field(os.getenv("SG_SKIP"))
+local start = field(os.getenv("SG_START") or ":IN2|1 Player Start")
+local KEYS = {}
+for name, spec in (os.getenv("SG_KEYS") or ""):gmatch("([%w_]+)=([^;]+)") do KEYS[name] = field(spec) end
+
+local MOVES = {}                              -- {label, first frame, last frame, fields}
+local at = PLAY_AT
+for label, count in (assert(os.getenv("SG_MOVES"), "SG_MOVES missing")):gmatch("([%w_+]+):(%d+)") do
+  local fields = {}
+  if label ~= "idle" then
+    for name in label:gmatch("[^+]+") do fields[#fields + 1] = assert(KEYS[name], "unknown key in SG_MOVES: " .. name) end
+  end
+  MOVES[#MOVES + 1] = {label = label, from = at, to = at + tonumber(count) - 1, fields = fields}
+  at = at + tonumber(count)
+end
+local END = at - 1
+local SHOT_EVERY = tonumber(os.getenv("SG_SHOT_EVERY") or "0")
+
+local ram = assert(io.open(OUT .. "/ram.bin", "wb"))
+local frames = assert(io.open(OUT .. "/frames.txt", "w"))
+local frame = 0
+
+local function pulse(item, when)
+  if frame == when then item:set_value(1) elseif frame == when + 6 then item:set_value(0) end
+end
+
+sg_player_sub = emu.add_machine_frame_notifier(function()
+  frame = frame + 1
+  pulse(coin, COIN_AT)
+  pulse(start, START_AT)
+  if skip and frame > START_AT + 60 and frame < PLAY_AT - 240 then pulse(skip, frame - frame % 30) end
+  local current
+  for _, move in ipairs(MOVES) do
+    if frame >= move.from and frame <= move.to then current = move end
+  end
+  for _, item in pairs(KEYS) do item:set_value(0) end
+  if current then
+    for _, item in ipairs(current.fields) do item:set_value(1) end
+  end
+  if frame >= PLAY_AT then
+    local parts, chunk = {}, {}
+    for address = first, last, 4 do
+      chunk[#chunk + 1] = string.pack(">I4", space:read_u32(address))
+      if #chunk == 4096 then parts[#parts + 1] = table.concat(chunk); chunk = {} end
+    end
+    parts[#parts + 1] = table.concat(chunk)
+    ram:write(table.concat(parts))
+    frames:write(frame, " ", current and current.label or "idle", "\n")
+  end
+  if SHOT_EVERY > 0 and frame % SHOT_EVERY == 0 then
+    local screen = m.screens[":screen"]
+    local size = screen.width * screen.height * 4
+    local file = assert(io.open(string.format("%s/shots/%06d.argb", OUT, frame), "wb"))
+    file:write(screen:pixels():sub(1, size)); file:close()
+    file = assert(io.open(OUT .. "/shots/size.txt", "w")); file:write(screen.width, " ", screen.height); file:close()
+  end
+  if frame >= END then
+    ram:close(); frames:close()
+    m:exit()
+  end
+end)

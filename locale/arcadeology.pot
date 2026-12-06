@@ -86,106 +86,126 @@ msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen 
 msgstr ""
 
 #: pysg/__main__.py:2251
+#: pysg/__main__.py:2296
 #: pysg/app.py:1976
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2257
+#: pysg/__main__.py:2264
+msgid "Hardware family without data for the player probe"
+msgstr ""
+
+#: pysg/__main__.py:2272
+#, python-brace-format
+msgid "{setname}: MAME probe with known moves ({moves})"
+msgstr ""
+
+#: pysg/__main__.py:2279
+#, python-brace-format
+msgid "{setname}: no x/y pair found ({xs} x candidates, {ys} y candidates; report {path})"
+msgstr ""
+
+#: pysg/__main__.py:2282
+#, python-brace-format
+msgid "{setname}: player x {x}, y {y} (report {path})"
+msgstr ""
+
+#: pysg/__main__.py:2302
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr ""
 
-#: pysg/__main__.py:2267
+#: pysg/__main__.py:2312
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr ""
 
-#: pysg/__main__.py:2280
+#: pysg/__main__.py:2325
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr ""
 
-#: pysg/__main__.py:2281
+#: pysg/__main__.py:2326
 msgid "MAME probes"
 msgstr ""
 
-#: pysg/__main__.py:2294
+#: pysg/__main__.py:2339
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr ""
 
-#: pysg/__main__.py:2297
+#: pysg/__main__.py:2342
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr ""
 
-#: pysg/__main__.py:2309
-#: pysg/__main__.py:2329
+#: pysg/__main__.py:2354
+#: pysg/__main__.py:2374
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr ""
 
-#: pysg/__main__.py:2312
-#: pysg/__main__.py:2332
+#: pysg/__main__.py:2357
+#: pysg/__main__.py:2377
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr ""
 
-#: pysg/__main__.py:2316
+#: pysg/__main__.py:2361
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr ""
 
-#: pysg/__main__.py:2335
+#: pysg/__main__.py:2380
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2348
+#: pysg/__main__.py:2393
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr ""
 
-#: pysg/__main__.py:2356
+#: pysg/__main__.py:2401
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr ""
 
-#: pysg/__main__.py:2358
+#: pysg/__main__.py:2403
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2359
+#: pysg/__main__.py:2404
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2369
+#: pysg/__main__.py:2414
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2370
+#: pysg/__main__.py:2415
 #, python-brace-format
 msgid "included: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2372
+#: pysg/__main__.py:2417
 #, python-brace-format
 msgid "left out: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2377
+#: pysg/__main__.py:2422
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr ""
 
-#: pysg/__main__.py:2379
+#: pysg/__main__.py:2424
 msgid "check: valid and shareable profile"
 msgstr ""
 
-#: pysg/__main__.py:2387
+#: pysg/__main__.py:2432
 msgid "no scanned effect to group"
 msgstr ""
 
@@ -624,8 +644,8 @@ msgstr ""
 
 #: pysg/app.py:1852
 #: pysg/app.py:1871
-#: pysg/app.py:2681
 #: pysg/app.py:2687
+#: pysg/app.py:2693
 msgid "Hardware analysis"
 msgstr ""
 
@@ -845,7 +865,7 @@ msgid "Stop the running task? MAME will be closed and the partial session will s
 msgstr ""
 
 #: pysg/app.py:2316
-#: pysg/app.py:2752
+#: pysg/app.py:2758
 msgid "Stopping the running task…"
 msgstr ""
 
@@ -854,7 +874,7 @@ msgid "Cancellation requested."
 msgstr ""
 
 #: pysg/app.py:2321
-#: pysg/app.py:2757
+#: pysg/app.py:2763
 #, python-brace-format
 msgid "Cannot stop the MAME processes: {error}"
 msgstr ""
@@ -950,76 +970,76 @@ msgstr ""
 msgid "Audio extraction of {setname}"
 msgstr ""
 
-#: pysg/app.py:2601
+#: pysg/app.py:2604
 #, python-brace-format
 msgid "Start: {title}"
 msgstr ""
 
-#: pysg/app.py:2652
+#: pysg/app.py:2655
 #, python-brace-format
 msgid "elapsed {time}"
 msgstr ""
 
-#: pysg/app.py:2658
+#: pysg/app.py:2661
 #, python-brace-format
 msgid "phase ends in {time}"
 msgstr ""
 
-#: pysg/app.py:2669
+#: pysg/app.py:2672
 msgid "Task completed."
 msgstr ""
 
-#: pysg/app.py:2671
+#: pysg/app.py:2674
 #, python-brace-format
 msgid "Completed: {title}"
 msgstr ""
 
-#: pysg/app.py:2682
+#: pysg/app.py:2688
 msgid "The result of the hardware analysis is not valid."
 msgstr ""
 
-#: pysg/app.py:2688
+#: pysg/app.py:2694
 #, python-brace-format
 msgid "No draft found for the set {setname}."
 msgstr ""
 
-#: pysg/app.py:2698
+#: pysg/app.py:2704
 msgid "Saving the analysis"
 msgstr ""
 
-#: pysg/app.py:2701
+#: pysg/app.py:2707
 #, python-brace-format
 msgid "Hardware analysis saved for {setname}."
 msgstr ""
 
-#: pysg/app.py:2712
+#: pysg/app.py:2718
 #, python-brace-format
 msgid "ERROR: {message}"
 msgstr ""
 
-#: pysg/app.py:2714
-#: pysg/app.py:2721
+#: pysg/app.py:2720
+#: pysg/app.py:2727
 msgid "Task failed"
 msgstr ""
 
-#: pysg/app.py:2727
+#: pysg/app.py:2733
 msgid "Task cancelled."
 msgstr ""
 
-#: pysg/app.py:2729
+#: pysg/app.py:2735
 msgid "Task cancelled"
 msgstr ""
 
-#: pysg/app.py:2736
+#: pysg/app.py:2742
 #, python-brace-format
 msgid "Duration: {time}"
 msgstr ""
 
-#: pysg/app.py:2758
+#: pysg/app.py:2764
 msgid "Closing failed"
 msgstr ""
 
-#: pysg/app.py:2818
+#: pysg/app.py:2824
 msgid "Startup error"
 msgstr ""
 
@@ -1153,7 +1173,7 @@ msgstr ""
 
 #: pysg/app.py:700
 #: pysg/app.py:2335
-#: pysg/app.py:2769
+#: pysg/app.py:2775
 msgid "Output folder"
 msgstr ""
 
@@ -1209,12 +1229,12 @@ msgid "Sessions"
 msgstr ""
 
 #: pysg/app.py:751
-#: pysg/app.py:937
+#: pysg/app.py:935
 msgid "Sprites"
 msgstr ""
 
 #: pysg/app.py:752
-#: pysg/app.py:935
+#: pysg/app.py:937
 msgid "Audio"
 msgstr ""
 

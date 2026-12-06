@@ -61,7 +61,21 @@
       "work_ram": "0x100000-0x10FFFF",
       "coin": ":AUDIO_COIN|Coin 1",
       "start": ":edge:joy:START|1 Player Start",
-      "fire": ":edge:joy:JOY1|P1 A"
+      "fire": ":edge:joy:JOY1|P1 A",
+      "player": {
+        "description": "pysg find-player: Start, A pressed to skip the intro screens, then known moves (verified on Metal Slug)",
+        "skip": ":edge:joy:JOY1|P1 A",
+        "keys": {
+          "right": ":edge:joy:JOY1|P1 Right",
+          "left": ":edge:joy:JOY1|P1 Left",
+          "jump": ":edge:joy:JOY1|P1 B",
+          "down": ":edge:joy:JOY1|P1 Down"
+        },
+        "moves": "idle:120,right:120,idle:60,left:120,idle:60,jump:60,idle:60,down:60,idle:60,right:60,right+jump:60,idle:60",
+        "coin_at": 1200,
+        "start_at": 1300,
+        "play_at": 2400
+      }
     },
     "tour_templates": {
       "run_and_gun": {

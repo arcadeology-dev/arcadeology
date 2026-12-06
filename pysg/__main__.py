@@ -2238,6 +2238,51 @@ def cmd_neogeo_validate(args) -> None:
         (session.path / "neogeo_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
+def cmd_find_player(args) -> None:
+    """Find the player's screen position in the work RAM (see pysg/player_probe.py)."""
+    import subprocess as sp
+    from datetime import datetime
+
+    from . import game_flag, player_probe
+    from .hardware_profiles import load_hardware_profiles, match_hardware_profiles, parse_mame_machine_xml
+
+    mame = Path(args.mame)
+    if not (mame / "mame.exe").is_file():
+        raise SystemExit(tr("mame.exe not found in {folder}").format(folder=mame))
+    hardware = load_hardware_profiles(game_data.HARDWARE_PROFILES_FILE)
+    if args.family:
+        family = next((h for h in hardware if h["id"] == args.family), None)
+    else:
+        xml = sp.run([str(mame / "mame.exe"), "-listxml", args.setname], cwd=str(mame), capture_output=True,
+                     text=True, errors="replace", timeout=120,
+                     creationflags=getattr(sp, "CREATE_NO_WINDOW", 0)).stdout
+        matches = match_hardware_profiles(parse_mame_machine_xml(xml, args.setname), hardware)
+        family = next((h for h in hardware if matches and h["id"] == matches[0]["id"]), None)
+    probe_cfg = (family or {}).get("probe") or {}
+    player_cfg = probe_cfg.get("player")
+    if not player_cfg or not probe_cfg.get("work_ram"):
+        raise SystemExit(tr("Hardware family without data for the player probe"))
+    config = {**player_cfg, "coin": probe_cfg["coin"], "start": probe_cfg["start"]}
+    if args.moves:
+        config["moves"] = args.moves
+    if args.play_at:
+        config["play_at"] = args.play_at
+    ram_range = game_flag.parse_range(probe_cfg["work_ram"])
+    out = ROOT / "sessions" / f"{args.setname}_player_{datetime.now():%Y%m%d_%H%M%S}"
+    print(tr("{setname}: MAME probe with known moves ({moves})").format(setname=args.setname, moves=config["moves"]))
+    run = player_probe.probe(mame, args.rompath, args.setname, ram_range, config, out,
+                             paths.APP_DIR / "mame_probe" / "find_player.lua", args.choice, args.shots)
+    xs, ys = player_probe.x_candidates(run), player_probe.y_candidates(run)
+    pair = player_probe.best_pair(xs, ys)
+    player_probe.write_report(out / "player.json", args.setname, run, xs, ys, pair)
+    if pair is None:
+        print(tr("{setname}: no x/y pair found ({xs} x candidates, {ys} y candidates; report {path})").format(
+            setname=args.setname, xs=len(xs), ys=len(ys), path=out / "player.json"))
+    else:
+        print(tr("{setname}: player x {x}, y {y} (report {path})").format(
+            setname=args.setname, x=pair[0]["address"], y=pair[1]["address"], path=out / "player.json"))
+
+
 def cmd_find_game_flag(args) -> None:
     """Find a RAM byte telling attract mode from game in progress (see pysg/game_flag.py)."""
     import subprocess as sp
@@ -2543,6 +2588,17 @@ def main(argv: list[str] | None = None) -> None:
                          "player loses quickly)")
     gf.add_argument("--show", type=int, default=12, help="candidates to print")
     gf.set_defaults(func=cmd_find_game_flag)
+    fp = sub.add_parser("find-player", help="find the player's screen x and y in the work RAM: a MAME probe "
+                        "performs known moves (right, left, jump...) and dumps the RAM at every frame")
+    fp.add_argument("setname")
+    fp.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"), help="MAME folder (mame.exe)")
+    fp.add_argument("--rompath", help="ROM folder")
+    fp.add_argument("--family", help="hardware profile id (default: from the MAME driver)")
+    fp.add_argument("--choice", type=int, help="cheat choice (weapon, plane, character) during the probe")
+    fp.add_argument("--moves", help="moves 'move:frames,...' (default: the family's probe data)")
+    fp.add_argument("--play-at", type=int, help="frame of the first move (default: the family's probe data)")
+    fp.add_argument("--shots", type=int, default=0, help="save the screen every N frames (shots/, to check the moves)")
+    fp.set_defaults(func=cmd_find_player)
     ngs = sub.add_parser("neogeo", help="Neo Geo: sheets of observed objects and scenery columns")
     ngs.add_argument("sessions", nargs="+")
     ngs.add_argument("--output-root", help="output folder (sheets in <root>\\<set>\\sprites)")
