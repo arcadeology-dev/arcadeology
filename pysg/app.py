@@ -926,6 +926,12 @@ class MainWindow(QMainWindow):
         self.cancel_button.clicked.connect(self.cancel_job)
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.cancel_button)
+        # shown only when the update check finds a newer version (start_update_check)
+        self.update_label = QLabel()
+        self.update_label.setObjectName("updateLabel")
+        self.update_label.setOpenExternalLinks(True)
+        self.update_label.hide()
+        self.statusBar().addPermanentWidget(self.update_label)
         self.version_label = QLabel(f"{APP_NAME} {__version__}")
         self.statusBar().addPermanentWidget(self.version_label)
         set_status_state(self.statusBar(), "")
@@ -1103,6 +1109,23 @@ class MainWindow(QMainWindow):
             label.setProperty("chip", kind)
             self.game_chips.addWidget(label)
         self.game_chips.addStretch(1)
+
+    def start_update_check(self) -> None:
+        """At most once a day, when the user allows it (first-start notice, Settings): never from the tests."""
+        from .updates import UpdateChecker
+
+        self.update_checker = UpdateChecker(self.settings, self)
+        self.update_checker.found.connect(self.show_update)
+        self.update_checker.start_if_due()
+
+    def show_update(self, version: str, url: str) -> None:
+        text = tr("Arcadeology {version} is available").format(version=version)
+        # white and bold like the rest of the status bar (status_text is white in both themes)
+        self.update_label.setText(f'<a href="{url}" style="color: #ffffff; font-weight: 600;">{text} ↗</a>')
+        self.update_label.setToolTip(tr("Open the release page: download the new version and unpack it over this "
+                                        "one (your data folder is kept)."))
+        self.update_label.show()
+        self.log.append(text + ": " + url)
 
     def show_notice(self) -> None:
         notice.NoticeDialog(self.settings, self.settings_dialog, read_only=True).exec()
@@ -2662,4 +2685,5 @@ def main() -> None:
         QMessageBox.critical(None, tr("Startup error"), str(exc))
         return
     window.show()
+    window.start_update_check()
     sys.exit(app.exec())
