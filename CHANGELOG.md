@@ -36,6 +36,8 @@ First public edition.
 - License and terms notice at the first start (license, no warranty, ROMs, extracted material, trademarks,
   privacy) with the choice of the update check; it can be read again from Settings → About Arcadeology and is shown
   once more when its text changes. Texts in `pysg/texts/notice.<language>.md`.
+- Check for new versions, at most once a day and only when allowed: one anonymous request to the GitHub API; a newer
+  version appears as a link in the status bar. Nothing is downloaded or installed by itself.
 - Profiles of **Metal Slug**, **19XX** and **Giga Wing** included: automatic tour, sheets by level, cheats.
 - Three-level profiles (families, community `games/`, user `local/`), `pysg check-game` and `pysg export-game`.
 - Interface in English and Italian (gettext).
