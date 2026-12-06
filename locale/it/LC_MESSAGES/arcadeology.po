@@ -52,11 +52,13 @@ msgid "grouped and variant sheets copied to {folder}"
 msgstr "fogli raggruppati e varianti copiati in {folder}"
 
 #: pysg/__main__.py:2142
+#: pysg/__main__.py:2309
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr "{session}: mancano i dati Neo Geo {items}; cattura con il plugin aggiornato"
 
 #: pysg/__main__.py:2147
+#: pysg/__main__.py:2303
 #, python-brace-format
 msgid "Sessions of different games: {names}"
 msgstr "Sessioni di giochi diversi: {names}"
@@ -86,7 +88,7 @@ msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen 
 msgstr "Neo Geo: {objects} oggetti, {scenery} colonne di fondale, tile ROM visti {observed}/{nonempty}; {files} sheet in {folder}"
 
 #: pysg/__main__.py:2251
-#: pysg/__main__.py:2296
+#: pysg/__main__.py:2412
 #: pysg/app.py:1976
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
@@ -111,101 +113,126 @@ msgstr "{setname}: nessuna coppia x/y trovata ({xs} candidati x, {ys} candidati 
 msgid "{setname}: player x {x}, y {y} (report {path})"
 msgstr "{setname}: giocatore x {x}, y {y} (report {path})"
 
-#: pysg/__main__.py:2302
+#: pysg/__main__.py:2313
+#, python-brace-format
+msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
+msgstr "{session}: le animazioni richiedono la VRAM di ogni frame (cattura con -ShareEvery 1)"
+
+#: pysg/__main__.py:2316
+#, python-brace-format
+msgid "Animations · {session}: frames"
+msgstr "Animazioni · {session}: frame"
+
+#: pysg/__main__.py:2337
+#, python-brace-format
+msgid "{session}: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations"
+msgstr "{session}: {moves} movimenti, {cycles} cicli, {parts} cicli di parti, {shots} animazioni singole"
+
+#: pysg/__main__.py:2375
+#, python-brace-format
+msgid "Animations: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations in {folder} ({seconds:.0f} s)"
+msgstr "Animazioni: {moves} movimenti, {cycles} cicli, {parts} cicli di parti, {shots} animazioni singole in {folder} ({seconds:.0f} s)"
+
+#: pysg/__main__.py:2390
+#, python-brace-format
+msgid "{session}: move probe without the player's x (give --player-x and moveset.json)"
+msgstr "{session}: sonda dei movimenti senza la x del giocatore (indicare --player-x e moveset.json)"
+
+#: pysg/__main__.py:2418
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr "Famiglia sconosciuta: {family}"
 
-#: pysg/__main__.py:2312
+#: pysg/__main__.py:2428
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr "Famiglia hardware senza dati di sonda: indica --ram, --coin, --start e --fire"
 
-#: pysg/__main__.py:2325
+#: pysg/__main__.py:2441
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr "{setname}: gioca con i comandi del giro automatico del profilo"
 
-#: pysg/__main__.py:2326
+#: pysg/__main__.py:2442
 msgid "MAME probes"
 msgstr "Sonde MAME"
 
-#: pysg/__main__.py:2339
+#: pysg/__main__.py:2455
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr "{setname}: {count} byte candidati per 'partita in corso' (report {path})"
 
-#: pysg/__main__.py:2342
+#: pysg/__main__.py:2458
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr "{address}: in partita {game}, in attract {attract}"
 
-#: pysg/__main__.py:2354
-#: pysg/__main__.py:2374
+#: pysg/__main__.py:2470
+#: pysg/__main__.py:2490
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr "{setname}: configurazione audio {family} non possibile: {error}"
 
-#: pysg/__main__.py:2357
-#: pysg/__main__.py:2377
+#: pysg/__main__.py:2473
+#: pysg/__main__.py:2493
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr "{setname}: configurazione audio manuale già presente ({path})"
 
-#: pysg/__main__.py:2361
+#: pysg/__main__.py:2477
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr "{setname}: audio QSound configurato (comandi in {address}, stop {stop}); {tracks} brani da {source}"
 
-#: pysg/__main__.py:2380
+#: pysg/__main__.py:2496
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr "{setname}: audio Neo Geo configurato (comando {address}, stop {stop}); {tracks} brani dalla lista M1 + {scanned} codici da scansionare come effetti"
 
-#: pysg/__main__.py:2393
+#: pysg/__main__.py:2509
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr "{game}: nessuna cartella in local/ o games/"
 
-#: pysg/__main__.py:2401
+#: pysg/__main__.py:2517
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr "{folder}: {errors} errori, {warnings} avvisi"
 
-#: pysg/__main__.py:2403
+#: pysg/__main__.py:2519
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido e condivisibile ({warnings} avvisi)"
 
-#: pysg/__main__.py:2404
+#: pysg/__main__.py:2520
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido ({warnings} avvisi)"
 
-#: pysg/__main__.py:2414
+#: pysg/__main__.py:2530
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr "{setname}: copia condivisibile in {folder}"
 
-#: pysg/__main__.py:2415
+#: pysg/__main__.py:2531
 #, python-brace-format
 msgid "included: {files}"
 msgstr "inclusi: {files}"
 
-#: pysg/__main__.py:2417
+#: pysg/__main__.py:2533
 #, python-brace-format
 msgid "left out: {files}"
 msgstr "esclusi: {files}"
 
-#: pysg/__main__.py:2422
+#: pysg/__main__.py:2538
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr "{setname}: la copia non supera il controllo ({errors} errori)"
 
-#: pysg/__main__.py:2424
+#: pysg/__main__.py:2540
 msgid "check: valid and shareable profile"
 msgstr "controllo: profilo valido e condivisibile"
 
-#: pysg/__main__.py:2432
+#: pysg/__main__.py:2548
 msgid "no scanned effect to group"
 msgstr "nessun effetto scansionato da raggruppare"
 

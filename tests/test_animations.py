@@ -1,0 +1,104 @@
+import tests.environment  # noqa: F401  (Italian, fixtures)
+
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+from pysg import animations as anim
+from pysg.animations import Item
+
+
+def item(pattern, x=10, y=10, w=32, h=32, palettes=(1,), parts=()):
+    return Item(pattern, x, y, w, h, frozenset(palettes), tuple(parts))
+
+
+class CycleTests(unittest.TestCase):
+    def test_shortest_repeated_cycle_rotated_to_smallest_pattern(self):
+        sequence = [(i, [7, 5, 6][i // 2 % 3]) for i in range(18)]          # 7 5 6 x3, 2 frames each
+        cycles = anim.find_cycles(sequence)
+        self.assertEqual(len(cycles), 1)
+        patterns, durations, repetitions, starts = cycles[0]
+        self.assertEqual(patterns, (5, 6, 7))
+        self.assertEqual(durations, (2, 2, 2))
+        self.assertEqual(repetitions, 3)
+        self.assertEqual(starts, (2, 4, 0))
+
+    def test_back_and_forth_cycle(self):
+        poses = [1, 2, 3, 2] * 3
+        cycles = anim.find_cycles([(i, pose) for i, pose in enumerate(poses)])
+        self.assertEqual(cycles[0][0], (1, 2, 3, 2))
+
+    def test_a_gap_breaks_a_run(self):
+        self.assertEqual(anim.runs([(0, 4), (1, 4), (5, 4)]), [[4, 2, 0, 1], [4, 1, 5, 5]])
+
+    def test_no_cycle_in_a_single_pass(self):
+        self.assertEqual(anim.find_cycles([(i, i) for i in range(10)]), [])
+
+
+class TrackingTests(unittest.TestCase):
+    def test_entity_followed_by_palette_and_overlap_not_by_order(self):
+        frames = [(0, [item(1, x=10), item(2, x=200, palettes=(9,))]),
+                  (1, [item(3, x=202, palettes=(9,)), item(4, x=12)])]
+        tracks = anim.track_entities(frames)
+        self.assertEqual([[i.pattern for _, i in track] for track in tracks], [[1, 4], [2, 3]])
+
+    def test_a_dropped_bomb_does_not_continue_the_helicopter(self):
+        frames = [(0, [item(1, w=120, h=80)]), (1, [item(2, x=40, y=40, w=16, h=16)])]
+        self.assertEqual(len(anim.track_entities(frames)), 2)
+
+    def test_collect_finds_cycles_and_one_shots(self):
+        frames = []
+        for index in range(40):
+            items = [item([10, 11, 12][index // 2 % 3])]                       # walking, whole session
+            if index < 20:
+                items.append(item(20 + min(index // 2, 6), x=150, palettes=(3,)))  # explosion, then gone
+            frames.append((index, items))
+        result = anim.collect(frames)
+        self.assertEqual(result["cycles"][0].patterns, (10, 11, 12))
+        self.assertEqual(result["one_shots"][0].patterns, (20, 21, 22, 23, 24, 25, 26))
+        self.assertEqual(len(result["one_shots"][0].example), 7)
+
+    def test_part_cycles(self):
+        frames = []
+        for index in range(60):
+            legs = 100 + index // 2 % 4
+            frames.append((index, [item(500 + index // 2 % 4, parts=((legs, 0x12DE0), (200, 0x131C0)))]))
+        result = anim.collect(frames)
+        self.assertIn((100, 101, 102, 103), [a.patterns for a in result["part_cycles"]])
+
+
+class MoveTests(unittest.TestCase):
+    def test_player_chosen_by_ram_x_and_usual_palette(self):
+        frames, xs, moves = [], {}, {}
+        for index in range(40):
+            player = item(1 + index // 2 % 2, x=50 + index, palettes=(7,))
+            enemy = item(9, x=40 + index, palettes=(4,))             # same place, other palette
+            frames.append((index, [enemy, player] if index % 5 == 0 else [player]))
+            xs[index] = 60 + index
+            moves[index] = "right"
+        result = anim.player_moves(frames, xs, moves)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].name, "right")
+        self.assertEqual(result[0].patterns, (1, 2))
+
+
+class ApngTests(unittest.TestCase):
+    def test_animated_png_with_alpha_and_durations(self):
+        from PIL import Image
+
+        red = np.full((4, 2), 0xFFFF0000, np.uint32)
+        blue = np.full((2, 4), 0xFF0000FF, np.uint32)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "a" / "walk.png"
+            anim.save_apng(path, [red, blue], (6, 12), [(-1, -4), (-2, -2)], fps=60)
+            with Image.open(path) as image:
+                self.assertEqual(image.n_frames, 2)
+                self.assertEqual(image.size, (4, 4))
+                self.assertEqual(image.info.get("duration"), 100)
+                self.assertEqual(image.convert("RGBA").getpixel((0, 0))[3], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
