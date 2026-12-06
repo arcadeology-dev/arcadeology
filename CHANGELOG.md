@@ -26,6 +26,8 @@ First public edition.
 - Machine families **Capcom CPS-2** and **SNK Neo Geo (MVS)**: capture, sprite and background sheets, pixel-exact
   scene validation (100% on 1,532 CPS-2 screenshots, 99.96% on Neo Geo).
 - Capture of the attract mode, of a recorded game (deterministic replay) and **automatic tour** of the whole game.
+- Capture preview: while MAME runs hidden, the game card shows its latest screenshot with the frame and the level
+  (or "attract mode"). PowerShell and MAME run without console windows.
 - Sprite sheets split by level, background layers, colour variants, red frame on elements of unknown colour.
 - Audio extraction through the game's own sound program: loop detection, sound effect scan, de-duplication and
   listening groups; built-in player.

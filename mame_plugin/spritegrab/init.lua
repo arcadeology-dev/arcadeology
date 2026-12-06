@@ -21,6 +21,8 @@
 --   palettes.bin             palette uniche, 256 x uint32 LE ARGB ciascuna (pen_color)
 --   frames.jsonl             {"frame":n,"pal":k,"shot":"shots/n.argb"|null}
 --   shots/<n>.argb           pixel dello schermo, uint32 LE ARGB, solo area visibile
+--   preview.json             rewritten at every screenshot: {"frame","shot","width","height","reads":{tag:value}}
+--                            (the app shows the latest screenshot while the capture runs)
 
 local exports = {
   name = "spritegrab",
@@ -319,6 +321,7 @@ local function on_frame()
       end
     end
     if #b > 0 then r.handle:write(string.char(table.unpack(b))) end
+    if r.size == 1 then r.last = b[1] end
   end
   for _, it in ipairs(st.items) do
     if not it.sparse or sparse_frame then
@@ -367,6 +370,16 @@ local function on_frame()
     if #pixels < expected then error("spritegrab: screen:pixels() ha restituito dati incompleti") end
     write_file(st.out .. "/" .. rel, pixels:sub(1, expected))
     shot = json_str(rel)
+    local reads = {}
+    for _, r in ipairs(st.read_files) do
+      if r.last then reads[#reads + 1] = string.format("%s:%d", json_str(r.tag), r.last) end
+    end
+    -- written to a temporary file and renamed, so the app never reads a half-written preview
+    write_file(st.out .. "/preview.json.tmp", string.format(
+      '{"frame":%d,"shot":%s,"width":%d,"height":%d,"reads":{%s}}\n',
+      n, shot, st.screen.width, st.screen.height, table.concat(reads, ",")))
+    os.remove(st.out .. "/preview.json")
+    os.rename(st.out .. "/preview.json.tmp", st.out .. "/preview.json")
   end
   st.frames_file:write(string.format('{"frame":%d,"pal":%d,"shot":%s}\n', n, pal_id, shot))
 

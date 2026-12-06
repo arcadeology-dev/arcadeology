@@ -13,7 +13,8 @@ from threading import Event, Lock, Thread
 from typing import Callable
 
 from PySide6.QtCore import QSettings, QThread, QTimer, Qt, QUrl, Signal
-from PySide6.QtGui import QCloseEvent, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut, QTextCursor
+from PySide6.QtGui import (QCloseEvent, QColor, QDesktopServices, QIcon, QImage, QKeySequence, QPainter, QPixmap,
+                           QShortcut, QTextCursor)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFrame,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -525,12 +527,33 @@ def native_path(value: object) -> str:
     return os.path.normpath(text) if text else ""
 
 
+PREVIEW_WIDTH, PREVIEW_HEIGHT = 384, 224     # CPS-2 screen at 1:1; Neo Geo (320) and others fit inside
+PREVIEW_INTERVAL_MS = 2000
+
+
+def read_capture_preview(session: Path) -> dict | None:
+    """The latest screenshot of a running capture (session/preview.json + shots/<n>.argb, see the spritegrab
+    plugin): {"frame", "shot", "image": QImage, "level"}; None while there is none yet or a file is incomplete."""
+    try:
+        info = json.loads((session / "preview.json").read_text(encoding="utf-8"))
+        width, height = int(info["width"]), int(info["height"])
+        data = (session / str(info["shot"])).read_bytes()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if width <= 0 or height <= 0 or len(data) < width * height * 4:
+        return None
+    # uint32 little-endian ARGB = Qt's 32-bit RGB; the alpha byte of MAME's pixels is not meaningful
+    image = QImage(data, width, height, width * 4, QImage.Format.Format_RGB32).copy()
+    reads = info.get("reads") if isinstance(info.get("reads"), dict) else {}
+    return {"frame": int(info.get("frame", 0)), "shot": str(info["shot"]), "image": image, "level": reads.get("level"),
+            "user_mode": reads.get("user_mode")}
+
+
+# Every child process (PowerShell scripts, MAME, the engine) runs with a hidden console: the app shows their output in
+# its log and progress bar. A console window in front only puzzled users, and closing it stopped the capture. MAME's
+# own game window (recorded games) is not a console and still appears.
 CREATE_NO_WINDOW = 0x08000000
 
-
-def hidden_console(command: list[str]) -> bool:
-    """The engine of the portable build is a console program: run it without opening a console window."""
-    return paths.FROZEN and bool(command) and Path(command[0]).name.lower() == paths.CLI_EXE.name.lower()
 
 
 def run_process(
@@ -557,7 +580,7 @@ def run_process(
             text=True,
             encoding="utf-8",
             errors="replace",
-            creationflags=CREATE_SUSPENDED | (CREATE_NO_WINDOW if hidden_console(command) else 0),
+            creationflags=CREATE_SUSPENDED | CREATE_NO_WINDOW,
             env=env,
         )
     except Exception:
@@ -830,6 +853,39 @@ class MainWindow(QMainWindow):
         actions_row.addWidget(extract_box)
         actions_row.addStretch(1)
         right_layout.addLayout(actions_row)
+
+        # Preview of a running capture: the latest screenshot written by the plugin (preview.json), so the user sees
+        # what MAME is doing while it runs hidden and fast. Shown only during captures.
+        self.capture_preview = QFrame()
+        self.capture_preview.setObjectName("capturePreview")
+        preview_layout = QHBoxLayout(self.capture_preview)
+        preview_layout.setContentsMargins(0, 4, 0, 4)
+        self.preview_image = QLabel()
+        self.preview_image.setFixedSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+        self.preview_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_image.setObjectName("previewImage")
+        preview_layout.addWidget(self.preview_image)
+        preview_text = QVBoxLayout()
+        preview_title = QLabel(tr("Capture preview"))
+        preview_title.setObjectName("panelTitle")
+        preview_text.addWidget(preview_title)
+        self.preview_caption = QLabel()
+        self.preview_caption.setWordWrap(True)
+        preview_text.addWidget(self.preview_caption)
+        preview_note = QLabel(tr("MAME runs in the background without a window, faster than the real game: the "
+                                 "picture is updated every few seconds."))
+        preview_note.setWordWrap(True)
+        preview_note.setObjectName("gameSummary")
+        preview_text.addWidget(preview_note)
+        preview_text.addStretch(1)
+        preview_layout.addLayout(preview_text, 1)
+        self.capture_preview.hide()
+        right_layout.addWidget(self.capture_preview)
+        self.preview_session: Path | None = None
+        self._preview_stamp: tuple | None = None
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setInterval(PREVIEW_INTERVAL_MS)
+        self._preview_timer.timeout.connect(self._update_preview)
 
         # sessions table
         session_box = QWidget()
@@ -1115,6 +1171,40 @@ class MainWindow(QMainWindow):
             label.setProperty("chip", kind)
             self.game_chips.addWidget(label)
         self.game_chips.addStretch(1)
+
+    def start_preview(self, session: Path) -> None:
+        """Watch session/preview.json (written by the capture plugin) until the job ends."""
+        self.preview_session = Path(session)
+        self._preview_stamp = None
+        self.preview_image.clear()
+        self.preview_caption.setText(tr("Waiting for the first picture…"))
+        self._preview_timer.start()
+
+    def stop_preview(self) -> None:
+        self._preview_timer.stop()
+        self.preview_session = None
+        self.capture_preview.hide()
+
+    def _update_preview(self) -> None:
+        preview = read_capture_preview(self.preview_session) if self.preview_session else None
+        if preview is None:
+            return
+        stamp = (preview["frame"], preview["shot"])
+        if stamp == self._preview_stamp:
+            return
+        self._preview_stamp = stamp
+        pixmap = QPixmap.fromImage(preview["image"]).scaled(
+            PREVIEW_WIDTH, PREVIEW_HEIGHT, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.FastTransformation)          # pixel art: no smoothing
+        self.preview_image.setPixmap(pixmap)
+        parts = [tr("Frame {frame}").format(frame=f"{preview['frame']:,}".replace(",", "."))]
+        if preview.get("user_mode") is not None and preview["user_mode"] != 2:
+            parts.append(tr("attract mode"))     # Neo Geo BIOS: 2 = game running; the level byte means nothing yet
+        elif preview.get("level") is not None:
+            # the profiles' level byte holds level - 1 (pysg/game_data.py, games/README.md)
+            parts.append(tr("Level {level}").format(level=int(preview["level"]) + 1))
+        self.preview_caption.setText(" · ".join(parts))
+        self.capture_preview.show()
 
     def start_update_check(self) -> None:
         """At most once a day, when the user allows it (first-start notice, Settings): never from the tests."""
@@ -1634,6 +1724,7 @@ class MainWindow(QMainWindow):
                 errors="replace",
                 timeout=30,
                 check=False,
+                creationflags=CREATE_NO_WINDOW,
             )
             if metadata.returncode:
                 raise RuntimeError(metadata.stdout.strip() or tr("MAME returned no metadata."))
@@ -1656,6 +1747,7 @@ class MainWindow(QMainWindow):
                 errors="replace",
                 timeout=60,
                 check=False,
+                creationflags=CREATE_NO_WINDOW,
             )
         except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
             QMessageBox.warning(self, tr("Profile creation"), str(exc))
@@ -1684,6 +1776,7 @@ class MainWindow(QMainWindow):
                     [str(mame / "mame.exe"), "-listxml", game],
                     cwd=str(mame), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
+                    creationflags=CREATE_NO_WINDOW,
                 ).stdout
                 if romset_runs_with_default_bios(game, verification.stdout, listxml):
                     verified = True
@@ -1996,6 +2089,8 @@ class MainWindow(QMainWindow):
 
         self.pending_session = name
         self._start_job(tr("Recording and capture of a game of {setname}").format(setname=game), operation)
+        if self.worker is not None:
+            self.start_preview(ROOT / "sessions" / name)
 
     def _ask_auto_cheats(self, profile: dict | None) -> list[str] | None:
         """Ask starting level and plane when the profile has automatic cheats.
@@ -2084,6 +2179,8 @@ class MainWindow(QMainWindow):
 
         self.pending_session = name
         self._start_job(tr("Demo capture (attract mode) of {setname}").format(setname=game), operation)
+        if self.worker is not None:
+            self.start_preview(ROOT / "sessions" / name)
 
     def start_tour(self) -> None:
         """Automatic tour: the game plays itself with the profile's cheats (shmup_tour.lua) and is captured."""
@@ -2186,6 +2283,8 @@ class MainWindow(QMainWindow):
 
         self.pending_session = name
         self._start_job(tr("Automatic tour of {setname}").format(setname=game), operation)
+        if self.worker is not None:
+            self.start_preview(ROOT / "sessions" / name)
 
     def cancel_job(self) -> None:
         worker = self.worker
@@ -2609,6 +2708,7 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, tr("Task failed"), message)
 
     def _job_finished(self) -> None:
+        self.stop_preview()
         worker = self.worker
         if worker is not None and worker.cancel_requested.is_set() and not self._close_requested:
             self._log(tr("Task cancelled."))

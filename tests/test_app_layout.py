@@ -318,6 +318,30 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertTrue(window.tour_button.isHidden())
 
 
+class CapturePreviewTests(unittest.TestCase):
+    def test_latest_screenshot_of_a_running_capture(self) -> None:
+        import json
+        import tempfile
+
+        from pysg.app import read_capture_preview
+
+        with tempfile.TemporaryDirectory() as folder:
+            session = Path(folder)
+            self.assertIsNone(read_capture_preview(session))                 # nothing written yet
+            (session / "shots").mkdir()
+            pixel = (0xFF336699).to_bytes(4, "little")
+            (session / "shots" / "000300.argb").write_bytes(pixel * 4 * 2)  # 4 x 2 pixels
+            info = {"frame": 300, "shot": "shots/000300.argb", "width": 4, "height": 2,
+                    "reads": {"level": 1, "user_mode": 2}}
+            (session / "preview.json").write_text(json.dumps(info), encoding="utf-8")
+            preview = read_capture_preview(session)
+            self.assertEqual((preview["frame"], preview["level"], preview["user_mode"]), (300, 1, 2))
+            self.assertEqual((preview["image"].width(), preview["image"].height()), (4, 2))
+            self.assertEqual(preview["image"].pixelColor(0, 0).name(), "#336699")
+            (session / "shots" / "000300.argb").write_bytes(pixel * 3)       # incomplete picture: ignored
+            self.assertIsNone(read_capture_preview(session))
+
+
 class NativePathTests(unittest.TestCase):
     def test_folders_use_windows_separators(self) -> None:
         from pysg.app import native_path
