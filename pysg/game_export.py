@@ -15,7 +15,7 @@ from pathlib import Path
 from . import game_data
 from .i18n import tr
 
-SHARE_DIR = game_data.ROOT / "share"
+SHARE_DIR = game_data.DATA_ROOT / "share"
 EXPORTED_FILES = (game_data.CHEATS_DATA_FILE, game_data.NOTES_FILE)
 
 

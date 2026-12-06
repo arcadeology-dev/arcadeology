@@ -15,11 +15,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from . import paths
+
+ROOT = paths.APP_DIR                # families/ and games/ (distributed with the app)
+DATA_ROOT = paths.DATA_DIR          # local/ (the user's data; the project folder when running from the sources)
 FAMILIES_DIR = ROOT / "families"
 HARDWARE_PROFILES_FILE = FAMILIES_DIR / "hardware_profiles.json"
 COMMUNITY_DIR = ROOT / "games"
-LOCAL_DIR = ROOT / "local"
+LOCAL_DIR = DATA_ROOT / "local"
 PROFILE_DRAFTS_FILE = LOCAL_DIR / "profile_drafts.json"
 
 PROFILE_FILE = "profile.json"
@@ -32,9 +35,11 @@ SOUND_JSON_FILE = "sound.json"
 
 
 def game_layers(root: Path | None = None) -> list[Path]:
-    """Game folders' parents, lowest priority first: community, then local."""
-    base = Path(root) if root is not None else ROOT
-    return [base / COMMUNITY_DIR.name, base / LOCAL_DIR.name]
+    """Game folders' parents, lowest priority first: community (program folder), then local (data folder).
+    With root, both under that folder (tests, tools)."""
+    if root is not None:
+        return [Path(root) / COMMUNITY_DIR.name, Path(root) / LOCAL_DIR.name]
+    return [ROOT / COMMUNITY_DIR.name, DATA_ROOT / LOCAL_DIR.name]
 
 
 def find_game_file(setname: str, name: str, root: Path | None = None) -> Path | None:

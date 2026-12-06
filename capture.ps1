@@ -47,7 +47,10 @@ param(
   # Per-frame CPU reads "tag@cpu:address:size[,...]"; default: the level byte of the game profile
   [string]$Reads = $null
 )
-$root = $PSScriptRoot
+$root = $PSScriptRoot      # the program: mame_probe\, mame_plugin\, games\ (community profiles)
+# The user's data: local\ (own profiles) and sessions\. The app sets SG_DATA_ROOT (portable build:
+# the data folder); from the sources it is the project folder, like the program.
+$dataRoot = if ($env:SG_DATA_ROOT) { $env:SG_DATA_ROOT } else { $root }
 # No idle sleep while this script runs (cleared automatically when it ends). The laptop lid action still applies.
 try {
   Add-Type -Namespace SG -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);' -ErrorAction Stop
@@ -71,7 +74,8 @@ function New-CleanNvram([string]$name) {
 # Game data file: local\<set>\<name> (the user's profiles) wins over games\<set>\<name> (community profiles).
 function Find-GameFile([string]$name) {
   foreach ($layer in "local", "games") {
-    $path = Join-Path $root "$layer\$Game\$name"
+    $base = if ($layer -eq "local") { $dataRoot } else { $root }
+    $path = Join-Path $base "$layer\$Game\$name"
     if (Test-Path $path) { return $path }
   }
   return $null
@@ -153,7 +157,7 @@ if ($Playback) {
   }
 }
 if (-not $Name) { $Name = "{0}_{1}" -f $Game, (Get-Date -Format "yyyyMMdd_HHmmss") }
-$out = Join-Path $root "sessions\$Name"
+$out = Join-Path $dataRoot "sessions\$Name"
 if ((Test-Path (Join-Path $out "manifest.json")) -and -not $Force) {
   Write-Host "ERRORE: la sessione $out esiste gia'. Usa -Name con un nome nuovo o -Force per sovrascriverla."
   exit 1

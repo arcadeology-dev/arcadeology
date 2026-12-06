@@ -16,8 +16,10 @@ import locale
 import os
 from pathlib import Path
 
+from . import paths
+
 DOMAIN = "arcadeology"
-LOCALE_DIR = Path(__file__).resolve().parent.parent / "locale"
+LOCALE_DIR = paths.APP_DIR / "locale"
 SOURCE_LANGUAGE = "en"
 LANGUAGES = {"en": "English", "it": "Italiano"}      # code -> name shown in the settings (in its own language)
 ENV = "SG_LANG"

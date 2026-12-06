@@ -14,24 +14,28 @@ param(
   [string]$RomPath = "",
   [string]$Stop = ""            # overrides the configured stop codes (e.g. "0x03,0x30": reset, then the SFX bank)
 )
-$root = $PSScriptRoot
+$root = $PSScriptRoot      # the program: mame_probe\, mame_plugin\, games\ (community profiles)
+# The user's data: local\ (own profiles) and sessions\. The app sets SG_DATA_ROOT (portable build:
+# the data folder); from the sources it is the project folder, like the program.
+$dataRoot = if ($env:SG_DATA_ROOT) { $env:SG_DATA_ROOT } else { $root }
 # No idle sleep while this script runs (cleared automatically when it ends). The laptop lid action still applies.
 try {
   Add-Type -Namespace SG -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);' -ErrorAction Stop
 } catch {}
 try { [SG.Power]::SetThreadExecutionState(0x80000001) | Out-Null } catch {}
 if (-not $Name) { $Name = "${Game}_audio_raw" }
-$out = Join-Path $root "sessions\$Name"
+$out = Join-Path $dataRoot "sessions\$Name"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 # The game folder: local\<set> (the user's profiles) wins over games\<set> (community profiles); it holds
 # sound.ps1 (hand-written) or sound.json (generated: pysg cps2-audio-setup) and tracks.txt.
 $gameDir = $null
 foreach ($layer in "local", "games") {
-  $candidate = Join-Path $root "$layer\$Game"
+  $base = if ($layer -eq "local") { $dataRoot } else { $root }
+  $candidate = Join-Path $base "$layer\$Game"
   if ((Test-Path "$candidate\sound.ps1") -or (Test-Path "$candidate\sound.json")) { $gameDir = $candidate; break }
 }
-if (-not $gameDir) { $gameDir = Join-Path $root "local\$Game" }
+if (-not $gameDir) { $gameDir = Join-Path $dataRoot "local\$Game" }
 $cfgPs1 = Join-Path $gameDir "sound.ps1"
 $cfgJson = Join-Path $gameDir "sound.json"
 if (Test-Path $cfgPs1) {

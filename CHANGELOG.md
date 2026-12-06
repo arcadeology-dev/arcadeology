@@ -29,6 +29,11 @@ First public edition.
 - Sprite sheets split by level, background layers, colour variants, red frame on elements of unknown colour.
 - Audio extraction through the game's own sound program: loop detection, sound effect scan, de-duplication and
   listening groups; built-in player.
+- **Portable Windows edition** (`Arcadeology-<version>-win64.zip`, no Python needed): `Arcadeology.exe`, the engine
+  `arcadeology-cli.exe`, the program in `app\` and the user's data in `data\` (own profiles, sessions, output,
+  `settings.ini`), created at the first start and never part of a package: a new version can be unpacked over the
+  old one. Built by `tools/build_release.py --exe` (PyInstaller).
+- Profiles of **Metal Slug**, **19XX** and **Giga Wing** included: automatic tour, sheets by level, cheats.
 - Three-level profiles (families, community `games/`, user `local/`), `pysg check-game` and `pysg export-game`.
 - Interface in English and Italian (gettext).
 - Website [arcadeology.dev](https://arcadeology.dev).

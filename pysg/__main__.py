@@ -19,13 +19,13 @@ from pathlib import Path
 
 import numpy as np
 
-from . import game_data, gfx, render
+from . import game_data, gfx, paths, render
 from .i18n import tr
 from .boards.capcom_cps2 import Cps2LayerImage, Cps2Sprite
 from .boards import gng as board
 from .session import Session, SparseShareFrames, share_has_frame
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = paths.DATA_DIR      # sessions/ and output/ (the project folder from the sources)
 
 # Regola dell'utente: ogni elemento di colore ignoto (grigio) ha la cornice ROSSA in tutti gli sheet.
 LEGEND_BUBLBOBL_LINE2 = ("Cell code = row + column label (hex). Colours = most frequent per char; grey = never seen; "
@@ -2267,7 +2267,7 @@ def cmd_find_game_flag(args) -> None:
         raise SystemExit(tr("Hardware family without probe data: give --ram, --coin, --start and --fire"))
     ram_range = game_flag.parse_range(ram_text)
     out = ROOT / "sessions" / f"{args.setname}_gameflag_{datetime.now():%Y%m%d_%H%M%S}"
-    script = ROOT / "mame_probe" / "find_game_flag.lua"
+    script = paths.APP_DIR / "mame_probe" / "find_game_flag.lua"
     from .progress import ProgressReporter
 
     from .app import load_profiles, tour_environment
@@ -2527,7 +2527,7 @@ def main(argv: list[str] | None = None) -> None:
     gf = sub.add_parser("find-game-flag", help="find a RAM byte telling attract mode (title, demo) from game in "
                         "progress: two MAME probes, attract then coin + Start")
     gf.add_argument("setname")
-    gf.add_argument("--mame", default=str(ROOT.parent / "MAME"), help="MAME folder (mame.exe)")
+    gf.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"), help="MAME folder (mame.exe)")
     gf.add_argument("--rompath", help="ROM folder")
     gf.add_argument("--family", help="hardware profile id (default: from the MAME driver)")
     gf.add_argument("--ram", help="work RAM range, e.g. 0xFF0000-0xFFFFFF (default: the family's probe data)")

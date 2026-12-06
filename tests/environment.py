@@ -14,6 +14,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 i18n.setup("it")
 game_data.ROOT = FIXTURES          # game_layers(): FIXTURES/games (community), FIXTURES/local (absent)
+game_data.DATA_ROOT = FIXTURES
 
 from PySide6.QtCore import QSettings  # noqa: E402
 

@@ -1,6 +1,6 @@
 """Build the release package: dist/Arcadeology-<version>/ and dist/Arcadeology-<version>.zip.
 
-    .venv\\Scripts\\python.exe tools\\build_release.py [--version 0.1.0] [--with-games mslug,19xx]
+    .venv\\Scripts\\python.exe tools\\build_release.py [--version 0.1.0] [--with-games mslug,19xx] [--exe]
 
 Only a whitelist of the project is copied: the engine (pysg, plugin, the MAME scripts the engine runs), the machine
 families, the community folder (guide + template), translations and documentation. Never copied: local/ (the
@@ -8,6 +8,11 @@ user's profiles), sessions/, output/, share/, the virtual environment, CLAUDE.md
 single games. --with-games copies share/<set>/ (pysg export-game) into games/<set>/.
 Then the package is checked: forbidden folders and files, code in games/, personal paths, translations, and every
 game folder with `pysg check-game --community`.
+
+--exe also builds the portable Windows edition from that checked package (PyInstaller, tools/pyinstaller):
+dist/Arcadeology-<version>-win64/ and its .zip, with Arcadeology.exe, arcadeology-cli.exe, app/ (the program) and
+the documents; data/ (the user's profiles, sessions, output, settings) is created at the first start and is never
+part of the package, so a new version can be unpacked over an old one.
 """
 from __future__ import annotations
 
@@ -118,10 +123,67 @@ def check(package: Path) -> list[str]:
     return problems
 
 
+EXE_DOCUMENTS = ["README.md", "LEGGIMI.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "COMMERCIAL.md"]
+
+
+def make_icon(target: Path) -> Path:
+    """Windows icon of the executables from the site logo (pixel art: scaled without smoothing)."""
+    from PIL import Image
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication, QImage, QPainter
+    from PySide6.QtSvg import QSvgRenderer
+
+    app = QGuiApplication.instance() or QGuiApplication(["build"])
+    image = QImage(256, 256, QImage.Format.Format_RGBA8888)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    QSvgRenderer(str(ROOT / "docs" / "assets" / "logo.svg")).render(painter)
+    painter.end()
+    big = Image.frombytes("RGBA", (256, 256), bytes(image.constBits()))
+    big.save(target, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    del app
+    return target
+
+
+def build_exe(package: Path, version: str) -> Path:
+    """Portable edition from the checked package: PyInstaller, then the documents, then the archive."""
+    work = DIST / "pyinstaller"
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    env = dict(os.environ, SG_STAGE=str(package), SG_ICON=str(make_icon(work / "arcadeology.ico")))
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
+                    "--distpath", str(work / "dist"), "--workpath", str(work / "build"),
+                    str(ROOT / "tools" / "pyinstaller" / "arcadeology.spec")], check=True, env=env)
+    portable = DIST / f"Arcadeology-{version}-win64"
+    if portable.exists():
+        shutil.rmtree(portable)
+    shutil.copytree(work / "dist" / "Arcadeology", portable)
+    for name in EXE_DOCUMENTS:
+        shutil.copy2(package / name, portable / name)
+    (portable / "VERSION").write_text(version + "\n", encoding="ascii")
+    if (portable / "data").exists():
+        raise SystemExit("data/ must never be part of the package")
+    return portable
+
+
+def write_zip(folder: Path) -> Path:
+    files = [path for path in folder.rglob("*") if path.is_file()]
+    archive = DIST / f"{folder.name}.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
+        for path in sorted(files):
+            zipped.write(path, Path(folder.name) / path.relative_to(folder))
+    size = sum(path.stat().st_size for path in files)
+    print(f"{folder}: {len(files)} files, {size / 1024 / 1024:.1f} MB; archive {archive} "
+          f"({archive.stat().st_size / 1024 / 1024:.1f} MB)")
+    return archive
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", default=DEFAULT_VERSION)
     parser.add_argument("--with-games", default="", help="comma separated sets exported to share/ (pysg export-game)")
+    parser.add_argument("--exe", action="store_true", help="also build the portable Windows edition (PyInstaller)")
     args = parser.parse_args()
     games = [name for name in args.with_games.split(",") if name]
     package = build(args.version, games)
@@ -131,17 +193,15 @@ def main() -> int:
     problems = check(package)
     for cache in list(package.rglob("__pycache__")):
         shutil.rmtree(cache)
-    files = [path for path in package.rglob("*") if path.is_file()]
-    archive = DIST / f"{package.name}.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
-        for path in sorted(files):
-            zipped.write(path, Path(package.name) / path.relative_to(package))
-    size = sum(path.stat().st_size for path in files)
-    print(f"{package}: {len(files)} files, {size / 1024:.0f} KB; archive {archive} ({archive.stat().st_size / 1024:.0f} KB)")
+    write_zip(package)
     for problem in problems:
         print("PROBLEM: " + problem)
     print("package check: " + ("OK" if not problems else f"{len(problems)} problems"))
-    return 1 if problems else 0
+    if problems:
+        return 1
+    if args.exe:
+        write_zip(build_exe(package, args.version))
+    return 0
 
 
 if __name__ == "__main__":

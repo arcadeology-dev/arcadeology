@@ -49,7 +49,7 @@ from .session_processing import (
     load_graphics_status,
     save_graphics_attempt,
 )
-from . import __version__, game_data
+from . import __version__, game_data, paths
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, svg_icon
 from .theme import THEME_LABELS, THEMES, apply_theme, set_status_state, theme_name
@@ -71,7 +71,8 @@ from .profile_drafts import (
 )
 
 APP_NAME = "Arcadeology"
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = paths.DATA_DIR          # the user's data: sessions/, output/, local/ (the project folder from the sources)
+APP_DIR = paths.APP_DIR       # the program: capture.ps1, soundtest.ps1, mame_probe/
 PROFILE_DRAFTS_FILE = game_data.PROFILE_DRAFTS_FILE
 HARDWARE_PROFILES_FILE = game_data.HARDWARE_PROFILES_FILE
 ProgressCallback = Callable[[int, int, str], None]
@@ -424,6 +425,8 @@ def published_sheet_sessions(graphics: str, output: Path) -> list[str]:
 def pysg_command(arguments: list[str]) -> list[str]:
     """Command line running pysg in a child process with the app's interpreter (pythonw.exe when started from
     Arcadeology.cmd: no console window)."""
+    if paths.FROZEN:
+        return [str(paths.CLI_EXE), *arguments]     # portable build: the engine is a separate console executable
     return [sys.executable, "-m", "pysg", *arguments]
 
 
@@ -506,6 +509,14 @@ def parse_soundtest_completion(line: str) -> tuple[int, str] | None:
     return (int(match.group(1)), match.group(2)) if match else None
 
 
+CREATE_NO_WINDOW = 0x08000000
+
+
+def hidden_console(command: list[str]) -> bool:
+    """The engine of the portable build is a console program: run it without opening a console window."""
+    return paths.FROZEN and bool(command) and Path(command[0]).name.lower() == paths.CLI_EXE.name.lower()
+
+
 def run_process(
     command: list[str],
     cwd: Path,
@@ -530,7 +541,7 @@ def run_process(
             text=True,
             encoding="utf-8",
             errors="replace",
-            creationflags=CREATE_SUSPENDED,
+            creationflags=CREATE_SUSPENDED | (CREATE_NO_WINDOW if hidden_console(command) else 0),
             env=env,
         )
     except Exception:
@@ -926,11 +937,11 @@ class MainWindow(QMainWindow):
         return edit
 
     def _load_settings(self) -> None:
-        default_mame = ROOT.parent / "MAME"
+        default_mame = paths.INSTALL_DIR.parent / "MAME"
         self.mame_path.setText(str(self.settings.value("mame_path", default_mame)))
         self.rom_path.setText(str(self.settings.value("rom_path", default_mame / "roms")))
         self.output_path.setText(str(self.settings.value("output_path", ROOT / "output")))
-        self.m1_path.setText(str(self.settings.value("m1_path", ROOT.parent / "BridgeM1")))
+        self.m1_path.setText(str(self.settings.value("m1_path", paths.INSTALL_DIR.parent / "BridgeM1")))
 
     def _save_settings(self) -> None:
         self.settings.setValue("mame_path", self.mame_path.text().strip())
@@ -1180,7 +1191,7 @@ class MainWindow(QMainWindow):
         if panel is self.audio_panel:
             self.audio_panel.load(
                 root / game / "audio" if game else None,
-                game_data.find_game_file(game, game_data.TRACKS_FILE, ROOT) if game else None,
+                game_data.find_game_file(game, game_data.TRACKS_FILE) if game else None,
             )
         else:
             self.sprite_panel.load(root / game / "sprites" if game else None)
@@ -1682,7 +1693,7 @@ class MainWindow(QMainWindow):
             rom_path = self.rom_path.text().strip()
             if not rom_path or not Path(rom_path).is_dir():
                 raise ValueError(tr("The ROM folder does not exist: {folder}").format(folder=rom_path))
-            inventory_script = ROOT / "mame_probe" / "inventory.lua"
+            inventory_script = APP_DIR / "mame_probe" / "inventory.lua"
             if not inventory_script.is_file():
                 raise FileNotFoundError(tr("MAME probe not found: {path}").format(path=inventory_script))
             probe_name = (
@@ -1862,7 +1873,7 @@ class MainWindow(QMainWindow):
         if answer != QMessageBox.StandardButton.Ok:
             return
 
-        script = str(ROOT / "capture.ps1")
+        script = str(APP_DIR / "capture.ps1")
         common = [
             "powershell.exe",
             "-NoProfile",
@@ -1980,7 +1991,7 @@ class MainWindow(QMainWindow):
             "-ExecutionPolicy",
             "Bypass",
             "-File",
-            str(ROOT / "capture.ps1"),
+            str(APP_DIR / "capture.ps1"),
             "-Game",
             game,
             "-Frames",
@@ -2058,7 +2069,7 @@ class MainWindow(QMainWindow):
             "-ExecutionPolicy",
             "Bypass",
             "-File",
-            str(ROOT / "capture.ps1"),
+            str(APP_DIR / "capture.ps1"),
             "-Game",
             game,
             "-Frames",
@@ -2068,7 +2079,7 @@ class MainWindow(QMainWindow):
             "-Mame",
             str(mame),
             "-Script",
-            str(ROOT / "mame_probe" / "shmup_tour.lua"),
+            str(APP_DIR / "mame_probe" / "shmup_tour.lua"),
             *sampling,
         ]
         rom_path = self.rom_path.text().strip()
@@ -2208,7 +2219,7 @@ class MainWindow(QMainWindow):
             try:
                 if profile["graphics"] == "m4":
                     args = ["m4", *session_args, "--out", str(output)]
-                    observed = game_data.find_game_file(game, "observed_legacy.json", ROOT)
+                    observed = game_data.find_game_file(game, "observed_legacy.json")
                     if observed is not None:
                         args.extend(["--observed", str(observed)])
                     self._run_pysg(args, log, progress, process_tree_changed)
@@ -2268,8 +2279,8 @@ class MainWindow(QMainWindow):
         from .cps2_audio import audio_config_exists
 
         # the game folder that holds the sound test configuration (local/<set> or games/<set>); new: local/<set>
-        sound_config = (game_data.find_game_file(game, game_data.SOUND_PS1_FILE, ROOT)
-                        or game_data.find_game_file(game, game_data.SOUND_JSON_FILE, ROOT))
+        sound_config = (game_data.find_game_file(game, game_data.SOUND_PS1_FILE)
+                        or game_data.find_game_file(game, game_data.SOUND_JSON_FILE))
         game_dir = sound_config.parent if sound_config else game_data.local_game_dir(game, ROOT)
         setup = AUDIO_SETUP.get(str(profile.get("audio_auto")))
         auto_setup = setup is not None and not audio_config_exists(game_dir)
@@ -2307,7 +2318,7 @@ class MainWindow(QMainWindow):
             "-ExecutionPolicy",
             "Bypass",
             "-File",
-            str(ROOT / "soundtest.ps1"),
+            str(APP_DIR / "soundtest.ps1"),
             "-Game",
             game,
             "-Name",
@@ -2587,7 +2598,10 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 
-SETTINGS_SCOPE = ("MameSpriteExtractor", "MameSpriteExtractor")
+# From the sources: the registry key used so far. Portable build: settings.ini in the data folder, so the settings
+# travel with the data and survive an update (the program folder is replaced).
+SETTINGS_SCOPE = ((str(paths.SETTINGS_FILE), QSettings.Format.IniFormat) if paths.FROZEN
+                  else ("MameSpriteExtractor", "MameSpriteExtractor"))
 
 
 def install_language(app: QApplication) -> str:
@@ -2607,6 +2621,8 @@ def install_language(app: QApplication) -> str:
 
 
 def main() -> None:
+    if paths.FROZEN:
+        paths.ensure_data_dir()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)

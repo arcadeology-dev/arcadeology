@@ -98,6 +98,7 @@ def main() -> None:
 
     i18n.setup(args.lang)
     game_data.ROOT = ROOT / "tests" / "fixtures"       # shareable demo profiles of 19xx, gigawing, mslug
+    game_data.DATA_ROOT = game_data.ROOT
 
     from PySide6.QtCore import QRect, QSettings, Qt
     from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
