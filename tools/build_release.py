@@ -10,7 +10,7 @@ Then the package is checked: forbidden folders and files, code in games/, person
 game folder with `pysg check-game --community`.
 
 --exe also builds the portable Windows edition from that checked package (PyInstaller, tools/pyinstaller):
-dist/Arcadeology-<version>-win64/ and its .zip, with Arcadeology.exe, arcadeology-cli.exe, app/ (the program) and
+dist/Arcadeology-<version>-win64-portable/ and its .zip, with Arcadeology.exe, arcadeology-cli.exe, app/ (the program) and
 the documents; data/ (the user's profiles, sessions, output, settings) is created at the first start and is never
 part of the package, so a new version can be unpacked over an old one.
 """
@@ -181,7 +181,7 @@ def build_exe(package: Path, version: str) -> Path:
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
                     "--distpath", str(work / "dist"), "--workpath", str(work / "build"),
                     str(ROOT / "tools" / "pyinstaller" / "arcadeology.spec")], check=True, env=env)
-    portable = DIST / f"Arcadeology-{version}-win64"
+    portable = DIST / f"Arcadeology-{version}-win64-portable"
     if portable.exists():
         shutil.rmtree(portable)
     shutil.copytree(work / "dist" / "Arcadeology", portable)
@@ -196,7 +196,7 @@ def build_exe(package: Path, version: str) -> Path:
 
 def write_zip(folder: Path, top_folder: bool = True) -> Path:
     """top_folder=False: the files at the root of the archive. Windows "Extract all" already creates a folder named
-    after the zip; with a top folder too the user got Arcadeology-<v>-win64/Arcadeology-<v>-win64."""
+    after the zip; with a top folder too the user got Arcadeology-<v>-win64-portable/Arcadeology-<v>-win64-portable."""
     files = [path for path in folder.rglob("*") if path.is_file()]
     archive = DIST / f"{folder.name}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:

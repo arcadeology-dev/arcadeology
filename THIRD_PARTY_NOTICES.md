@@ -3,7 +3,7 @@
 ## Python and Python packages
 
 From the sources they are installed by the user (`pip install -r requirements.txt`). The portable Windows edition
-(`Arcadeology-<version>-win64`) bundles them in `app\`; their license texts are in its `licenses\` folder.
+(`Arcadeology-<version>-win64-portable`) bundles them in `app\`; their license texts are in its `licenses\` folder.
 
 | Component | License | Use |
 |---|---|---|
