@@ -519,6 +519,12 @@ def parse_soundtest_completion(line: str) -> tuple[int, str] | None:
     return (int(match.group(1)), match.group(2)) if match else None
 
 
+def native_path(value: object) -> str:
+    r"""A folder as Windows writes it (D:\Games\MAME): Qt's dialogs and older settings use forward slashes."""
+    text = str(value or "").strip()
+    return os.path.normpath(text) if text else ""
+
+
 CREATE_NO_WINDOW = 0x08000000
 
 
@@ -966,10 +972,10 @@ class MainWindow(QMainWindow):
 
     def _load_settings(self) -> None:
         default_mame = paths.INSTALL_DIR.parent / "MAME"
-        self.mame_path.setText(str(self.settings.value("mame_path", default_mame)))
-        self.rom_path.setText(str(self.settings.value("rom_path", default_mame / "roms")))
-        self.output_path.setText(str(self.settings.value("output_path", ROOT / "output")))
-        self.m1_path.setText(str(self.settings.value("m1_path", paths.INSTALL_DIR.parent / "BridgeM1")))
+        self.mame_path.setText(native_path(self.settings.value("mame_path", default_mame)))
+        self.rom_path.setText(native_path(self.settings.value("rom_path", default_mame / "roms")))
+        self.output_path.setText(native_path(self.settings.value("output_path", ROOT / "output")))
+        self.m1_path.setText(native_path(self.settings.value("m1_path", paths.INSTALL_DIR.parent / "BridgeM1")))
 
     def _save_settings(self) -> None:
         self.settings.setValue("mame_path", self.mame_path.text().strip())
@@ -980,7 +986,7 @@ class MainWindow(QMainWindow):
     def _browse_directory(self, edit: QLineEdit, caption: str) -> None:
         selected = QFileDialog.getExistingDirectory(self, caption, edit.text())
         if selected:
-            edit.setText(selected)
+            edit.setText(native_path(selected))     # the dialog answers with "/": Windows shows "\\"
 
     def _browse_mame(self) -> None:
         self._browse_directory(self.mame_path, tr("Select the MAME folder"))

@@ -194,12 +194,15 @@ def build_exe(package: Path, version: str) -> Path:
     return portable
 
 
-def write_zip(folder: Path) -> Path:
+def write_zip(folder: Path, top_folder: bool = True) -> Path:
+    """top_folder=False: the files at the root of the archive. Windows "Extract all" already creates a folder named
+    after the zip; with a top folder too the user got Arcadeology-<v>-win64/Arcadeology-<v>-win64."""
     files = [path for path in folder.rglob("*") if path.is_file()]
     archive = DIST / f"{folder.name}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
         for path in sorted(files):
-            zipped.write(path, Path(folder.name) / path.relative_to(folder))
+            relative = path.relative_to(folder)
+            zipped.write(path, Path(folder.name) / relative if top_folder else relative)
     size = sum(path.stat().st_size for path in files)
     print(f"{folder}: {len(files)} files, {size / 1024 / 1024:.1f} MB; archive {archive} "
           f"({archive.stat().st_size / 1024 / 1024:.1f} MB)")
@@ -227,7 +230,7 @@ def main() -> int:
     if problems:
         return 1
     if args.exe:
-        write_zip(build_exe(package, args.version))
+        write_zip(build_exe(package, args.version), top_folder=False)
     return 0
 
 

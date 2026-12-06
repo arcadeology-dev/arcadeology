@@ -318,5 +318,17 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertTrue(window.tour_button.isHidden())
 
 
+class NativePathTests(unittest.TestCase):
+    def test_folders_use_windows_separators(self) -> None:
+        from pysg.app import native_path
+
+        self.assertEqual(native_path("D:/Games/MAME"), r"D:\Games\MAME")
+        self.assertEqual(native_path(r"D:\Games\MAME\roms"), r"D:\Games\MAME\roms")
+        self.assertEqual(native_path(" D:/Games/BridgeM1/ "), r"D:\Games\BridgeM1")
+        self.assertEqual(native_path(""), "")
+        self.assertEqual(native_path(None), "")
+
+
 if __name__ == "__main__":
     unittest.main()
+
