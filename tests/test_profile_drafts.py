@@ -55,6 +55,12 @@ class ProfileDraftTests(unittest.TestCase):
         self.assertTrue(romset_is_verified("19xx", 0, "romset 19xx is good\n"))
         self.assertFalse(romset_is_verified("19xx", 2, "romset 19xx is good\n"))
         self.assertFalse(romset_is_verified("19xx", 0, "romset 19xx is bad\n"))
+        # best available dump: only undumped chips (PALs) are missing and MAME runs the game (bublbobl)
+        self.assertTrue(romset_is_verified(
+            "bublbobl", 0,
+            "bublbobl    : pal16l8.bin (1 bytes) - NOT FOUND - NO GOOD DUMP KNOWN\n"
+            "romset bublbobl is best available\n1 romsets found, 1 were OK.",
+        ))
 
     def test_missing_alternative_bios_versions_do_not_block_the_set(self):
         # Neo Geo style: ~30 BIOS versions, the game boots with the default one (mslug, MAME 0.282)

@@ -56,8 +56,9 @@ def romset_runs_with_default_bios(setname: str, output: str, listxml: str) -> bo
 def romset_is_verified(setname: str, return_code: int, output: str) -> bool:
     if return_code != 0:
         return False
+    # "best available": only chips that nobody has dumped are missing (e.g. PALs): MAME runs the game
     return re.search(
-        rf'(?im)^\s*romset\s+"?{re.escape(setname)}"?\s+is good\s*$',
+        rf'(?im)^\s*romset\s+"?{re.escape(setname)}"?\s+is (?:good|best available)\s*$',
         output,
     ) is not None
 

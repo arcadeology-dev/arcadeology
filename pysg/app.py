@@ -1570,6 +1570,11 @@ class MainWindow(QMainWindow):
             if self.selected_game in self.profile_drafts
             else tr("Create draft profile")
         )
+        self.create_profile_button.setToolTip(
+            tr("Change the name and check the ROMs again with MAME (e.g. after replacing the zip)")
+            if self.selected_game in self.profile_drafts
+            else tr("Save the game as a draft after checking its ROMs with MAME")
+        )
         self.create_profile_button.setVisible(is_unsupported_game)
         self.create_profile_button.setEnabled(is_unsupported_game and not busy)
         is_draft = bool(is_unsupported_game and self.selected_game in self.profile_drafts)
