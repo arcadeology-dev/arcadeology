@@ -55,6 +55,17 @@ class ProfileDraftTests(unittest.TestCase):
         self.assertTrue(romset_is_verified("19xx", 0, "romset 19xx is good\n"))
         self.assertFalse(romset_is_verified("19xx", 2, "romset 19xx is good\n"))
         self.assertFalse(romset_is_verified("19xx", 0, "romset 19xx is bad\n"))
+        # CPS-2 set dumped before MAME needed the key: explained to the user
+        from pysg.app import rom_hint
+
+        key_only = "progear     : progear.key (20 bytes) - NOT FOUND
+romset progear is bad
+"
+        self.assertIn("progear.key", rom_hint("progear", key_only))
+        self.assertEqual(rom_hint("progear", key_only + "progear : pga.01 - INCORRECT CHECKSUM
+"), "")
+        self.assertEqual(rom_hint("19xx", "romset 19xx is good
+"), "")
         # best available dump: only undumped chips (PALs) are missing and MAME runs the game (bublbobl)
         self.assertTrue(romset_is_verified(
             "bublbobl", 0,

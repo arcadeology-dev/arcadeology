@@ -527,6 +527,18 @@ def native_path(value: object) -> str:
     return os.path.normpath(text) if text else ""
 
 
+def rom_hint(setname: str, output: str) -> str:
+    """An explanation for the most frequent verification failure: a CPS-2 set dumped before MAME needed the
+    decryption key (<set>.key, 20 bytes) has every ROM right but cannot start without it."""
+    if missing_roms(setname, output) == [f"{setname}.key"] and not re.search(r"(?im)INCORRECT|BAD CHECKSUM", output):
+        return "\n\n" + tr(
+            "Only {key} is missing: the decryption key of CPS-2 games. Every other ROM is correct, but without the "
+            "key MAME cannot start the game. Older ROM sets do not contain it: you need a set updated for recent "
+            "MAME versions, with {key} inside the zip."
+        ).format(key=f"{setname}.key")
+    return ""
+
+
 PREVIEW_WIDTH, PREVIEW_HEIGHT = 384, 224     # CPS-2 screen at 1:1; Neo Geo (320) and others fit inside
 PREVIEW_INTERVAL_MS = 2000
 
@@ -1825,7 +1837,8 @@ class MainWindow(QMainWindow):
                 self,
                 tr("ROM check"),
                 tr("The draft was saved, but MAME reports missing or invalid ROMs:") + "\n\n"
-                + (verification.stdout.strip() or tr("No details given by MAME.")),
+                + (verification.stdout.strip() or tr("No details given by MAME."))
+                + rom_hint(game, verification.stdout),
             )
 
     def analyze_hardware(self) -> None:
