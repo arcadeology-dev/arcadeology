@@ -4,7 +4,8 @@
 -- Env: SG_OUT (folder: ram.bin + frames.txt), SG_RAM "start-end" (hex, inclusive),
 --      SG_COIN / SG_START "port|field", SG_COIN_AT, SG_START_AT, SG_PLAY_AT (frames: first move),
 --      SG_KEYS "name=port|field;..." (the inputs the moves use), SG_MOVES "move:frames,..." where a move is "idle" or
---      names of SG_KEYS joined by "+" (held for the whole move), e.g. "idle:240,right:120,left:120,jump:60,right+jump:90",
+--      names of SG_KEYS joined by "+" (held for the whole move; a name ending in "*" is pressed and released every 4
+--      frames, e.g. to fire again), e.g. "idle:240,right:120,left:120,jump:60,right+jump:90,down+fire*:60",
 --      SG_SKIP "port|field" (optional: pressed every 30 frames between Start and SG_PLAY_AT - 240, to skip the
 --      "how to play" screens and intros), SG_SHOT_EVERY (optional: the screen every N frames, shots/<frame>.argb + shots/size.txt, to check the moves)
 local OUT = assert(os.getenv("SG_OUT"), "SG_OUT missing")
@@ -33,10 +34,13 @@ for name, spec in (os.getenv("SG_KEYS") or ""):gmatch("([%w_]+)=([^;]+)") do KEY
 
 local MOVES = {}                              -- {label, first frame, last frame, fields}
 local at = PLAY_AT
-for label, count in (assert(os.getenv("SG_MOVES"), "SG_MOVES missing")):gmatch("([%w_+]+):(%d+)") do
+for label, count in (assert(os.getenv("SG_MOVES"), "SG_MOVES missing")):gmatch("([%w_+*]+):(%d+)") do
   local fields = {}
   if label ~= "idle" then
-    for name in label:gmatch("[^+]+") do fields[#fields + 1] = assert(KEYS[name], "unknown key in SG_MOVES: " .. name) end
+    for name in label:gmatch("[^+]+") do
+      local key, repeated = name:match("^([%w_]+)(%*?)$")
+      fields[#fields + 1] = {item = assert(KEYS[key], "unknown key in SG_MOVES: " .. name), repeated = repeated == "*"}
+    end
   end
   MOVES[#MOVES + 1] = {label = label, from = at, to = at + tonumber(count) - 1, fields = fields}
   at = at + tonumber(count)
@@ -56,14 +60,17 @@ sg_player_sub = emu.add_machine_frame_notifier(function()
   frame = frame + 1
   pulse(coin, COIN_AT)
   pulse(start, START_AT)
-  if skip and frame > START_AT + 60 and frame < PLAY_AT - 240 then pulse(skip, frame - frame % 30) end
   local current
   for _, move in ipairs(MOVES) do
     if frame >= move.from and frame <= move.to then current = move end
   end
   for _, item in pairs(KEYS) do item:set_value(0) end
+  -- after the reset: the skip button may also be one of the move keys (fire)
+  if skip and frame > START_AT + 60 and frame < PLAY_AT - 240 then skip:set_value(frame % 30 < 6 and 1 or 0) end
   if current then
-    for _, item in ipairs(current.fields) do item:set_value(1) end
+    for _, key in ipairs(current.fields) do
+      key.item:set_value((not key.repeated or (frame // 4) % 2 == 0) and 1 or 0)
+    end
   end
   if frame >= PLAY_AT then
     local parts, chunk = {}, {}
