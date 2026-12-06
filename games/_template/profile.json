@@ -1,12 +1,12 @@
 {
   "setname": "_template",
-  "title": "Titolo del gioco come in MAME",
+  "title": "Game title as in MAME",
   "graphics": "neogeo",
   "audio": true,
   "auto_cheats": {
     "levels": 6,
-    "choice_label": "Arma",
-    "planes": ["Pistola", "Mitragliatrice"]
+    "choice_label": "Weapon",
+    "planes": ["Pistol", "Machine Gun"]
   },
   "auto_tour": {
     "level_addr": "0x10E3B7",

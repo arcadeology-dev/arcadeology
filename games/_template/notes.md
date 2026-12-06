@@ -1,8 +1,10 @@
-# Titolo del gioco (setname)
+# Game title (setname)
 
-- Versione di MAME usata per le verifiche:
-- Indirizzo del livello: come è stato trovato (cheat di MAME, `pysg find-game-flag`, debugger) e cosa vale
-  (es. "livello - 1; 7 = finale").
-- Giro automatico: fin dove arriva, livelli o boss che non supera.
-- Audio: brani o effetti particolari, stop diverso da quello di famiglia.
-- Fonti: raccolta di cheat di MAME (file `<set>.xml`, autore), altre fonti pubbliche.
+- MAME version used for the checks:
+- Level address: how it was found (MAME cheat collection, `pysg find-game-flag`, debugger) and what it holds
+  (e.g. "level - 1; 7 = ending").
+- Automatic tour: how far it gets, levels or bosses it does not beat.
+- Audio: special tracks or effects, a stop code different from the family one.
+- Sources: MAME cheat collection (file `<set>.xml`, author), other public sources.
+- Trademarks: the game title and the names of its characters are trademarks of their owners. This folder holds only
+  data (memory addresses and settings): no ROM, graphics, sound or other material from the game.

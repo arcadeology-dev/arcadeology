@@ -1,15 +1,36 @@
 # Third-party notices
 
-## Python packages (installed with `pip install -r requirements.txt`, not included in this package)
+## Python and Python packages
 
-| Package | License | Use |
+From the sources they are installed by the user (`pip install -r requirements.txt`). The portable Windows edition
+(`Arcadeology-<version>-win64`) bundles them in `app\`; their license texts are in its `licenses\` folder.
+
+| Component | License | Use |
 |---|---|---|
-| PySide6 / Qt 6 | LGPL-3.0 (Qt for Python) | desktop interface, audio player; Qt Multimedia uses FFmpeg (LGPL) |
-| NumPy | BSD-3-Clause | image and audio processing |
-| Pillow | MIT-CMU (HPND) | PNG sheets |
+| Python 3.12 | PSF License 2.0 | runtime of the portable edition |
+| PySide6, Shiboken6 / Qt 6 | LGPL-3.0 (Qt for Python) | desktop interface, audio player; Qt Multimedia uses FFmpeg (LGPL) |
+| NumPy (with OpenBLAS and the other libraries listed in its license file) | BSD-3-Clause | image and audio processing |
+| Pillow (with the image libraries listed in its license file) | MIT-CMU (HPND) | PNG sheets |
+| PyInstaller bootloader | GPL-2.0-or-later with the bootloader exception | starts the portable edition |
+| OpenSSL, libffi, bzip2, xz, the Microsoft Visual C++ runtime | their own licenses (shipped with Python) | parts of the Python runtime |
 
-The application only imports these libraries; if a future release bundles them (e.g. an executable), their license
-texts must ship with it and the Qt libraries must stay replaceable by the user (LGPL).
+**Qt (LGPL-3.0).** Arcadeology uses Qt through PySide6 without modifying it. In the portable edition the Qt and
+PySide6 libraries are separate files (`app\PySide6\*.dll`, `*.pyd`): you may replace them with other compatible
+builds, including builds you made yourself. The Qt source code is available from https://download.qt.io and the
+PySide6 source code from https://code.qt.io/cgit/pyside/pyside-setup.git (version 6.12.0).
+
+## Cheat data of the included game profiles
+
+The memory addresses and values in `games/<set>/cheats.txt` and `profile.json` (levels, lives, invincibility,
+choices) come from the MAME cheat collection by Pugsy (version 0.264, `<set>.xml`), rewritten as plain data and
+checked with MAME. Each game's `notes.md` names its sources. The cheat files themselves are not included.
+
+## Trademarks
+
+Game titles, character names, company names and logos mentioned in this project (in the game profiles, the
+documentation and the interface) are trademarks of their respective owners, used only to identify the games. This
+project is not affiliated with or endorsed by them. It includes no ROMs and no graphics, sound or other material
+from the games: the user provides MAME and the games, and is responsible for the use of what is extracted from them.
 
 ## MAME
 

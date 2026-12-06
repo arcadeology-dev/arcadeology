@@ -1,0 +1,9 @@
+# Giga Wing deterministic cheats (from gigawing.xml of the 0.264 MAME cheat collection, Pugsy).
+# Equivalent to cheats.lua (which wins while it is in this folder); this file is the shareable format.
+start 600                 # after the power-on checks
+write 0xFF72DD 0x0A       # P1 infinite lives
+write 0xFFAE3A 0x00       # P1 invincibility: word 0x0003 (68000: high byte first) ...
+write 0xFFAE3B 0x03
+setbits 0xFFADEB 0x40     # ... and flag bit 0x40
+level 0xFF7341            # starting stage (stage - 1, only while it is 0; 7 = demo stage)
+choice 0xFF7309           # character: 0 Sinnosuke, 1 Ruby, 2 Isha, 3 Stuck

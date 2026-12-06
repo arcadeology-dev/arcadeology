@@ -317,5 +317,6 @@ pre {
 .site-footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; }
 .site-footer a { color: var(--muted); }
 .site-footer p { margin: 0; }
+.site-footer .legal { flex-basis: 100%; order: 3; font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

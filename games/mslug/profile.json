@@ -1,0 +1,34 @@
+{
+  "setname": "mslug",
+  "title": "Metal Slug - Super Vehicle-001",
+  "graphics": "neogeo",
+  "audio": true,
+  "auto_cheats": {
+    "levels": 6,
+    "choice_label": "Weapon",
+    "planes": [
+      "Pistol",
+      "Shotgun",
+      "Flame Shot",
+      "Rocket Launcher",
+      "Heavy Machine Gun"
+    ]
+  },
+  "auto_tour": {
+    "level_addr": "0x10E3B7",
+    "last_level": 6,
+    "default_choice": 4,
+    "env": {
+      "SG_TOUR_PROGRESS_ADDR": "0x106E98",
+      "SG_TOUR_STUCK_FRAMES": "15000",
+      "SG_TOUR_FINISH": "0x106ED2=0",
+      "SG_TOUR_FINISH_IF": "0x106ECA=0"
+    }
+  },
+  "graphics_options": {
+    "level_read": "level",
+    "level_names": {
+      "7": "ending"
+    }
+  }
+}

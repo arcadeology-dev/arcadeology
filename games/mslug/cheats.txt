@@ -1,0 +1,10 @@
+# Metal Slug deterministic cheats (from mslug.xml of the 0.264 MAME cheat collection, Pugsy).
+# Equivalent to cheats.lua (which wins while it is in this folder); this file is the shareable format.
+start 600                 # after the BIOS boot
+write 0x100377 0x03       # P1 infinite lives
+write 0x100485 0x40       # P1 invincibility
+write 0x1004C0 0x0A       # P1 infinite bombs
+write 0x106E93 0x3C       # infinite time
+level 0x10E3B7            # starting mission (mission - 1, only while it is 0)
+choice 0x1004B1           # weapon: 0 pistol, 1 shotgun, 2 flamer, 3 rocket launcher, 4 heavy machine gun
+choice 0x1004C2 0xFF      # ... with infinite ammo

@@ -105,3 +105,5 @@ richiedono l'[accordo per i contributori](CLA.md) (CLA; resti proprietario del t
   `THIRD_PARTY_NOTICES.md`.
 - Gli indirizzi dei cheat vengono dalla raccolta di cheat di MAME (Pugsy); le fonti sono citate nel `notes.md` di
   ogni gioco.
+- I titoli dei giochi e i nomi dei personaggi sono marchi dei rispettivi proprietari, usati solo per identificare i
+  giochi; Arcadeology non è affiliato con loro e non include ROM né materiale dei giochi.

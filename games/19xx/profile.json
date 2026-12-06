@@ -1,0 +1,22 @@
+{
+  "setname": "19xx",
+  "title": "19XX: The War Against Destiny (Europe 960104)",
+  "graphics": "cps2",
+  "audio": true,
+  "auto_cheats": {
+    "levels": 7,
+    "choice_label": "Plane",
+    "planes": [
+      "Lightning",
+      "Sinden",
+      "Mosquito"
+    ]
+  },
+  "auto_tour": {
+    "level_addr": "0xFF4DD4",
+    "last_level": 7
+  },
+  "graphics_options": {
+    "level_read": "level"
+  }
+}

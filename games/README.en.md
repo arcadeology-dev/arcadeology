@@ -51,7 +51,7 @@ cannot express, propose an extension of the format instead of a script.
 | `graphics` | family: `cps2` or `neogeo` |
 | `audio` | `true` enables "Extract audio" (the family's automatic setup is almost always enough) |
 | `level_addr` | address of the "level - 1" byte (when there is no automatic tour) |
-| `auto_cheats` | `levels` (number of levels), `planes` (names of the choices), `choice_label` (e.g. "Weapon") |
+| `auto_cheats` | `levels` (number of levels), `planes` (names of the choices), `choice_label`: "Weapon", "Character" or "Plane" (translated by the app; other texts are shown as written) |
 | `auto_tour` | `level_addr`, `last_level`, `default_choice`, `template`, `env` (`SG_TOUR_*` keys only) |
 | `graphics_options` | `level_read: "level"` (sheets per level), `level_names` (e.g. `{"8": "tutorial"}`) |
 | `controls_note` | optional note shown before recording a game (what the buttons do) |
@@ -66,3 +66,5 @@ game needs a different value.
 - Addresses or values you are not sure about, without saying so in `notes.md`.
 
 Always cite your sources in `notes.md` (e.g. "cheats from mslug.xml, MAME cheat collection 0.264, Pugsy").
+Write shared files in English (notes, comments, names of the choices). Game titles are trademarks of their owners:
+a folder holds only data (addresses and settings), never ROMs, graphics or sounds from the game.

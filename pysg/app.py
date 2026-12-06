@@ -296,6 +296,16 @@ def auto_cheat_args(profile: dict | None, level: int, plane: int | None) -> list
     return arguments
 
 
+# Labels of the cheat choice that community profiles use ("choice_label"): translated in the interface. Other labels
+# and the names of the choices are shown as written in the profile (translated only when the catalogue has them).
+CHOICE_LABELS = (N_("Weapon"), N_("Character"), N_("Plane"))
+
+
+def choice_label(cheats: dict) -> str:
+    label = cheats.get("choice_label")
+    return tr(str(label)) if label else tr("Choice")
+
+
 def check_captured_session(manifest: dict, profile: dict | None) -> None:
     """Reject a capture that lacks the runtime data the profile's graphics pipeline needs."""
     graphics = (profile or {}).get("graphics")
@@ -1960,9 +1970,9 @@ class MainWindow(QMainWindow):
         plane = None
         planes = cheats.get("planes") or []
         if planes:
-            choices = [tr("Chosen in the game"), *planes]
+            choices = [tr("Chosen in the game"), *(tr(name) for name in planes)]
             choice, accepted = QInputDialog.getItem(
-                self, tr("Automatic cheats"), f"{cheats.get('choice_label') or tr('Choice')}:", choices, 0, False
+                self, tr("Automatic cheats"), f"{choice_label(cheats)}:", choices, 0, False
             )
             if not accepted:
                 return None
@@ -2047,15 +2057,16 @@ class MainWindow(QMainWindow):
                 self,
                 tr("Automatic tour"),
                 tr("The game will complete itself with infinite lives and invincibility.") + "\n"
-                + f"{cheats.get('choice_label') or tr('Choice')}:",
-                planes,
+                + f"{choice_label(cheats)}:",
+                [tr(name) for name in planes],
                 int(profile["auto_tour"].get("default_choice", 0)),
                 False,
             )
             if not accepted:
                 return
-            plane = planes.index(choice)
-            suffix = re.sub(r"[^a-z0-9]+", "", choice.lower()) or str(plane)
+            plane = [tr(name) for name in planes].index(choice)
+            # the session name keeps the profile's own (English) name, whatever the interface language
+            suffix = re.sub(r"[^a-z0-9]+", "", str(planes[plane]).lower()) or str(plane)
         try:
             env = tour_environment(profile, plane)
         except ValueError as exc:

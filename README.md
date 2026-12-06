@@ -102,3 +102,5 @@ Game profiles, translations and code are welcome: see [CONTRIBUTING.md](CONTRIBU
 - Parts of the graphics decoders reimplement the behaviour of MAME drivers (BSD-3-Clause): see
   `THIRD_PARTY_NOTICES.md`.
 - Cheat addresses come from the MAME cheat collection (Pugsy); sources are cited in each game's `notes.md`.
+- Game titles and character names are trademarks of their respective owners, used only to identify the games;
+  Arcadeology is not affiliated with them and includes no ROMs and no material from the games.

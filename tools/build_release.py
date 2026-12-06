@@ -3,7 +3,7 @@
     .venv\\Scripts\\python.exe tools\\build_release.py [--version 0.1.0] [--with-games mslug,19xx] [--exe]
 
 Only a whitelist of the project is copied: the engine (pysg, plugin, the MAME scripts the engine runs), the machine
-families, the community folder (guide + template), translations and documentation. Never copied: local/ (the
+families, the community folder (guides, template, game profiles), translations and documentation. Never copied: local/ (the
 user's profiles), sessions/, output/, share/, the virtual environment, CLAUDE.md, tests and the study probes of
 single games. --with-games copies share/<set>/ (pysg export-game) into games/<set>/.
 Then the package is checked: forbidden folders and files, code in games/, personal paths, translations, and every
@@ -38,7 +38,9 @@ PLACEHOLDERS = ("[AUTHOR NAME]", "[CONTACT]")
 TREES = ["pysg", "mame_plugin", "families", "locale"]
 MAME_SCRIPTS = ["inventory.lua", "soundtest.lua", "shmup_tour.lua", "find_game_flag.lua", "sg_paths.lua",
                 "sg_cheats.lua"]
-COMMUNITY = ["games/README.md", "games/README.en.md", "games/_template"]
+# the community folder: guides, the template and every game profile of the repository (games/<set>/)
+COMMUNITY = ["games/README.md", "games/README.en.md"] + sorted(
+    f"games/{path.name}" for path in (ROOT / "games").iterdir() if path.is_dir())
 SKIP_PARTS = {"__pycache__"}
 FORBIDDEN = ["local", "sessions", "output", "share", ".venv", "tests", "CLAUDE.md", "cheats"]
 CODE_SUFFIXES = {".lua", ".ps1", ".py", ".cmd", ".bat", ".exe", ".dll"}
@@ -123,6 +125,30 @@ def check(package: Path) -> list[str]:
     return problems
 
 
+# License texts of what the portable edition bundles (THIRD_PARTY_NOTICES.md): name in licenses/ -> source.
+SITE = Path(sys.prefix) / "Lib" / "site-packages"
+BUNDLED_LICENSES = {
+    "Python.txt": Path(sys.base_prefix) / "LICENSE.txt",
+    "NumPy.txt": SITE / "numpy-{numpy}.dist-info" / "licenses" / "LICENSE.txt",
+    "Pillow.txt": SITE / "pillow-{pillow}.dist-info" / "licenses" / "LICENSE",
+    "PyInstaller.txt": SITE / "pyinstaller-{pyinstaller}.dist-info" / "licenses" / "COPYING.txt",
+    # PySide6 / Qt are LGPL-3.0, which builds on the GPL-3.0: the official texts (gnu.org) kept in the repository
+    "Qt-PySide6-LGPL-3.0.txt": ROOT / "tools" / "pyinstaller" / "licenses" / "LGPL-3.0.txt",
+    "GPL-3.0.txt": ROOT / "tools" / "pyinstaller" / "licenses" / "GPL-3.0.txt",
+}
+
+
+def copy_licenses(target: Path) -> None:
+    from importlib.metadata import version
+    target.mkdir()
+    versions = {name: version(name) for name in ("numpy", "pillow", "pyinstaller")}
+    for name, source in BUNDLED_LICENSES.items():
+        source = Path(str(source).format(**versions))
+        if not source.is_file():
+            raise SystemExit(f"license text not found: {source}")
+        shutil.copy2(source, target / name)
+
+
 EXE_DOCUMENTS = ["README.md", "LEGGIMI.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "COMMERCIAL.md"]
 
 
@@ -161,6 +187,7 @@ def build_exe(package: Path, version: str) -> Path:
     shutil.copytree(work / "dist" / "Arcadeology", portable)
     for name in EXE_DOCUMENTS:
         shutil.copy2(package / name, portable / name)
+    copy_licenses(portable / "licenses")
     (portable / "VERSION").write_text(version + "\n", encoding="ascii")
     if (portable / "data").exists():
         raise SystemExit("data/ must never be part of the package")
