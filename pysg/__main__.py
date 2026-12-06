@@ -2264,7 +2264,8 @@ def cmd_find_player(args) -> None:
     print(tr("{setname}: MAME probe with known moves ({moves})").format(setname=args.setname, moves=config["moves"]))
     run = player_probe.probe(mame, args.rompath, args.setname, ram_range, config, out,
                              paths.APP_DIR / "mame_probe" / "find_player.lua", args.choice, args.shots)
-    xs, ys = player_probe.x_candidates(run), player_probe.y_candidates(run)
+    xs = player_probe.x_candidates(run, int(probe_cfg.get("screen_width", player_probe.SCREEN_WIDTH)))
+    ys = player_probe.y_candidates(run)
     pair = player_probe.best_pair(xs, ys)
     player_probe.write_report(out / "player.json", args.setname, run, xs, ys, pair)
     if pair is None:

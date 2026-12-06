@@ -77,9 +77,14 @@ local FAMILIES = {
       -- 68 KB per frame: with SG_SHARE_EVERY saved only every N frames, like the CPS-2 sparse shares
       { tag = "videoram", device = ":spritegen", name = "0/m_videoram", sparse = true },
       -- 16 KB, changes rarely: unique blocks + per-frame index
-      { tag = "paletteram", device = ":", name = "0/m_paletteram", dedupe = true },
-      { tag = "palette_bank", device = ":", name = "0/m_palette_bank" },
-      { tag = "screen_shadow", device = ":", name = "0/m_screen_shadow" },
+      -- Some sets (mslug2) register no save items on the root device: then the active palette bank is read
+      -- through the 68000 bus (0x400000, same words: verified on mslug), the bank is 0 and the shadow is bit 0
+      -- of the system latch (not verified: no shadow seen yet).
+      { tag = "paletteram", device = ":", name = "0/m_paletteram", dedupe = true,
+        fallback = { space = ":maincpu", start = 0x400000, words = 0x1000 } },
+      { tag = "palette_bank", device = ":", name = "0/m_palette_bank", fallback = { constant = 0, bytes = 4 } },
+      { tag = "screen_shadow", device = ":", name = "0/m_screen_shadow",
+        fallback = { device = ":systemlatch", name = "0/m_q", mask = 1 } },
       { tag = "auto_animation_counter", device = ":spritegen", name = "0/m_auto_animation_counter" },
       { tag = "auto_animation_disabled", device = ":spritegen", name = "0/m_auto_animation_disabled" },
       { tag = "fixed_layer_source", device = ":spritegen", name = "0/m_fixed_layer_source" },
@@ -90,6 +95,38 @@ local FAMILIES = {
     screen = ":screen",
   },
 }
+
+-- A frame item that the driver does not register as a save item: read from a CPU bus, a constant, or one bit of
+-- another save item. Returns an entry like the save item ones, with read() giving the same bytes.
+local function fallback_reader(m, fb)
+  if fb.space then
+    local cpu = m.devices[fb.space]
+    if not cpu then return nil end
+    local space = cpu.spaces["program"]
+    local count = fb.words
+    return { device = fb.space, name = string.format("bus 0x%X", fb.start), size = count * 2, read = function()
+      local parts = {}
+      for i = 0, count - 1, 512 do
+        local t = {}
+        for j = i, math.min(i + 511, count - 1) do t[#t + 1] = space:read_u16(fb.start + j * 2) end
+        parts[#parts + 1] = string.pack("<" .. string.rep("I2", #t), table.unpack(t))
+      end
+      return table.concat(parts)
+    end }
+  elseif fb.constant then
+    local blob = string.rep("\0", fb.bytes)
+    return { device = "", name = "constant", size = fb.bytes, read = function() return blob end }
+  elseif fb.device then
+    local dev = m.devices[fb.device]
+    local index = dev and dev.items and dev.items[fb.name]
+    if not index then return nil end
+    local obj = emu.item(index)
+    return { device = fb.device, name = fb.name, size = 1, read = function()
+      return string.char(string.byte(obj:read_block(0, obj.size)) & (fb.mask or 0xFF))
+    end }
+  end
+  return nil
+end
 
 local spritegrab = exports
 local subs = {}
@@ -255,12 +292,15 @@ local function start()
   for _, it in ipairs(cfg.items or {}) do
     local dev = m.devices[it.device]
     local index = dev and dev.items and dev.items[it.name]
+    local entry
     if index then
       local obj = emu.item(index)
-      local entry = {
-        tag = it.tag, device = it.device, name = it.name, item = obj, size = obj.count * obj.size,
-        sparse = it.sparse, dedupe = it.dedupe, file = "item_" .. it.tag .. ".bin",
-      }
+      entry = { device = it.device, name = it.name, item = obj, size = obj.count * obj.size }
+    elseif it.fallback then
+      entry = fallback_reader(m, it.fallback)
+    end
+    if entry then
+      entry.tag, entry.sparse, entry.dedupe, entry.file = it.tag, it.sparse, it.dedupe, "item_" .. it.tag .. ".bin"
       entry.handle = assert(io.open(out .. "/" .. entry.file, "wb"))
       if it.dedupe then
         entry.index_file = "item_" .. it.tag .. ".idx"
@@ -327,7 +367,7 @@ local function on_frame()
   end
   for _, it in ipairs(st.items) do
     if not it.sparse or sparse_frame then
-      local blob = it.item:read_block(0, it.size)   -- second argument in bytes
+      local blob = it.read and it.read() or it.item:read_block(0, it.size)   -- second argument in bytes
       if it.dedupe then
         local id
         if blob == it.last_blob then id = it.last_id else id = it.ids[blob] end

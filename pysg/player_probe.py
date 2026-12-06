@@ -23,6 +23,9 @@ import numpy as np
 
 MIN_TRAVEL = 8               # pixels: a position moves at least this much during a move
 MAX_COORDINATE = 0x400       # screen coordinates (with margins) are small numbers
+SCREEN_WIDTH = 320           # Neo Geo; the family's probe data may give another (probe.screen_width)
+SCREEN_MARGIN = 32
+LAND_TOLERANCE = 4           # pixels: a jump in place may land this far from where it started (slopes)
 HORIZONTAL = ("right", "left")
 VERTICAL = ("jump", "up")
 
@@ -67,8 +70,10 @@ def _net(run: PlayerRun, segment: Segment) -> np.ndarray:
     return run.words[min(segment.last + 1, len(run.labels) - 1)] - run.words[segment.first]
 
 
-def x_candidates(run: PlayerRun) -> list[dict]:
-    """Words that grow in every "right" move, shrink in every "left" move and stay put in vertical moves."""
+def x_candidates(run: PlayerRun, screen_width: int = SCREEN_WIDTH) -> list[dict]:
+    """Words that grow in every "right" move, shrink in every "left" move and stay put in vertical moves. Words that
+    never leave the screen (<= screen_width + SCREEN_MARGIN) come first: the screen x, not the x in the level
+    (mslug2 keeps both; the level x keeps growing while the screen scrolls)."""
     segments = run.segments()
     rights = [s for s in segments if s.has("right") and not s.has("left")]
     lefts = [s for s in segments if s.has("left") and not s.has("right")]
@@ -91,11 +96,17 @@ def x_candidates(run: PlayerRun) -> list[dict]:
         ok &= (chunk.max(0) - chunk.min(0)) < MIN_TRAVEL
     ok &= words.max(0) < MAX_COORDINATE
     ok &= travel >= MIN_TRAVEL * (len(rights) + len(lefts))
-    return _ranked(run, ok, travel)
+    on_screen = words.max(0) <= screen_width + SCREEN_MARGIN
+    result = _ranked(run, ok, travel)
+    for item in result:
+        item["screen"] = bool(on_screen[(int(item["address"], 16) - run.base) // 2])
+    return sorted(result, key=lambda item: not item["screen"])
 
 
 def y_candidates(run: PlayerRun) -> list[dict]:
-    """Words that change during every vertical move ("jump", "up") and come back, and stay put while walking."""
+    """Words that change during every vertical move ("jump", "up") and come back (within LAND_TOLERANCE: on a slope
+    the player lands a little higher or lower). Walking may move them too (dunes, stairs), but less than a jump;
+    words that stay put while walking come first (flat ground)."""
     segments = run.segments()
     vertical = [s for s in segments if s.label in VERTICAL]
     walking = [s for s in segments if s.has(*HORIZONTAL) and not s.has(*VERTICAL)]
@@ -104,20 +115,25 @@ def y_candidates(run: PlayerRun) -> list[dict]:
     words = run.words
     ok = words.max(0) < MAX_COORDINATE
     travel = np.zeros(words.shape[1], np.int64)
+    smallest = np.full(words.shape[1], np.iinfo(np.int64).max)
     for segment in vertical:
-        chunk = words[segment.first:min(segment.last + 30, len(run.labels) - 1) + 1]
+        chunk = words[segment.first:min(segment.last + 30, len(run.labels) - 1) + 1].astype(np.int64)
         span = chunk.max(0) - chunk.min(0)
         ok &= span >= MIN_TRAVEL
-        if segment.label == "jump":       # a jump lands where it started
-            ok &= chunk[0] == chunk[-1]
+        if segment.label == "jump":       # a jump lands about where it started
+            ok &= np.abs(chunk[0] - chunk[-1]) <= LAND_TOLERANCE
         travel += span
+        smallest = np.minimum(smallest, span)
+    slope = np.zeros(words.shape[1], np.int64)
     for segment in walking:
-        chunk = words[segment.first:segment.last + 1]
-        ok &= chunk.max(0) == chunk.min(0)
-    return _ranked(run, ok, travel)
+        chunk = words[segment.first:segment.last + 1].astype(np.int64)
+        slope = np.maximum(slope, chunk.max(0) - chunk.min(0))
+    ok &= slope < smallest
+    return [dict(item, flat=item.pop("_slope") == 0)
+            for item in sorted(_ranked(run, ok, travel, slope), key=lambda item: item["_slope"] > 0)]
 
 
-def _ranked(run: PlayerRun, ok: np.ndarray, travel: np.ndarray) -> list[dict]:
+def _ranked(run: PlayerRun, ok: np.ndarray, travel: np.ndarray, extra: np.ndarray | None = None) -> list[dict]:
     result, seen = [], {}
     for index in np.nonzero(ok)[0]:
         series = run.words[:, index].tobytes()
@@ -126,6 +142,8 @@ def _ranked(run: PlayerRun, ok: np.ndarray, travel: np.ndarray) -> list[dict]:
             seen[series]["copies"].append(f"0x{address:X}")
             continue
         item = {"address": f"0x{address:X}", "travel": int(travel[index]), "copies": []}
+        if extra is not None:
+            item["_slope"] = int(extra[index])
         seen[series] = item
         result.append(item)
     result.sort(key=lambda item: (-item["travel"], item["address"]))
@@ -144,7 +162,9 @@ def best_pair(xs: list[dict], ys: list[dict], max_distance: int = 0x20) -> tuple
                         pairs.append((distance, x_address, y_address, x, y))
     if not pairs:
         return None
-    distance, x_address, y_address, x, y = min(pairs, key=lambda item: (item[0], item[1]))
+    # a screen x first (see x_candidates), then the closest fields
+    distance, x_address, y_address, x, y = min(pairs, key=lambda item: (not item[3].get("screen", True), item[0],
+                                                                         item[1]))
     return {**x, "address": x_address}, {**y, "address": y_address}
 
 
