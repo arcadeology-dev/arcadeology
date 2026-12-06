@@ -103,6 +103,28 @@ class MoveProbeTests(unittest.TestCase):
         self.assertFalse(app.moves_available(profile, [no_moveset]))
         self.assertFalse(app.moves_available(None, [self.FAMILY]))
 
+    def test_player_search_until_the_player_is_known(self):
+        family = {**self.FAMILY, "probe": {"work_ram": "0x100000-0x10FFFF", **self.FAMILY["probe"]}}
+        profile = {"graphics": "neogeo", "hardware_profile": "snk_neogeo"}
+        self.assertTrue(app.player_search_available(profile, [family]))
+        self.assertFalse(app.player_search_available({**profile, "player": {"x": "0x100462"}}, [family]))
+        self.assertFalse(app.player_search_available(profile, [self.FAMILY]))        # no work RAM: no probe
+        self.assertFalse(app.player_search_available(None, [family]))
+
+    def test_player_file_completes_the_profile(self):
+        from pysg import game_data
+
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(game_data.load_player("mslug2", folder), {})
+            self.assertIsNone(game_data.with_player(None, "mslug2", folder))
+            path = game_data.save_player("mslug2", {"x": "0x100462", "y": "0x100464"}, folder)
+            self.assertEqual(path, Path(folder) / "local" / "mslug2" / "player.json")
+            game_data.save_player("mslug2", {"x": "0x100470"}, folder)               # y kept
+            self.assertEqual(game_data.load_player("mslug2", folder), {"x": "0x100470", "y": "0x100464"})
+            profile = {"graphics": "neogeo", "player": {"x": "0x1", "vulnerable": "0x100485=0"}}
+            self.assertEqual(game_data.with_player(profile, "mslug2", folder)["player"],
+                             {"x": "0x100470", "y": "0x100464", "vulnerable": "0x100485=0"})
+
     def test_moveset_sessions_have_their_kind(self):
         self.assertEqual(app.session_kind("mslug_moveset_pistol_20261206_101010"), "Movimenti")
 
@@ -352,6 +374,28 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(arguments[arguments.index("--choice") + 1], "1")
         self.assertIn("--output-root", arguments)
         self.assertIs(window.result_tabs.currentWidget(), window.animation_panel)
+
+    def test_find_player_button_saves_and_shows_moves(self):
+        calls = []
+        (self.roms / "mslug.zip").touch()
+        window = self._window()
+        profile = {key: value for key, value in window.profiles["mslug"].items() if key != "player"}
+        window.profiles["mslug"] = profile
+        with patch("pysg.app.game_data.load_player", return_value={}):
+            self._select(window, "mslug")
+            self.assertTrue(window.find_player_button.isVisibleTo(window))
+            self.assertFalse(window.moves_button.isVisibleTo(window))
+            with patch.object(window, "_run_pysg", side_effect=lambda arguments, *_: calls.append(arguments)):
+                window.find_player()
+                self.assertTrue(window.worker.wait(5000))
+                self.qt_app.processEvents()
+        self.assertEqual(calls[0][:2], ["find-player", "mslug"])
+        self.assertIn("--save", calls[0])
+        self.assertEqual(calls[0][calls[0].index("--family") + 1], "snk_neogeo")
+        with patch("pysg.app.game_data.load_player", return_value={"x": "0x100462"}):
+            window._set_actions_enabled(True)
+            self.assertFalse(window.find_player_button.isVisibleTo(window))
+            self.assertTrue(window.moves_button.isVisibleTo(window))
 
     def test_extraction_asks_before_replacing_sheets_of_other_sessions(self):
         self._session("gigawing_capture_new", 10)

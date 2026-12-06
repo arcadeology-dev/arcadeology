@@ -18,7 +18,7 @@ from .i18n import tr
 GRAPHICS = {"cps2", "neogeo", "m4", "bublbobl", "konami88"}
 FAMILY_GRAPHICS = {"cps2", "neogeo"}
 COMMUNITY_FILES = {game_data.PROFILE_FILE, game_data.CHEATS_DATA_FILE, game_data.SOUND_JSON_FILE,
-                   game_data.TRACKS_FILE, game_data.NOTES_FILE}
+                   game_data.TRACKS_FILE, game_data.NOTES_FILE, game_data.PLAYER_FILE}
 LOCAL_ONLY_FILES = {game_data.CHEATS_FILE, game_data.SOUND_PS1_FILE}
 CODE_SUFFIXES = {".lua", ".ps1", ".psm1", ".py", ".pyw", ".cmd", ".bat", ".exe", ".dll", ".js", ".vbs", ".sh"}
 SOUND_KEYS = {"protocol", "cmd", "irq", "qs_cmd", "qs_wait", "qs_wait_max", "boot", "gap", "stop", "idle", "patch",

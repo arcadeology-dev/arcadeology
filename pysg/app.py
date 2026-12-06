@@ -252,6 +252,16 @@ def moves_available(profile: dict | None, hardware_profiles: list[dict]) -> bool
     return move_probe(profile, hardware_profiles) is not None
 
 
+def player_search_available(profile: dict | None, hardware_profiles: list[dict]) -> bool:
+    """The player can be searched (`pysg find-player`): the family has probe data for it and a moveset to use
+    it, and the player's address is not known yet."""
+    if not profile or (profile.get("player") or {}).get("x"):
+        return False
+    family = family_of(profile, hardware_profiles) or {}
+    probe = family.get("probe") or {}
+    return bool(probe.get("work_ram") and (probe.get("player") or {}).get("moveset"))
+
+
 def tour_available(profile: dict | None) -> bool:
     """The automatic tour needs the game's level address (the family template only gives the inputs)."""
     tour = (profile or {}).get("auto_tour")
@@ -893,13 +903,19 @@ class MainWindow(QMainWindow):
             "is captured; then its animations are extracted (Animations tab). A few minutes, ~0.5 GB."
         ))
         self.moves_button.clicked.connect(self.capture_moves)
+        self.find_player_button = QPushButton(tr("Find the player"))
+        self.find_player_button.setToolTip(tr(
+            "Needed once per game before \"Moves\": MAME plays a few known moves (right, left, jump) and the RAM "
+            "byte that follows them is the player's position. About a minute."
+        ))
+        self.find_player_button.clicked.connect(self.find_player)
         self.frame_count = QSpinBox()
         self.frame_count.setRange(1, 1_000_000)
         self.frame_count.setValue(12000)
         self.frame_count.setSuffix(" " + tr("frames"))
         self.frame_count.setToolTip(tr("Length of the demo capture (about 60 frames per second of play)"))
         for widget in (self.capture_button, self.frame_count, self.record_button, self.tour_button,
-                       self.moves_button):
+                       self.find_player_button, self.moves_button):
             capture_layout.addWidget(widget)
         actions_row.addWidget(capture_box)
         extract_box = QGroupBox(tr("Extract"))
@@ -1565,9 +1581,9 @@ class MainWindow(QMainWindow):
         if not game:
             return None
         profile = self.profiles.get(game)
-        if profile is not None:
-            return profile
-        return experimental_family_profile(game, self.profile_drafts.get(game), self.hardware_profiles)
+        if profile is None:
+            profile = experimental_family_profile(game, self.profile_drafts.get(game), self.hardware_profiles)
+        return game_data.with_player(profile, game)
 
     def _graphics_output_path(self, game: str) -> Path:
         value = self.output_path.text().strip()
@@ -1765,6 +1781,9 @@ class MainWindow(QMainWindow):
         has_moves = moves_available(profile, self.hardware_profiles)
         self.moves_button.setVisible(has_moves)
         self.moves_button.setEnabled(enabled and has_moves and not busy)
+        can_search = player_search_available(profile, self.hardware_profiles)
+        self.find_player_button.setVisible(can_search)
+        self.find_player_button.setEnabled(enabled and can_search and not busy)
         has_selection = bool(self.sessions.selectedItems())
         self.delete_session_button.setEnabled(has_selection and not busy)
         self.open_session_button.setEnabled(has_selection)
@@ -2514,6 +2533,35 @@ class MainWindow(QMainWindow):
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
         self._start_job(label, operation, result_view="sprites")
 
+    def find_player(self) -> None:
+        """`pysg find-player --save`: the player's RAM address of the selected game, saved in local/<set>/player.json;
+        the Moves button appears afterwards."""
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        if not game or self.worker is not None or not player_search_available(profile, self.hardware_profiles):
+            return
+        try:
+            mame = self._mame_directory()
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("MAME configuration"), str(exc))
+            return
+        arguments = ["find-player", game, "--mame", str(mame), "--save",
+                     "--family", str(profile["hardware_profile"])]
+        rom_path = self.rom_path.text().strip()
+        if rom_path:
+            arguments += ["--rompath", rom_path]
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> None:
+            progress(0, 0, tr("Player search: MAME plays known moves"))
+            self._run_pysg(arguments, log, progress, process_tree_changed)
+            return None
+
+        self._start_job(tr("Player search in {setname}").format(setname=game), operation)
+
     def capture_moves(self) -> None:
         """Move probe: `pysg moveset` (dense capture of the player's moves + animations) for the selected game."""
         game = self.selected_game
@@ -2544,7 +2592,7 @@ class MainWindow(QMainWindow):
             return
         name = f"{game}_moveset_{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
         arguments = ["moveset", game, "--mame", str(mame), "--name", name,
-                     "--output-root", str(self._output_directory())]
+                     "--output-root", str(self._output_directory()), "--family", str(profile["hardware_profile"])]
         rom_path = self.rom_path.text().strip()
         if rom_path:
             arguments += ["--rompath", rom_path]

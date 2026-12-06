@@ -2249,15 +2249,7 @@ def cmd_find_player(args) -> None:
     mame = Path(args.mame)
     if not (mame / "mame.exe").is_file():
         raise SystemExit(tr("mame.exe not found in {folder}").format(folder=mame))
-    hardware = load_hardware_profiles(game_data.HARDWARE_PROFILES_FILE)
-    if args.family:
-        family = next((h for h in hardware if h["id"] == args.family), None)
-    else:
-        xml = sp.run([str(mame / "mame.exe"), "-listxml", args.setname], cwd=str(mame), capture_output=True,
-                     text=True, errors="replace", timeout=120,
-                     creationflags=getattr(sp, "CREATE_NO_WINDOW", 0)).stdout
-        matches = match_hardware_profiles(parse_mame_machine_xml(xml, args.setname), hardware)
-        family = next((h for h in hardware if matches and h["id"] == matches[0]["id"]), None)
+    family = machine_family(args.setname, mame, args.family)
     probe_cfg = (family or {}).get("probe") or {}
     player_cfg = probe_cfg.get("player")
     if not player_cfg or not probe_cfg.get("work_ram"):
@@ -2281,6 +2273,27 @@ def cmd_find_player(args) -> None:
     else:
         print(tr("{setname}: player x {x}, y {y} (report {path})").format(
             setname=args.setname, x=pair[0]["address"], y=pair[1]["address"], path=out / "player.json"))
+    if args.save:
+        if pair is None:
+            raise SystemExit(tr("{setname}: the player was not found; nothing saved").format(setname=args.setname))
+        saved = game_data.save_player(args.setname, {"x": pair[0]["address"], "y": pair[1]["address"]})
+        print(tr("Player addresses saved in {path}").format(path=saved))
+
+
+def machine_family(setname: str, mame: Path, family_id: str | None = None) -> dict | None:
+    """The hardware family of a set: the given id, else the one matching its MAME driver (-listxml)."""
+    import subprocess as sp
+
+    from .hardware_profiles import load_hardware_profiles, match_hardware_profiles, parse_mame_machine_xml
+
+    hardware = load_hardware_profiles(game_data.HARDWARE_PROFILES_FILE)
+    if family_id:
+        return next((h for h in hardware if h["id"] == family_id), None)
+    xml = sp.run([str(mame / "mame.exe"), "-listxml", setname], cwd=str(mame), capture_output=True,
+                 text=True, errors="replace", timeout=120,
+                 creationflags=getattr(sp, "CREATE_NO_WINDOW", 0)).stdout
+    matches = match_hardware_profiles(parse_mame_machine_xml(xml, setname), hardware)
+    return next((h for h in hardware if matches and h["id"] == matches[0]["id"]), None)
 
 
 ANIMATION_KINDS = ("moves", "cycles", "part_cycles", "one_shots")
@@ -2425,17 +2438,24 @@ def cmd_moveset(args) -> None:
     from . import disk_space
     from .hardware_profiles import load_hardware_profiles
 
-    profile = game_data.load_game_profiles().get(args.setname)
-    if profile is None:
-        raise SystemExit(tr("{setname}: no game profile").format(setname=args.setname))
     hardware = load_hardware_profiles(game_data.HARDWARE_PROFILES_FILE)
-    profile = with_family(profile, hardware)
-    family = next((h for h in hardware if h["id"] == profile.get("hardware_profile")), None) or {}
+    profile = game_data.load_game_profiles().get(args.setname)
+    if profile is not None:
+        profile = with_family(profile, hardware)
+        family = next((h for h in hardware if h["id"] == profile.get("hardware_profile")), None) or {}
+    else:
+        # a draft (no profile.json): the family's defaults, found from the MAME driver or --family
+        family = machine_family(args.setname, Path(args.mame), args.family) or {}
+        if not isinstance(family.get("app_profile"), dict):
+            raise SystemExit(tr("{setname}: no game profile").format(setname=args.setname))
+        profile = {**family["app_profile"], "setname": args.setname, "hardware_profile": family["id"]}
+    profile = game_data.with_player(profile, args.setname)
     probe_cfg = family.get("probe") or {}
     player_cfg = probe_cfg.get("player") or {}
     player = profile.get("player") or {}
     if not player.get("x") or not player_cfg.get("moveset"):
-        raise SystemExit(tr("{setname}: the profile needs player.x (pysg find-player) and the family a moveset")
+        raise SystemExit(tr("{setname}: the player's address is needed (pysg find-player --save) and the family "
+                            "a moveset")
                          .format(setname=args.setname))
     base = int(player["x"], 16) & ~0xFF
     ram = f"0x{base:X}-0x{base + 0xFF:X}"          # the player's object: x, y and their neighbours
@@ -2794,6 +2814,8 @@ def main(argv: list[str] | None = None) -> None:
     fp.add_argument("--moves", help="moves 'move:frames,...' (default: the family's probe data)")
     fp.add_argument("--play-at", type=int, help="frame of the first move (default: the family's probe data)")
     fp.add_argument("--shots", type=int, default=0, help="save the screen every N frames (shots/, to check the moves)")
+    fp.add_argument("--save", action="store_true", help="save the addresses found in local/<set>/player.json "
+                    "(used by pysg moveset and the app's Moves button)")
     fp.set_defaults(func=cmd_find_player)
     ms = sub.add_parser("moveset", help="dense capture of the player's moves (family moveset, game player "
                         "addresses), then the animations of each move")
@@ -2801,6 +2823,7 @@ def main(argv: list[str] | None = None) -> None:
     ms.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"), help="MAME folder (mame.exe)")
     ms.add_argument("--rompath", help="ROM folder")
     ms.add_argument("--choice", type=int, help="cheat choice (weapon, plane, character); default: the profile's")
+    ms.add_argument("--family", help="hardware profile id for a game without profile (default: from the MAME driver)")
     ms.add_argument("--moves", help="moves 'move:frames,...' (default: the family's moveset)")
     ms.add_argument("--name", help="session name (default <set>_moveset_<date>)")
     ms.add_argument("--output-root", help="output folder (default: output)")
