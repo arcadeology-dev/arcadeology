@@ -6,9 +6,12 @@
 --   SG_FRAMES      esce dopo N frame (0 = mai, default 0)
 --   (file SG_OUT/stop_request: uscita pulita, controllato ogni 60 frame)
 --   SG_SHOT_EVERY  salva lo schermo ogni N frame (0 = mai, default 300)
+--   SG_SHOT_FROM   no screenshots before this frame (stretch of a replayed game)
 --   SG_SHARES      share da salvare ogni frame, separati da virgola (default: dalla tabella BOARDS)
 --   SG_SAMPLE_EVERY / SG_SAMPLE_PHASE  campiona le share sparse configurate per il gioco
 --   SG_SAMPLE_WINDOWS intervalli inclusivi di frame da campionare, es. "100-105,200-205"
+--   SG_RAM         "cpu:start-end" (hex): work RAM saved as the sparse frame item "workram" (16-bit words read
+--                  from the bus, little-endian), on the same frames as the sparse VRAM (SG_SHARE_EVERY/PHASE)
 --   SG_SHARE_EVERY / SG_SHARE_PHASE  le share 'sparse_shares' del gioco si salvano solo ai frame
 --                  PHASE, PHASE+EVERY, ... (0 = ogni frame); il manifest riporta "every"/"phase"
 --   SG_READS       letture CPU per frame dal profilo del gioco, "tag@cpu:indirizzo:byte[,...]"
@@ -105,6 +108,8 @@ local function fallback_reader(m, fb)
     local space = cpu.spaces["program"]
     local count = fb.words
     return { device = fb.space, name = string.format("bus 0x%X", fb.start), size = count * 2, read = function()
+      -- read_range gives the same little-endian words as the loop below, ~800 times faster (64 KB: 0.2 ms)
+      if space.read_range then return space:read_range(fb.start, fb.start + count * 2 - 1, 16, 2) end
       local parts = {}
       for i = 0, count - 1, 512 do
         local t = {}
@@ -220,6 +225,19 @@ local function board_cfg(m)
     reads[#reads + 1] = { tag = tag, cpu = cpu, start = tonumber(address), size = tonumber(size) }
     cfg.reads = reads
   end
+  -- SG_RAM ":maincpu:100000-10FFFF": the work RAM on the sparse frames (dense capture of a stretch of a game:
+  -- the player's position is then found by correlating it with the clicked character)
+  local ram = os.getenv("SG_RAM") or ""
+  if #ram > 0 then
+    local cpu, first, last = ram:match("^%s*(:[^:]+):(%x+)%s*%-%s*(%x+)%s*$")
+    assert(cpu, "spritegrab: SG_RAM non valido: " .. ram)
+    first, last = tonumber(first, 16), tonumber(last, 16)
+    local items = {}
+    for _, it in ipairs(cfg.items or {}) do items[#items + 1] = it end
+    items[#items + 1] = { tag = "workram", device = "", name = "", sparse = true,
+      fallback = { space = cpu, start = first, words = (last - first + 1) // 2 } }
+    cfg.items = items
+  end
   return cfg
 end
 
@@ -237,6 +255,7 @@ local function start()
     max_frames = tonumber(os.getenv("SG_FRAMES") or "0"),
     stop_file = out .. "/stop_request",   -- created by the app (e.g. disk almost full): clean exit
     shot_every = tonumber(os.getenv("SG_SHOT_EVERY") or "300"),
+    shot_from = tonumber(os.getenv("SG_SHOT_FROM") or "0") or 0,   -- no screenshots before this frame
     sample_every = tonumber(os.getenv("SG_SAMPLE_EVERY") or "0"),
     sample_phase = tonumber(os.getenv("SG_SAMPLE_PHASE") or "0"),
     sample_windows = parse_sample_windows(os.getenv("SG_SAMPLE_WINDOWS")),
@@ -405,7 +424,7 @@ local function on_frame()
   end
 
   local shot = "null"
-  if st.shot_every > 0 and n % st.shot_every == 0 and st.screen then
+  if st.shot_every > 0 and n % st.shot_every == 0 and n >= st.shot_from and st.screen then
     local rel = string.format("shots/%06d.argb", n)
     local pixels = st.screen:pixels()
     local expected = st.screen.width * st.screen.height * 4

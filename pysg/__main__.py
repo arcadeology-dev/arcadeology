@@ -2306,6 +2306,48 @@ def machine_family(setname: str, mame: Path, family_id: str | None = None) -> di
 ANIMATION_KINDS = ("moves", "cycles", "part_cycles", "one_shots")
 
 
+def session_ram(current):
+    """(frames, base address) of the work RAM a stretch capture saved (plugin SG_RAM), or (None, None)."""
+    for item in current.manifest.get("frame_items", []):
+        if item["tag"] == "workram":
+            match = re.match(r"bus 0x([0-9A-Fa-f]+)", str(item.get("name", "")))
+            if match:
+                return current.item_frames("workram"), int(match.group(1), 16)
+    return None, None
+
+
+def cmd_pick_player(args) -> None:
+    """The player's x and y in RAM from a character clicked on one frame of a stretch capture (VRAM and work RAM
+    at every frame): the entity under the click is followed and the RAM words that move with it are the
+    candidates. Report in <session>/player_pick.json; --save writes local/<set>/player.json."""
+    from .neogeo_animations import NeoGeoObjects
+    from . import player_pick
+
+    current = Session.load(Path(args.session))
+    ram, base = session_ram(current)
+    if ram is None:
+        raise SystemExit(tr("{session}: no work RAM in the capture (capture a stretch of a game)").format(
+            session=current.path))
+    index = args.frame - 1                      # plugin frame number -> frame index
+    frames = NeoGeoObjects(current).collect(label=tr("Following the character: frames"))
+    report = player_pick.find_player(frames, ram, base, index, args.x, args.y)
+    report["player"] = args.player
+    (current.path / "player_pick.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    pair = report["pair"]
+    if pair is None:
+        reasons = {"nothing_there": tr("no character at that point"),
+                   "short_track": tr("the character is on screen for too few frames"),
+                   "no_pair": tr("no pair of RAM words follows the character")}
+        raise SystemExit(tr("Player not found: {reason}").format(reason=reasons.get(report.get("error"), "?")))
+    print(tr("Player {number}: x {x}, y {y} (followed for {frames} frames)").format(
+        number=args.player, x=pair["x"]["address"], y=pair["y"]["address"], frames=report["track_frames"]))
+    if args.save:
+        setname = str(current.manifest.get("setname"))
+        path = game_data.save_player(setname, {"x": pair["x"]["address"], "y": pair["y"]["address"]},
+                                     player=args.player)
+        print(tr("Saved in {path}").format(path=path))
+
+
 def cmd_animations(args) -> None:
     """Animations from dense captures (VRAM at every frame): cycles, one-shot animations and, for a move probe
     session (frames.txt + ram.bin), the player's poses per move. See pysg/animations.py. Each session gets its own
@@ -2857,6 +2899,15 @@ def main(argv: list[str] | None = None) -> None:
     ms.add_argument("--fps", type=float, default=60.0)
     ms.add_argument("--no-animations", action="store_true", help="only the capture")
     ms.set_defaults(func=cmd_moveset)
+    pp = sub.add_parser("pick-player", help="the player's x and y in RAM from a character clicked on a frame of a "
+                        "stretch capture (VRAM and work RAM at every frame)")
+    pp.add_argument("session")
+    pp.add_argument("--frame", type=int, required=True, help="frame number of the click (as in frames.jsonl)")
+    pp.add_argument("--x", type=int, required=True, help="screen x of the click")
+    pp.add_argument("--y", type=int, required=True, help="screen y of the click")
+    pp.add_argument("--player", type=int, choices=(1, 2), default=1)
+    pp.add_argument("--save", action="store_true", help="save the addresses in local/<set>/player.json")
+    pp.set_defaults(func=cmd_pick_player)
     an = sub.add_parser("animations", help="animations from dense captures (VRAM at every frame): cycles, one-shot "
                         "animations, the player's moves of a move probe; output in <root>\\<set>\\animations")
     an.add_argument("sessions", nargs="+")

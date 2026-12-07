@@ -251,6 +251,34 @@ def _family_player_probe(profile: dict | None, hardware_profiles: list[dict], se
     return player if player.get("moveset") and (probe.get("work_ram") or not search) else {}
 
 
+def stretch_ram(profile: dict | None, hardware_profiles: list[dict]) -> str | None:
+    """capture.ps1 -Ram value ("cpu:start-end") for a stretch capture: the family's work RAM; None when the family
+    has none or its sprites cannot be turned into animations yet (Neo Geo only)."""
+    if not profile or profile.get("graphics") != "neogeo":
+        return None
+    probe = (family_of(profile, hardware_profiles) or {}).get("probe") or {}
+    match = re.match(r"^\s*(?:0x)?([0-9A-Fa-f]+)\s*-\s*(?:0x)?([0-9A-Fa-f]+)\s*$", str(probe.get("work_ram", "")))
+    if not match:
+        return None
+    return f"{probe.get('cpu', ':maincpu')}:{match.group(1).upper()}-{match.group(2).upper()}"
+
+
+def session_has_ram(session: Path) -> bool:
+    """A stretch capture: work RAM saved with the VRAM (pysg pick-player can use it)."""
+    try:
+        manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return any(item.get("tag") == "workram" for item in manifest.get("frame_items", []))
+
+
+def session_frame_count(session: Path) -> int:
+    try:
+        return int(json.loads((session / "manifest.json").read_text(encoding="utf-8")).get("frames", 0))
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
 def _player_x(profile: dict | None, number: int) -> str | None:
     player = (profile or {}).get("player") or {}
     if number == 2:
@@ -418,7 +446,7 @@ BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
 SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")),
-                 ("_moveset", N_("Moves")))
+                 ("_moveset", N_("Moves")), ("_stretch", N_("Stretch")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
 GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
 GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "unsupported": "#9e9e9e"}
@@ -1038,8 +1066,18 @@ class MainWindow(QMainWindow):
         self.open_session_button.clicked.connect(self.open_selected_session)
         self.open_output_button = QPushButton(tr("Open output folder"))
         self.open_output_button.clicked.connect(self.open_output)
+        self.stretch_button = QPushButton(tr("Capture a stretch…"))
+        self.stretch_button.setToolTip(tr("Replay the selected recorded game and save every frame of a stretch: "
+                                          "animations of everything on screen, then point at the player."))
+        self.stretch_button.clicked.connect(self.capture_stretch)
+        self.pick_button = QPushButton(tr("Point at the player…"))
+        self.pick_button.setToolTip(tr("Click on the player's character in the selected stretch: its position in "
+                                       "RAM is found and saved (then the Moves button can be used)."))
+        self.pick_button.clicked.connect(self.pick_player)
         session_buttons.addWidget(self.delete_session_button)
         session_buttons.addWidget(self.open_session_button)
+        session_buttons.addWidget(self.stretch_button)
+        session_buttons.addWidget(self.pick_button)
         session_buttons.addStretch(1)
         session_buttons.addWidget(self.open_output_button)
         session_layout.addLayout(session_buttons)
@@ -1838,6 +1876,10 @@ class MainWindow(QMainWindow):
         has_selection = bool(self.sessions.selectedItems())
         self.delete_session_button.setEnabled(has_selection and not busy)
         self.open_session_button.setEnabled(has_selection)
+        selected = self._selected_session_paths()
+        single = selected[0] if len(selected) == 1 else None
+        self.stretch_button.setEnabled(not busy and single is not None and self._stretch_source(single) is not None)
+        self.pick_button.setEnabled(not busy and single is not None and session_has_ram(single))
         self.scan_button.setEnabled(not busy)
         self.settings_button.setEnabled(not busy)
         self.cancel_button.setVisible(busy and getattr(self, "_job_cancellable", True))
@@ -2607,6 +2649,100 @@ class MainWindow(QMainWindow):
         labels = [tr("Player {number}").format(number=number) for number in players]
         picked, accepted = QInputDialog.getItem(self, title, tr("Player:"), labels, 0, False)
         return players[labels.index(picked)] if accepted else None
+
+    def _stretch_source(self, session: Path) -> Path | None:
+        """The .inp of a recorded game session (same name, MAME inp folder) when the selected game's family can
+        capture stretches, else None."""
+        profile = self._effective_profile(self.selected_game)
+        if stretch_ram(profile, self.hardware_profiles) is None or "_stretch" in session.name:
+            return None
+        recording = Path(self.mame_path.text().strip()) / "inp" / f"{session.name}.inp"
+        return recording if recording.is_file() else None
+
+    def capture_stretch(self) -> None:
+        """Dense capture (VRAM and work RAM at every frame) of a stretch of the selected recorded game, then its
+        animations."""
+        selected = self._selected_session_paths()
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        if len(selected) != 1 or not game or self.worker is not None:
+            return
+        source = selected[0]
+        ram = stretch_ram(profile, self.hardware_profiles)
+        if ram is None or self._stretch_source(source) is None:
+            return
+        try:
+            mame = self._mame_directory()
+            output = self._output_directory()
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Capture a stretch"), str(exc))
+            return
+        from .stretch_view import StretchDialog
+
+        per_frame = disk_space.capture_bytes(profile, 1000, share_every=1, shot_every=0) // 1000 + 0x10000
+        dialog = StretchDialog(source, session_frame_count(source), per_frame, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        first, last = dialog.stretch()
+        if not self._confirm_disk_space(tr("Capture a stretch"), (last - first + 1) * per_frame):
+            return
+        name = f"{source.name}_stretch_{first}-{last}"
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(APP_DIR / "capture.ps1"),
+                   "-Game", game, "-Mame", str(mame), "-Playback", source.name, "-Name", name, "-Force",
+                   "-ShareEvery", "1", "-SharePhase", str(first), "-Until", str(last), "-Ram", ram,
+                   "-ShotEvery", "30", "-ShotFrom", str(first)]
+        rom_path = self.rom_path.text().strip()
+        if rom_path:
+            command += ["-RomPath", rom_path]
+        session = ROOT / "sessions" / name
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> str:
+            progress(0, 0, tr("Replay of the game up to frame {frame}").format(frame=last))
+            run_process(command, ROOT, log, process_tree_changed=process_tree_changed, disk_path=ROOT / "sessions")
+            if not (session / "manifest.json").is_file():
+                raise RuntimeError(tr("The capture did not complete: {path}").format(path=session))
+            self._run_pysg(["animations", str(session), "--output-root", str(output)], log, progress,
+                           process_tree_changed)
+            return name
+
+        self.pending_session = name
+        self._start_job(tr("Stretch of {session}").format(session=source.name), operation, result_view="animations")
+
+    def pick_player(self) -> None:
+        """Click on the player's character in the selected stretch: `pysg pick-player --save`."""
+        selected = self._selected_session_paths()
+        game = self.selected_game
+        if len(selected) != 1 or not game or self.worker is not None or not session_has_ram(selected[0]):
+            return
+        from .stretch_view import PickDialog, shot_frames
+
+        session = selected[0]
+        if not shot_frames(session):
+            QMessageBox.warning(self, tr("Point at the player"), tr("The stretch has no screenshots."))
+            return
+        profile = self._effective_profile(game)
+        players = family_players(profile, self.hardware_profiles) or [1]
+        dialog = PickDialog(session, players, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.selection() is None:
+            return
+        frame, x, y, number = dialog.selection()
+        arguments = ["pick-player", str(session), "--frame", str(frame), "--x", str(x), "--y", str(y),
+                     "--player", str(number), "--save"]
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> None:
+            progress(0, 0, tr("Following the character through the stretch"))
+            self._run_pysg(arguments, log, progress, process_tree_changed)
+            return None
+
+        self._start_job(tr("Player of {setname}").format(setname=game), operation)
 
     def find_player(self) -> None:
         """`pysg find-player --save`: the player's RAM address of the selected game, saved in local/<set>/player.json;
