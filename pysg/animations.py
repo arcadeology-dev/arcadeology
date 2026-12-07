@@ -29,6 +29,9 @@ PART_CHAIN_DISTANCE = 24   # pixels: a part follows the part of the previous fra
 MIN_TRACK_FRAMES = 30      # shorter tracks: no part analysis
 MAX_ENDING = 16
 MIN_ENDING = 4
+NEAR_SIZE = 4              # pixels two poses of near-duplicate animations may differ in width or height
+NEAR_MATCH = 0.9           # average share of matching opaque pixels over the poses of near-duplicates
+NEAR_POSE = 0.4            # ... and the least for any one pose
 MIN_PIXELS = 40            # opaque pixels of an animation's largest pose (unscaled): fewer = sparks, specks
 MIN_ACTION = 4             # distinct poses of an action (a jump, a shot, a turn) between cycles
 MIN_ACTION_COUNT = 2       # ... seen at least this many times the same: a real action is played the same way each
@@ -304,6 +307,45 @@ def collect(frames: list[tuple[int, list[Item]]], part_patterns: dict | None = N
         "one_shots": sorted(endings.values(), key=lambda a: (-a.count, -len(a.patterns))),
     }
     return result
+
+
+def trimmed(image: np.ndarray) -> np.ndarray:
+    """An ARGB pose without its transparent margins."""
+    ys, xs = np.nonzero(image >> 24)
+    return image[ys.min():ys.max() + 1, xs.min():xs.max() + 1] if len(ys) else image[:0, :0]
+
+
+def pose_match(a: np.ndarray, b: np.ndarray) -> float:
+    """Share of the opaque pixels of two trimmed poses that are the same colour, the poses set on their feet
+    (bottom centre); 0 when their sizes differ by more than NEAR_SIZE pixels."""
+    if abs(a.shape[0] - b.shape[0]) > NEAR_SIZE or abs(a.shape[1] - b.shape[1]) > NEAR_SIZE:
+        return 0.0
+    height, width = max(a.shape[0], b.shape[0]), max(a.shape[1], b.shape[1])
+    canvases = []
+    for pose in (a, b):
+        canvas = np.zeros((height, width), np.uint32)
+        left = (width - pose.shape[1]) // 2
+        canvas[height - pose.shape[0]:, left:left + pose.shape[1]] = pose
+        canvases.append(canvas)
+    first, second = canvases
+    opaque = ((first >> 24) > 0) | ((second >> 24) > 0)
+    return float(((first == second) & opaque).sum() / max(1, opaque.sum()))
+
+
+def near_duplicate(a: list[np.ndarray], b: list[np.ndarray], cycle: bool) -> bool:
+    """The same animation with small differences: as many poses, each matching (NEAR_MATCH on average, none below
+    NEAR_POSE), possibly mirrored as a whole (the same move to the other side) and, for a cycle, from another
+    starting pose."""
+    if len(a) != len(b) or not a:
+        return False
+    a = [trimmed(image) for image in a]
+    for side in (b, [image[:, ::-1] for image in b]):
+        side = [trimmed(image) for image in side]
+        for shift in range(len(side) if cycle else 1):
+            scores = [pose_match(x, y) for x, y in zip(a, side[shift:] + side[:shift])]
+            if min(scores) >= NEAR_POSE and sum(scores) / len(scores) >= NEAR_MATCH:
+                return True
+    return False
 
 
 def too_small(images: list[np.ndarray]) -> bool:

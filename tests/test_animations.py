@@ -108,6 +108,32 @@ class SizeTests(unittest.TestCase):
         self.assertTrue(anim.too_small([speck, speck]))
         self.assertFalse(anim.too_small([speck, body]))
 
+class NearDuplicateTests(unittest.TestCase):
+    @staticmethod
+    def pose(seed, width=12, height=20):
+        rng = np.random.default_rng(seed)
+        image = (0xFF000000 | rng.integers(0, 0xFFFFFF, (height, width))).astype(np.uint32)
+        image[:, :2] = 0                                                  # an asymmetric outline
+        return image
+
+    def test_mirrored_and_from_another_pose(self):
+        walk = [self.pose(k) for k in range(4)]
+        other_side = [image[:, ::-1] for image in walk[2:] + walk[:2]]
+        self.assertTrue(anim.near_duplicate(walk, other_side, cycle=True))
+        self.assertFalse(anim.near_duplicate(walk, other_side, cycle=False))   # an action starts where it starts
+
+    def test_one_other_pose_among_many_is_still_the_same(self):
+        walk = [self.pose(k) for k in range(10)]
+        changed = walk[9].copy()
+        changed[:10] = self.pose(99)[:10]                               # the last pose half different
+        self.assertTrue(anim.near_duplicate(walk, walk[:9] + [changed], cycle=False))
+        self.assertFalse(anim.near_duplicate(walk, walk[:9] + [self.pose(99)], cycle=False))   # all different
+        self.assertFalse(anim.near_duplicate(walk, [self.pose(k + 50) for k in range(10)], cycle=True))
+
+    def test_poses_of_other_sizes_are_other_animations(self):
+        walk = [self.pose(k) for k in range(3)]
+        self.assertFalse(anim.near_duplicate(walk, [self.pose(k, height=30) for k in range(3)], cycle=False))
+
 class MoveTests(unittest.TestCase):
     def test_player_chosen_by_ram_x_and_usual_palette(self):
         frames, xs, moves = [], {}, {}

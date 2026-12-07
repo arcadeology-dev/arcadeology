@@ -2331,6 +2331,9 @@ def session_animations(current, output: Path, args) -> Counter:
                 continue
             seen[key] = kind
             found[kind][key] = {"animation": animation, "images": images, "count": animation.count}
+    for kind in ANIMATION_KINDS:
+        if kind != "moves":
+            found[kind] = merge_near_duplicates(found[kind], cycle=kind in ("cycles", "part_cycles"))
     print(tr("{session}: {moves} moves, {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot "
              "animations").format(session=current.path.name, moves=len(found["moves"]), cycles=len(found["cycles"]),
                                   actions=len(found["actions"]), parts=len(found["part_cycles"]),
@@ -2372,6 +2375,21 @@ def session_animations(current, output: Path, args) -> Counter:
             save_sheet_pages(sheet, output, f"sheet_{kind}.png")
     (output / "animations_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return counts
+
+
+def merge_near_duplicates(entries: dict, cycle: bool) -> dict:
+    """The same animation with small differences (mirrored, another first pose, a pose or a few pixels apart) is
+    kept once: the most seen, with the counts added up."""
+    from . import animations as anim
+
+    kept: list[dict] = []
+    for key, entry in sorted(entries.items(), key=lambda item: -item[1]["count"]):
+        twin = next((other for other in kept if anim.near_duplicate(other["images"], entry["images"], cycle)), None)
+        if twin is None:
+            kept.append({**entry, "key": key})
+        else:
+            twin["count"] += entry["count"]
+    return {entry.pop("key"): entry for entry in kept}
 
 
 def session_moves(current, frames, player_x: str | None) -> list:
