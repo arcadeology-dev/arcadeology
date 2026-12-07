@@ -263,6 +263,13 @@ def stretch_ram(profile: dict | None, hardware_profiles: list[dict]) -> str | No
     return f"{probe.get('cpu', ':maincpu')}:{match.group(1).upper()}-{match.group(2).upper()}"
 
 
+def stretch_origin(session: Path) -> Path:
+    """The recorded game session a stretch was cut from (<game>_stretch_<first>-<last>); the session itself
+    otherwise."""
+    name, marker, _ = session.name.partition("_stretch_")
+    return session.with_name(name) if marker else session
+
+
 def session_has_ram(session: Path) -> bool:
     """A stretch capture: work RAM saved with the VRAM (pysg pick-player can use it)."""
     try:
@@ -2654,9 +2661,9 @@ class MainWindow(QMainWindow):
         """The .inp of a recorded game session (same name, MAME inp folder) when the selected game's family can
         capture stretches, else None."""
         profile = self._effective_profile(self.selected_game)
-        if stretch_ram(profile, self.hardware_profiles) is None or "_stretch" in session.name:
+        if stretch_ram(profile, self.hardware_profiles) is None:
             return None
-        recording = Path(self.mame_path.text().strip()) / "inp" / f"{session.name}.inp"
+        recording = Path(self.mame_path.text().strip()) / "inp" / f"{stretch_origin(session).name}.inp"
         return recording if recording.is_file() else None
 
     def capture_stretch(self) -> None:
@@ -2667,7 +2674,7 @@ class MainWindow(QMainWindow):
         profile = self._effective_profile(game)
         if len(selected) != 1 or not game or self.worker is not None:
             return
-        source = selected[0]
+        source = stretch_origin(selected[0])            # a stretch selected: its recorded game
         ram = stretch_ram(profile, self.hardware_profiles)
         if ram is None or self._stretch_source(source) is None:
             return

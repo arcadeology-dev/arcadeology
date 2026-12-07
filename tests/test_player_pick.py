@@ -86,6 +86,15 @@ class AppHelperTests(unittest.TestCase):
         self.assertEqual(app.stretch_ram(profile, families), ":maincpu:100000-10FFFF")
         self.assertIsNone(app.stretch_ram({"graphics": "cps2"}, families))
 
+    def test_a_stretch_comes_from_its_recorded_game(self):
+        from pathlib import Path
+
+        from pysg import app
+
+        game = Path("sessions") / "mslug2_play_20261207_205213_762238"
+        self.assertEqual(app.stretch_origin(game.with_name(game.name + "_stretch_4032-5832")), game)
+        self.assertEqual(app.stretch_origin(game), game)
+
     def test_session_has_ram_reads_the_manifest(self):
         import json
         from pathlib import Path
