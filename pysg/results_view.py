@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -609,6 +610,7 @@ def animation_entries(animations_dir: Path) -> list[dict]:
                 kinds[kind] = entries
         if kinds:
             result.append({"session": report.get("session") or folder.name, "folder": folder,
+                           "setname": str(report.get("setname") or animations_dir.parent.name),
                            "fps": float(report.get("fps") or 60.0), "kinds": kinds,
                            "time": report_path.stat().st_mtime})
     # move probes first (the player's own animations), then the newest
@@ -633,6 +635,61 @@ def load_animation_frames(path: Path) -> list[np.ndarray]:
             image.seek(index)
             frames.append(np.asarray(image.convert("RGBA")).copy())
     return frames
+
+
+EXPORT_FORMATS = {
+    "gif": N_("Animated GIF (*.gif)"),
+    "apng": N_("Animated PNG (*.png)"),
+    "strip": N_("Strip of the poses (*.png)"),
+    "pose": N_("Current pose (*.png)"),
+}
+
+
+def export_animation(frames: list[np.ndarray], durations_ms: list[int], path: Path, kind: str, scale: int = 1,
+                     pose: int = 0) -> Path:
+    """Write RGBA frames (same size) as an animated GIF or PNG (durations in ms, endless loop), a horizontal strip
+    of the poses or one pose; enlarged `scale` times without smoothing (pixel art)."""
+    from PIL import Image
+
+    images = [Image.fromarray(np.ascontiguousarray(frame), "RGBA") for frame in frames]
+    if scale != 1:
+        images = [image.resize((image.width * scale, image.height * scale), Image.Resampling.NEAREST)
+                  for image in images]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if kind == "pose":
+        images[pose].save(path)
+    elif kind == "strip":
+        strip = Image.new("RGBA", (sum(image.width for image in images), max(image.height for image in images)))
+        x = 0
+        for image in images:
+            strip.paste(image, (x, 0))
+            x += image.width
+        strip.save(path)
+    elif kind == "apng":
+        images[0].save(path, format="PNG", save_all=True, append_images=images[1:], duration=durations_ms, loop=0,
+                       disposal=1, blend=0)
+    else:
+        # GIF: index 255 is transparent (alpha below half); the others are the frame's exact colours when there are
+        # at most 255 of them (always for these sprites), else a reduced palette
+        converted = []
+        for image in images:
+            rgba = np.asarray(image)
+            opaque = rgba[..., 3] >= 128
+            colours, inverse = np.unique(rgba[..., :3][opaque], axis=0, return_inverse=True)
+            if len(colours) <= 255:
+                indexes = np.full(opaque.shape, 255, np.uint8)
+                indexes[opaque] = inverse.reshape(-1)
+                paletted = Image.fromarray(indexes, "P")
+                palette = np.zeros((256, 3), np.uint8)
+                palette[:len(colours)] = colours
+                paletted.putpalette(palette.reshape(-1).tolist())
+            else:
+                paletted = image.convert("RGB").quantize(255, method=Image.Quantize.MEDIANCUT)
+                paletted.paste(255, mask=Image.fromarray(np.where(opaque, 0, 255).astype(np.uint8), "L"))
+            converted.append(paletted)
+        converted[0].save(path, format="GIF", save_all=True, append_images=converted[1:], duration=durations_ms,
+                          loop=0, disposal=2, transparency=255, optimize=False)
+    return path
 
 
 class AnimationPanel(QWidget):
@@ -684,7 +741,13 @@ class AnimationPanel(QWidget):
         self.zoom.currentIndexChanged.connect(lambda *_: self._show_frame())
         tools.addWidget(self.zoom)
         tools.addStretch(1)
-        self.open_button = QPushButton(tr("Open folder"))
+        self.save_button = QPushButton(tr("Save as…"))
+        self.save_button.setToolTip(tr("Saves the animation shown: animated GIF, animated PNG, strip of the poses or "
+                                       "the current pose; at the zoom shown, with the game's timing"))
+        self.save_button.clicked.connect(self.save_as)
+        tools.addWidget(self.save_button)
+        self.open_button = QPushButton(tr("Show in folder"))
+        self.open_button.setToolTip(tr("Opens the folder of the animation with its file selected"))
         self.open_button.clicked.connect(self.open_folder)
         tools.addWidget(self.open_button)
         viewer_layout.addLayout(tools)
@@ -717,10 +780,14 @@ class AnimationPanel(QWidget):
         self.index = 0
         self.playing = True
         self.folder: Path | None = None
+        self.current_file: Path | None = None
+        self.arrays: list[np.ndarray] = []
+        self.setname = ""
+        self.export_folder: Path | None = None
         self._set_controls(False)
 
     def _set_controls(self, enabled: bool) -> None:
-        for widget in (self.play_button, self.previous_button, self.next_button):
+        for widget in (self.play_button, self.previous_button, self.next_button, self.save_button):
             widget.setEnabled(enabled)
         self.open_button.setEnabled(self.folder is not None)
 
@@ -750,7 +817,8 @@ class AnimationPanel(QWidget):
                     item = QTreeWidgetItem(kind_item, [animation_title(entry, index)])
                     item.setData(0, Qt.ItemDataRole.UserRole, {"path": str(entry["path"]),
                                                                "durations": list(entry.get("durations") or []),
-                                                               "fps": session["fps"], "count": entry.get("count")})
+                                                               "fps": session["fps"], "count": entry.get("count"),
+                                                               "setname": session["setname"]})
                     item.setData(0, Qt.ItemDataRole.UserRole + 1, str(session["folder"]))
                     first = first or item
         if first is not None:
@@ -764,6 +832,7 @@ class AnimationPanel(QWidget):
         self.folder = Path(folder) if folder else None
         data = item.data(0, Qt.ItemDataRole.UserRole)
         if not data:
+            self.current_file = None
             self._set_controls(False)
             return
         self.timer.stop()
@@ -774,6 +843,9 @@ class AnimationPanel(QWidget):
             self.image.setText(tr("Cannot open {name}").format(name=Path(data["path"]).name))
             self._set_controls(False)
             return
+        self.arrays = arrays
+        self.current_file = Path(data["path"])
+        self.setname = data.get("setname") or ""
         self.frames = [QImage(np.ascontiguousarray(a).data, a.shape[1], a.shape[0], a.shape[1] * 4,
                               QImage.Format.Format_RGBA8888).copy() for a in arrays]
         durations = [int(d) for d in data["durations"]]
@@ -819,5 +891,49 @@ class AnimationPanel(QWidget):
         self._schedule()
 
     def open_folder(self) -> None:
-        if self.folder is not None:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.folder)))
+        """Explorer on the folder with the shown animation's file selected (the session folder otherwise)."""
+        target = self.current_file or self.folder
+        if target is None:
+            return
+        if os.name == "nt" and self.current_file is not None:
+            import subprocess
+
+            subprocess.Popen(["explorer", "/select,", str(self.current_file)])
+        else:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(target if target.is_dir() else target.parent)))
+
+    def save_as(self) -> Path | None:
+        """Save the shown animation in the format chosen in the dialog (see export_animation)."""
+        if not self.frames or self.current_file is None:
+            return None
+        from PySide6.QtCore import QStandardPaths
+        from PySide6.QtWidgets import QFileDialog
+
+        filters = {tr(label): kind for kind, label in EXPORT_FORMATS.items()}
+        folder = self.export_folder or Path(QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.PicturesLocation) or Path.home())
+        stem = f"{self.setname}_{self.current_file.stem}" if self.setname else self.current_file.stem
+        path, chosen = QFileDialog.getSaveFileName(self, tr("Save the animation"), str(folder / f"{stem}.gif"),
+                                                   ";;".join(filters))
+        if not path:
+            return None
+        kind = filters.get(chosen, "gif")
+        path = Path(path)
+        suffix = ".gif" if kind == "gif" else ".png"
+        if path.suffix.lower() != suffix:
+            path = path.with_suffix(suffix)
+        if kind == "strip" and not path.stem.endswith("_strip"):
+            path = path.with_name(path.stem + "_strip" + suffix)
+        if kind == "pose":
+            path = path.with_name(f"{path.stem}_pose{self.index + 1}{suffix}")
+        durations = [round(d * 1000 / self.fps) for d in self.durations]
+        try:
+            export_animation(self.arrays, durations, path, kind, self.ZOOMS[self.zoom.currentData()], self.index)
+        except OSError as exc:
+            from PySide6.QtWidgets import QMessageBox
+
+            QMessageBox.warning(self, tr("Save the animation"), str(exc))
+            return None
+        self.export_folder = path.parent
+        self.pose_label.setText(tr("Saved: {path}").format(path=path))
+        return path

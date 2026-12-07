@@ -16,6 +16,7 @@ from pysg.results_view import (
     AnimationPanel,
     AudioPanel,
     animation_entries,
+    export_animation,
     load_animation_frames,
     SpritePanel,
     audio_entries,
@@ -271,6 +272,53 @@ class ResultsViewTests(unittest.TestCase):
                 self.assertEqual(panel.timer.interval(), 400)
                 panel.load(None)
                 self.assertIn("Nessuna animazione", panel.info.text())
+            finally:
+                panel.close()
+
+    def test_export_formats_keep_pixels_and_timing(self):
+        red = np.zeros((4, 3, 4), np.uint8); red[1:3, 1] = (255, 0, 0, 255)
+        blue = np.zeros((4, 3, 4), np.uint8); blue[0, :] = (0, 0, 255, 255)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            gif = export_animation([red, blue], [100, 200], folder / "a.gif", "gif", scale=2)
+            with Image.open(gif) as image:
+                self.assertEqual((image.n_frames, image.size), (2, (6, 8)))
+                image.seek(1)
+                pixels = np.asarray(image.convert("RGBA"))
+                self.assertEqual(tuple(pixels[0, 0]), (0, 0, 255, 255))
+                self.assertEqual(pixels[7, 5, 3], 0)                           # transparent
+                self.assertEqual(image.info.get("duration"), 200)
+            apng = export_animation([red, blue], [100, 200], folder / "a.png", "apng")
+            with Image.open(apng) as image:
+                self.assertEqual(image.n_frames, 2)
+                self.assertTrue((np.asarray(image.convert("RGBA")) == red).all())
+            strip = export_animation([red, blue], [100, 200], folder / "s.png", "strip")
+            with Image.open(strip) as image:
+                self.assertEqual(image.size, (6, 4))
+            pose = export_animation([red, blue], [100, 200], folder / "p.png", "pose", scale=3, pose=1)
+            with Image.open(pose) as image:
+                self.assertEqual(image.size, (9, 12))
+
+    def test_animation_panel_saves_what_is_shown(self):
+        from unittest.mock import patch as mock_patch
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            animations = _make_animations(Path(temp_dir), "mslug")
+            panel = AnimationPanel()
+            try:
+                panel.load(animations)
+                target = Path(temp_dir) / "export" / "walk"
+                with mock_patch("PySide6.QtWidgets.QFileDialog.getSaveFileName",
+                                return_value=(str(target), "GIF animata (*.gif)")) as dialog:
+                    saved = panel.save_as()
+                self.assertEqual(saved, target.with_suffix(".gif"))
+                self.assertTrue(dialog.call_args.args[2].endswith("mslug_001_right.gif"))   # default name
+                with Image.open(saved) as image:
+                    self.assertEqual((image.n_frames, image.size), (2, (8, 8)))         # zoom 200%
+                with mock_patch("subprocess.Popen") as popen:
+                    panel.open_folder()
+                if os.name == "nt":
+                    self.assertEqual(popen.call_args.args[0][:2], ["explorer", "/select,"])
             finally:
                 panel.close()
 
