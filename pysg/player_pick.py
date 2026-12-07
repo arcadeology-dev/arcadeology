@@ -17,8 +17,13 @@ from .animations import Item, track_entities
 MIN_TRACK_FRAMES = 60      # a shorter track says too little about which word follows it
 MIN_MOVE = 16              # pixels: the character must move at least this much, else every still word fits
 MAX_LAG = 3                # RAM written up to this many frames before/after the sprites
-MAX_SPREAD = 12            # median distance (pixels) between word and box allowed for a candidate
+MAX_SPREAD = 12            # mean distance (pixels) between word and box allowed for a candidate
+CLOSE = {"x": 16, "y": 4}   # pixels: a word "with" the box in a frame (the box centre moves with the pose:
+                           # an arm or a gun held out; the feet stay put)
+CLOSE_SHARE = 0.9          # ... in at least this share of the frames
+FAR = 64                   # distances are counted up to this (one wild frame does not sink a word)
 PAIR_DISTANCE = 0x20       # x and y of the same object sit this close in RAM
+PAIR_TOLERANCE = 1.0       # pixels of combined spread within which the closest pair wins
 TOP = 5
 
 
@@ -27,7 +32,7 @@ class Candidate:
     address: int
     sign: int              # +1: grows with the screen coordinate, -1: grows the other way (y counted upwards)
     offset: int            # word = sign * screen + offset (median)
-    spread: float          # median absolute distance from that line, pixels
+    spread: float          # mean distance from that line, pixels
     lag: int               # RAM frame = sprite frame + lag
     frames: int
 
@@ -95,9 +100,13 @@ def candidates(track: list[tuple[int, Item]], ram, base: int, axis: str) -> list
         for sign in (1, -1):
             offsets = words - sign * values[:, None]
             middle = np.median(offsets, axis=0)
-            spread = np.median(np.abs(offsets - middle), axis=0)
+            distance = np.abs(offsets - middle)
+            # the mean (not the median) distance: a character standing on the ground most of the stretch makes any
+            # word that is still most of the time look like its y; its few jumps must count
+            spread = np.minimum(distance, FAR).mean(axis=0)
+            close = (distance <= CLOSE[axis]).mean(axis=0) >= CLOSE_SHARE
             moving = (words.max(0) - words.min(0)) >= MIN_MOVE
-            for word in np.flatnonzero(moving & (spread <= MAX_SPREAD)):
+            for word in np.flatnonzero(moving & close & (spread <= MAX_SPREAD)):
                 candidate = Candidate(base + 2 * int(columns[word]), sign, int(middle[word]), float(spread[word]),
                                       lag, len(indexes))
                 key = (candidate.address, sign)
@@ -112,7 +121,12 @@ def best_pair(xs: list[Candidate], ys: list[Candidate]) -> tuple[Candidate, Cand
              if 0 < abs(x.address - y.address) <= PAIR_DISTANCE]
     if not pairs:
         return None
-    _, _, x, y = min(pairs, key=lambda pair: (pair[0], pair[1], pair[2].address))
+    # games keep copies of the position (other objects, the copy made for drawing): among the pairs about as good as
+    # the best, the closest fields (the same object: Metal Slug's x and y are 4 bytes apart), then the copy written
+    # first (lowest lag: the game's own value, the others are copied from it)
+    best = min(pair[0] for pair in pairs)
+    _, _, x, y = min((pair for pair in pairs if pair[0] <= best + PAIR_TOLERANCE),
+                     key=lambda pair: (pair[1], pair[2].lag + pair[3].lag, pair[0], pair[2].address))
     return x, y
 
 

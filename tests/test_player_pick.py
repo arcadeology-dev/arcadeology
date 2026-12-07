@@ -64,6 +64,15 @@ class PickTests(unittest.TestCase):
         self.assertEqual(report["pair"]["x"]["address"], "0x100006")
         self.assertEqual(report["pair"]["x"]["lag"], 2)
 
+    def test_the_copy_written_first_wins_over_the_copy_for_drawing(self):
+        def candidate(address, lag):
+            return pp.Candidate(address, 1, 0, 0.5, lag, 100)
+
+        xs = [candidate(0x101580, 0), candidate(0x101578, -2)]
+        ys = [candidate(0x101584, 0), candidate(0x10157C, -2), candidate(0x101568, -2)]
+        x, y = pp.best_pair(xs, ys)
+        self.assertEqual((x.address, y.address), (0x101578, 0x10157C))
+
     def test_a_click_on_nothing_says_so(self):
         frames, ram = scene()
         report = pp.find_player(frames, ram, 0x100000, 60, 5, 5)
