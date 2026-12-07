@@ -30,7 +30,7 @@ CHEATS_FILE = "cheats.lua"          # hand-written Lua: only in local/ (code is 
 CHEATS_DATA_FILE = "cheats.txt"     # declarative cheats (mame_probe/sg_cheats.lua): the shareable format
 NOTES_FILE = "notes.md"
 TRACKS_FILE = "tracks.txt"
-PLAYER_FILE = "player.json"         # the player's RAM addresses, found by `pysg find-player --save`
+PLAYER_FILE = "player.json"         # the player's RAM addresses (pysg moveset)
 SOUND_PS1_FILE = "sound.ps1"
 SOUND_JSON_FILE = "sound.json"
 

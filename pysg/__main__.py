@@ -2238,55 +2238,6 @@ def cmd_neogeo_validate(args) -> None:
         (session.path / "neogeo_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
-def cmd_find_player(args) -> None:
-    """Find the player's screen position in the work RAM (see pysg/player_probe.py)."""
-    import subprocess as sp
-    from datetime import datetime
-
-    from . import game_flag, player_probe
-    from .hardware_profiles import load_hardware_profiles, match_hardware_profiles, parse_mame_machine_xml
-
-    mame = Path(args.mame)
-    if not (mame / "mame.exe").is_file():
-        raise SystemExit(tr("mame.exe not found in {folder}").format(folder=mame))
-    family = machine_family(args.setname, mame, args.family)
-    probe_cfg = (family or {}).get("probe") or {}
-    player_cfg = probe_cfg.get("player")
-    if not player_cfg or not probe_cfg.get("work_ram"):
-        raise SystemExit(tr("Hardware family without data for the player probe"))
-    try:
-        config = player_probe.player_config(player_cfg, probe_cfg, args.player)
-    except ValueError as exc:
-        raise SystemExit(f"{args.setname}: {exc}")
-    if args.moves:
-        config["moves"] = args.moves
-    if args.play_at:
-        config["play_at"] = args.play_at
-    ram_range = game_flag.parse_range(probe_cfg["work_ram"])
-    suffix = "_p2" if args.player == 2 else ""
-    out = ROOT / "sessions" / f"{args.setname}_player{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
-    print(tr("{setname}: MAME probe with known moves ({moves})").format(setname=args.setname, moves=config["moves"]))
-    run = player_probe.probe(mame, args.rompath, args.setname, ram_range, config, out,
-                             paths.APP_DIR / "mame_probe" / "find_player.lua", args.choice, args.shots,
-                             players=str(args.player))
-    xs = player_probe.x_candidates(run, int(probe_cfg.get("screen_width", player_probe.SCREEN_WIDTH)))
-    ys = player_probe.y_candidates(run)
-    pair = player_probe.best_pair(xs, ys)
-    player_probe.write_report(out / "player.json", args.setname, run, xs, ys, pair)
-    if pair is None:
-        print(tr("{setname}: no x/y pair found ({xs} x candidates, {ys} y candidates; report {path})").format(
-            setname=args.setname, xs=len(xs), ys=len(ys), path=out / "player.json"))
-    else:
-        print(tr("{setname}: player x {x}, y {y} (report {path})").format(
-            setname=args.setname, x=pair[0]["address"], y=pair[1]["address"], path=out / "player.json"))
-    if args.save:
-        if pair is None:
-            raise SystemExit(tr("{setname}: the player was not found; nothing saved").format(setname=args.setname))
-        saved = game_data.save_player(args.setname, {"x": pair[0]["address"], "y": pair[1]["address"]},
-                                      player=args.player)
-        print(tr("Player addresses saved in {path}").format(path=saved))
-
-
 def machine_family(setname: str, mame: Path, family_id: str | None = None) -> dict | None:
     """The hardware family of a set: the given id, else the one matching its MAME driver (-listxml)."""
     import subprocess as sp
@@ -2305,47 +2256,6 @@ def machine_family(setname: str, mame: Path, family_id: str | None = None) -> di
 
 ANIMATION_KINDS = ("moves", "cycles", "part_cycles", "one_shots")
 
-
-def session_ram(current):
-    """(frames, base address) of the work RAM a stretch capture saved (plugin SG_RAM), or (None, None)."""
-    for item in current.manifest.get("frame_items", []):
-        if item["tag"] == "workram":
-            match = re.match(r"bus 0x([0-9A-Fa-f]+)", str(item.get("name", "")))
-            if match:
-                return current.item_frames("workram"), int(match.group(1), 16)
-    return None, None
-
-
-def cmd_pick_player(args) -> None:
-    """The player's x and y in RAM from a character clicked on one frame of a stretch capture (VRAM and work RAM
-    at every frame): the entity under the click is followed and the RAM words that move with it are the
-    candidates. Report in <session>/player_pick.json; --save writes local/<set>/player.json."""
-    from .neogeo_animations import NeoGeoObjects
-    from . import player_pick
-
-    current = Session.load(Path(args.session))
-    ram, base = session_ram(current)
-    if ram is None:
-        raise SystemExit(tr("{session}: no work RAM in the capture (capture a stretch of a game)").format(
-            session=current.path))
-    index = args.frame - 1                      # plugin frame number -> frame index
-    frames = NeoGeoObjects(current).collect(label=tr("Following the character: frames"))
-    report = player_pick.find_player(frames, ram, base, index, args.x, args.y)
-    report["player"] = args.player
-    (current.path / "player_pick.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    pair = report["pair"]
-    if pair is None:
-        reasons = {"nothing_there": tr("no character at that point"),
-                   "short_track": tr("the character is on screen for too few frames"),
-                   "no_pair": tr("no pair of RAM words follows the character")}
-        raise SystemExit(tr("Player not found: {reason}").format(reason=reasons.get(report.get("error"), "?")))
-    print(tr("Player {number}: x {x}, y {y} (followed for {frames} frames)").format(
-        number=args.player, x=pair["x"]["address"], y=pair["y"]["address"], frames=report["track_frames"]))
-    if args.save:
-        setname = str(current.manifest.get("setname"))
-        path = game_data.save_player(setname, {"x": pair["x"]["address"], "y": pair["y"]["address"]},
-                                     player=args.player)
-        print(tr("Saved in {path}").format(path=path))
 
 
 def cmd_animations(args) -> None:
@@ -2515,8 +2425,8 @@ def cmd_moveset(args) -> None:
     except ValueError as exc:
         raise SystemExit(f"{args.setname}: {exc}")
     if not player.get("x") or not player_cfg.get("moveset"):
-        raise SystemExit(tr("{setname}: the player's address is needed (pysg find-player --save) and the family "
-                            "a moveset")
+        raise SystemExit(tr("{setname}: the player's address is needed (player.x in the profile or player.json) "
+                            "and the family a moveset")
                          .format(setname=args.setname))
     base = int(player["x"], 16) & ~0xFF
     ram = f"0x{base:X}-0x{base + 0xFF:X}"          # the player's object: x, y and their neighbours
@@ -2870,20 +2780,6 @@ def main(argv: list[str] | None = None) -> None:
                          "player loses quickly)")
     gf.add_argument("--show", type=int, default=12, help="candidates to print")
     gf.set_defaults(func=cmd_find_game_flag)
-    fp = sub.add_parser("find-player", help="find the player's screen x and y in the work RAM: a MAME probe "
-                        "performs known moves (right, left, jump...) and dumps the RAM at every frame")
-    fp.add_argument("setname")
-    fp.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"), help="MAME folder (mame.exe)")
-    fp.add_argument("--rompath", help="ROM folder")
-    fp.add_argument("--family", help="hardware profile id (default: from the MAME driver)")
-    fp.add_argument("--choice", type=int, help="cheat choice (weapon, plane, character) during the probe")
-    fp.add_argument("--moves", help="moves 'move:frames,...' (default: the family's probe data)")
-    fp.add_argument("--play-at", type=int, help="frame of the first move (default: the family's probe data)")
-    fp.add_argument("--shots", type=int, default=0, help="save the screen every N frames (shots/, to check the moves)")
-    fp.add_argument("--player", type=int, choices=(1, 2), default=1, help="player 1 or 2 (playing alone)")
-    fp.add_argument("--save", action="store_true", help="save the addresses found in local/<set>/player.json "
-                    "(used by pysg moveset and the app's Moves button)")
-    fp.set_defaults(func=cmd_find_player)
     ms = sub.add_parser("moveset", help="dense capture of the player's moves (family moveset, game player "
                         "addresses), then the animations of each move")
     ms.add_argument("setname")
@@ -2899,15 +2795,6 @@ def main(argv: list[str] | None = None) -> None:
     ms.add_argument("--fps", type=float, default=60.0)
     ms.add_argument("--no-animations", action="store_true", help="only the capture")
     ms.set_defaults(func=cmd_moveset)
-    pp = sub.add_parser("pick-player", help="the player's x and y in RAM from a character clicked on a frame of a "
-                        "stretch capture (VRAM and work RAM at every frame)")
-    pp.add_argument("session")
-    pp.add_argument("--frame", type=int, required=True, help="frame number of the click (as in frames.jsonl)")
-    pp.add_argument("--x", type=int, required=True, help="screen x of the click")
-    pp.add_argument("--y", type=int, required=True, help="screen y of the click")
-    pp.add_argument("--player", type=int, choices=(1, 2), default=1)
-    pp.add_argument("--save", action="store_true", help="save the addresses in local/<set>/player.json")
-    pp.set_defaults(func=cmd_pick_player)
     an = sub.add_parser("animations", help="animations from dense captures (VRAM at every frame): cycles, one-shot "
                         "animations, the player's moves of a move probe; output in <root>\\<set>\\animations")
     an.add_argument("sessions", nargs="+")

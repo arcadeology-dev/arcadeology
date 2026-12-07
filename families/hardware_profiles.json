@@ -63,7 +63,7 @@
       "start": ":edge:joy:START|1 Player Start",
       "fire": ":edge:joy:JOY1|P1 A",
       "player": {
-        "description": "pysg find-player: Start, A pressed to skip the intro screens, then known moves (verified on Metal Slug)",
+        "description": "pysg moveset: Start, A pressed to skip the intro screens, then the moves (verified on Metal Slug)",
         "skip": ":edge:joy:JOY1|P1 A",
         "keys": {
           "right": ":edge:joy:JOY1|P1 Right",
@@ -74,7 +74,7 @@
           "fire": ":edge:joy:JOY1|P1 A",
           "grenade": ":edge:joy:JOY1|P1 C"
         },
-        "p2_description": "player 2 (find-player / moveset --player 2): its coin, Start, intro skip and keys. Metal Slug does not start player 2 alone: Coin 2 + 2 Players Start begins a game for two, so player 1 is in the game too (cheats of both), walks to the left edge (partner) and waits; in the moves to the right and the jumps it walks and jumps too (partner_follow: the screen does not scroll while a player stays at the left edge); in the vulnerable moves player 1 walks away to the left, so the enemies find player 2 alone (a player 1 dying too would get its palette slots given out again, mixed up with player 2's)",
+        "p2_description": "player 2 (moveset --player 2): its coin, Start, intro skip and keys. Metal Slug does not start player 2 alone: Coin 2 + 2 Players Start begins a game for two, so player 1 is in the game too (cheats of both), walks to the left edge (partner) and waits; in the moves to the right and the jumps it walks and jumps too (partner_follow: the screen does not scroll while a player stays at the left edge); in the vulnerable moves player 1 walks away to the left, so the enemies find player 2 alone (a player 1 dying too would get its palette slots given out again, mixed up with player 2's)",
         "p2": {
           "coin": ":AUDIO_COIN|Coin 2",
           "start": ":edge:joy:START|2 Players Start",

@@ -241,26 +241,19 @@ def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
     return resolve_tour_template(merged, hardware)
 
 
-def _family_player_probe(profile: dict | None, hardware_profiles: list[dict], search: bool = False) -> dict:
-    """The family's probe.player when it has a moveset (and, to search the player, the work RAM to scan)."""
+def _family_player_probe(profile: dict | None, hardware_profiles: list[dict]) -> dict:
+    """The family's probe.player when it has a moveset."""
     if not profile:
         return {}
     family = family_of(profile, hardware_profiles) or {}
     probe = family.get("probe") or {}
     player = probe.get("player") or {}
-    return player if player.get("moveset") and (probe.get("work_ram") or not search) else {}
+    return player if player.get("moveset") else {}
 
 
-def stretch_ram(profile: dict | None, hardware_profiles: list[dict]) -> str | None:
-    """capture.ps1 -Ram value ("cpu:start-end") for a stretch capture: the family's work RAM; None when the family
-    has none or its sprites cannot be turned into animations yet (Neo Geo only)."""
-    if not profile or profile.get("graphics") != "neogeo":
-        return None
-    probe = (family_of(profile, hardware_profiles) or {}).get("probe") or {}
-    match = re.match(r"^\s*(?:0x)?([0-9A-Fa-f]+)\s*-\s*(?:0x)?([0-9A-Fa-f]+)\s*$", str(probe.get("work_ram", "")))
-    if not match:
-        return None
-    return f"{probe.get('cpu', ':maincpu')}:{match.group(1).upper()}-{match.group(2).upper()}"
+def stretch_available(profile: dict | None) -> bool:
+    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo only)."""
+    return bool(profile) and profile.get("graphics") == "neogeo"
 
 
 def stretch_origin(session: Path) -> Path:
@@ -268,15 +261,6 @@ def stretch_origin(session: Path) -> Path:
     otherwise."""
     name, marker, _ = session.name.partition("_stretch_")
     return session.with_name(name) if marker else session
-
-
-def session_has_ram(session: Path) -> bool:
-    """A stretch capture: work RAM saved with the VRAM (pysg pick-player can use it)."""
-    try:
-        manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return any(item.get("tag") == "workram" for item in manifest.get("frame_items", []))
 
 
 def session_frame_count(session: Path) -> int:
@@ -293,9 +277,9 @@ def _player_x(profile: dict | None, number: int) -> str | None:
     return player.get("x")
 
 
-def family_players(profile: dict | None, hardware_profiles: list[dict], search: bool = False) -> list[int]:
+def family_players(profile: dict | None, hardware_profiles: list[dict]) -> list[int]:
     """The players the family's move probe can drive: 1, and 2 when it has player 2's inputs (probe.player.p2)."""
-    probe = _family_player_probe(profile, hardware_profiles, search)
+    probe = _family_player_probe(profile, hardware_profiles)
     if not probe:
         return []
     return [1, 2] if probe.get("p2") else [1]
@@ -303,7 +287,7 @@ def family_players(profile: dict | None, hardware_profiles: list[dict], search: 
 
 def move_probe(profile: dict | None, hardware_profiles: list[dict]) -> dict | None:
     """The family's move probe (probe.player of hardware_profiles.json) if the game profile knows where a player
-    is (player.x or player.p2.x, found with `pysg find-player`); else None."""
+    is (player.x or player.p2.x of the profile or player.json); else None."""
     if not profile or not movable_players(profile, hardware_profiles):
         return None
     return _family_player_probe(profile, hardware_profiles)
@@ -314,20 +298,8 @@ def movable_players(profile: dict | None, hardware_profiles: list[dict]) -> list
     return [number for number in family_players(profile, hardware_profiles) if _player_x(profile, number)]
 
 
-def searchable_players(profile: dict | None, hardware_profiles: list[dict]) -> list[int]:
-    """The players that can still be searched (`pysg find-player`): the family drives them, their x is unknown."""
-    return [number for number in family_players(profile, hardware_profiles, search=True)
-            if not _player_x(profile, number)]
-
-
 def moves_available(profile: dict | None, hardware_profiles: list[dict]) -> bool:
     return move_probe(profile, hardware_profiles) is not None
-
-
-def player_search_available(profile: dict | None, hardware_profiles: list[dict]) -> bool:
-    """A player can be searched: the family has probe data for it and a moveset to use it, and that player's
-    address is not known yet."""
-    return bool(profile) and bool(searchable_players(profile, hardware_profiles))
 
 
 def tour_available(profile: dict | None) -> bool:
@@ -989,19 +961,13 @@ class MainWindow(QMainWindow):
             "is captured; then its animations are extracted (Animations tab). A few minutes, ~0.5 GB."
         ))
         self.moves_button.clicked.connect(self.capture_moves)
-        self.find_player_button = QPushButton(tr("Find the player"))
-        self.find_player_button.setToolTip(tr(
-            "Needed once per game before \"Moves\": MAME plays a few known moves (right, left, jump) and the RAM "
-            "byte that follows them is the player's position. About a minute."
-        ))
-        self.find_player_button.clicked.connect(self.find_player)
         self.frame_count = QSpinBox()
         self.frame_count.setRange(1, 1_000_000)
         self.frame_count.setValue(12000)
         self.frame_count.setSuffix(" " + tr("frames"))
         self.frame_count.setToolTip(tr("Length of the demo capture (about 60 frames per second of play)"))
         for widget in (self.capture_button, self.frame_count, self.record_button, self.tour_button,
-                       self.find_player_button, self.moves_button):
+                       self.moves_button):
             capture_layout.addWidget(widget)
         actions_row.addWidget(capture_box)
         extract_box = QGroupBox(tr("Extract"))
@@ -1075,16 +1041,11 @@ class MainWindow(QMainWindow):
         self.open_output_button.clicked.connect(self.open_output)
         self.stretch_button = QPushButton(tr("Capture a stretch…"))
         self.stretch_button.setToolTip(tr("Replay the selected recorded game and save every frame of a stretch: "
-                                          "animations of everything on screen, then point at the player."))
+                                          "the animations of everything on screen."))
         self.stretch_button.clicked.connect(self.capture_stretch)
-        self.pick_button = QPushButton(tr("Point at the player…"))
-        self.pick_button.setToolTip(tr("Click on the player's character in the selected stretch: its position in "
-                                       "RAM is found and saved (then the Moves button can be used)."))
-        self.pick_button.clicked.connect(self.pick_player)
         session_buttons.addWidget(self.delete_session_button)
         session_buttons.addWidget(self.open_session_button)
         session_buttons.addWidget(self.stretch_button)
-        session_buttons.addWidget(self.pick_button)
         session_buttons.addStretch(1)
         session_buttons.addWidget(self.open_output_button)
         session_layout.addLayout(session_buttons)
@@ -1877,16 +1838,12 @@ class MainWindow(QMainWindow):
         has_moves = moves_available(profile, self.hardware_profiles)
         self.moves_button.setVisible(has_moves)
         self.moves_button.setEnabled(enabled and has_moves and not busy)
-        can_search = player_search_available(profile, self.hardware_profiles)
-        self.find_player_button.setVisible(can_search)
-        self.find_player_button.setEnabled(enabled and can_search and not busy)
         has_selection = bool(self.sessions.selectedItems())
         self.delete_session_button.setEnabled(has_selection and not busy)
         self.open_session_button.setEnabled(has_selection)
         selected = self._selected_session_paths()
         single = selected[0] if len(selected) == 1 else None
         self.stretch_button.setEnabled(not busy and single is not None and self._stretch_source(single) is not None)
-        self.pick_button.setEnabled(not busy and single is not None and session_has_ram(single))
         self.scan_button.setEnabled(not busy)
         self.settings_button.setEnabled(not busy)
         self.cancel_button.setVisible(busy and getattr(self, "_job_cancellable", True))
@@ -2661,13 +2618,13 @@ class MainWindow(QMainWindow):
         """The .inp of a recorded game session (same name, MAME inp folder) when the selected game's family can
         capture stretches, else None."""
         profile = self._effective_profile(self.selected_game)
-        if stretch_ram(profile, self.hardware_profiles) is None:
+        if not stretch_available(profile):
             return None
         recording = Path(self.mame_path.text().strip()) / "inp" / f"{stretch_origin(session).name}.inp"
         return recording if recording.is_file() else None
 
     def capture_stretch(self) -> None:
-        """Dense capture (VRAM and work RAM at every frame) of a stretch of the selected recorded game, then its
+        """Dense capture (VRAM at every frame) of a stretch of the selected recorded game, then its
         animations."""
         selected = self._selected_session_paths()
         game = self.selected_game
@@ -2675,8 +2632,7 @@ class MainWindow(QMainWindow):
         if len(selected) != 1 or not game or self.worker is not None:
             return
         source = stretch_origin(selected[0])            # a stretch selected: its recorded game
-        ram = stretch_ram(profile, self.hardware_profiles)
-        if ram is None or self._stretch_source(source) is None:
+        if self._stretch_source(source) is None:
             return
         try:
             mame = self._mame_directory()
@@ -2686,7 +2642,7 @@ class MainWindow(QMainWindow):
             return
         from .stretch_view import StretchDialog
 
-        per_frame = disk_space.capture_bytes(profile, 1000, share_every=1, shot_every=0) // 1000 + 0x10000
+        per_frame = disk_space.capture_bytes(profile, 1000, share_every=1, shot_every=0) // 1000
         dialog = StretchDialog(source, session_frame_count(source), per_frame, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
@@ -2696,7 +2652,7 @@ class MainWindow(QMainWindow):
         name = f"{source.name}_stretch_{first}-{last}"
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(APP_DIR / "capture.ps1"),
                    "-Game", game, "-Mame", str(mame), "-Playback", source.name, "-Name", name, "-Force",
-                   "-ShareEvery", "1", "-SharePhase", str(first), "-Until", str(last), "-Ram", ram,
+                   "-ShareEvery", "1", "-SharePhase", str(first), "-Until", str(last),
                    "-ShotEvery", "30", "-ShotFrom", str(first)]
         rom_path = self.rom_path.text().strip()
         if rom_path:
@@ -2718,70 +2674,6 @@ class MainWindow(QMainWindow):
 
         self.pending_session = name
         self._start_job(tr("Stretch of {session}").format(session=source.name), operation, result_view="animations")
-
-    def pick_player(self) -> None:
-        """Click on the player's character in the selected stretch: `pysg pick-player --save`."""
-        selected = self._selected_session_paths()
-        game = self.selected_game
-        if len(selected) != 1 or not game or self.worker is not None or not session_has_ram(selected[0]):
-            return
-        from .stretch_view import PickDialog, shot_frames
-
-        session = selected[0]
-        if not shot_frames(session):
-            QMessageBox.warning(self, tr("Point at the player"), tr("The stretch has no screenshots."))
-            return
-        profile = self._effective_profile(game)
-        players = family_players(profile, self.hardware_profiles) or [1]
-        dialog = PickDialog(session, players, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.selection() is None:
-            return
-        frame, x, y, number = dialog.selection()
-        arguments = ["pick-player", str(session), "--frame", str(frame), "--x", str(x), "--y", str(y),
-                     "--player", str(number), "--save"]
-
-        def operation(
-            log: Callable[[str], None],
-            progress: ProgressCallback,
-            process_tree_changed: ProcessTreeCallback,
-        ) -> None:
-            progress(0, 0, tr("Following the character through the stretch"))
-            self._run_pysg(arguments, log, progress, process_tree_changed)
-            return None
-
-        self._start_job(tr("Player of {setname}").format(setname=game), operation)
-
-    def find_player(self) -> None:
-        """`pysg find-player --save`: the player's RAM address of the selected game, saved in local/<set>/player.json;
-        the Moves button appears afterwards."""
-        game = self.selected_game
-        profile = self._effective_profile(game)
-        if not game or self.worker is not None or not player_search_available(profile, self.hardware_profiles):
-            return
-        try:
-            mame = self._mame_directory()
-        except ValueError as exc:
-            QMessageBox.warning(self, tr("MAME configuration"), str(exc))
-            return
-        number = self._ask_player(tr("Find the player"), searchable_players(profile, self.hardware_profiles))
-        if number is None:
-            return
-        arguments = ["find-player", game, "--mame", str(mame), "--save",
-                     "--family", str(profile["hardware_profile"]), "--player", str(number)]
-        rom_path = self.rom_path.text().strip()
-        if rom_path:
-            arguments += ["--rompath", rom_path]
-
-        def operation(
-            log: Callable[[str], None],
-            progress: ProgressCallback,
-            process_tree_changed: ProcessTreeCallback,
-        ) -> None:
-            progress(0, 0, tr("Player search: MAME plays known moves"))
-            self._run_pysg(arguments, log, progress, process_tree_changed)
-            return None
-
-        self._start_job(tr("Player search in {setname}").format(setname=game), operation)
 
     def capture_moves(self) -> None:
         """Move probe: `pysg moveset` (dense capture of the player's moves + animations) for the selected game."""

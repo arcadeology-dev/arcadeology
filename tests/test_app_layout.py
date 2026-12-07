@@ -118,24 +118,14 @@ class MoveProbeTests(unittest.TestCase):
         self.assertFalse(app.moves_available(profile, [no_moveset]))
         self.assertFalse(app.moves_available(None, [self.FAMILY]))
 
-    def test_player_search_until_the_player_is_known(self):
-        family = {**self.FAMILY, "probe": {"work_ram": "0x100000-0x10FFFF", **self.FAMILY["probe"]}}
-        profile = {"graphics": "neogeo", "hardware_profile": "snk_neogeo"}
-        self.assertTrue(app.player_search_available(profile, [family]))
-        self.assertFalse(app.player_search_available({**profile, "player": {"x": "0x100462"}}, [family]))
-        self.assertFalse(app.player_search_available(profile, [self.FAMILY]))        # no work RAM: no probe
-        self.assertFalse(app.player_search_available(None, [family]))
-
     def test_second_player_when_the_family_has_its_inputs(self):
         probe = {"work_ram": "0x100000-0x10FFFF", "player": {**self.FAMILY["probe"]["player"], "p2": {"keys": {}}}}
         family = {**self.FAMILY, "probe": probe}
         profile = {"graphics": "neogeo", "hardware_profile": "snk_neogeo"}
-        self.assertEqual(app.searchable_players(profile, [family]), [1, 2])
+        self.assertEqual(app.movable_players(profile, [family]), [])
         found_p1 = {**profile, "player": {"x": "0x100462"}}
-        self.assertEqual(app.searchable_players(found_p1, [family]), [2])               # the button stays
         self.assertEqual(app.movable_players(found_p1, [family]), [1])
         both = {**profile, "player": {"x": "0x100462", "p2": {"x": "0x100502"}}}
-        self.assertFalse(app.player_search_available(both, [family]))
         self.assertEqual(app.movable_players(both, [family]), [1, 2])
         only_p2 = {**profile, "player": {"p2": {"x": "0x100502"}}}
         self.assertEqual(app.movable_players(only_p2, [family]), [2])
@@ -410,37 +400,6 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(arguments[arguments.index("--player") + 1], "1")             # the only one known
         self.assertIn("--output-root", arguments)
         self.assertIs(window.result_tabs.currentWidget(), window.animation_panel)
-
-    def test_find_player_button_saves_and_shows_moves(self):
-        calls = []
-        (self.roms / "mslug.zip").touch()
-        window = self._window()
-        profile = {key: value for key, value in window.profiles["mslug"].items() if key != "player"}
-        window.profiles["mslug"] = profile
-        with patch("pysg.app.game_data.load_player", return_value={}):
-            self._select(window, "mslug")
-            self.assertTrue(window.find_player_button.isVisibleTo(window))
-            self.assertFalse(window.moves_button.isVisibleTo(window))
-            with (
-                patch.object(window, "_run_pysg", side_effect=lambda arguments, *_: calls.append(arguments)),
-                patch("pysg.app.QInputDialog.getItem", return_value=("Giocatore 2", True)) as ask,
-            ):
-                window.find_player()
-                self.assertTrue(window.worker.wait(5000))
-                self.qt_app.processEvents()
-        self.assertEqual(calls[0][:2], ["find-player", "mslug"])
-        self.assertIn("--save", calls[0])
-        self.assertEqual(calls[0][calls[0].index("--family") + 1], "snk_neogeo")
-        self.assertEqual(ask.call_args.args[3], ["Giocatore 1", "Giocatore 2"])
-        self.assertEqual(calls[0][calls[0].index("--player") + 1], "2")
-        with patch("pysg.app.game_data.load_player", return_value={"x": "0x100462"}):
-            window._set_actions_enabled(True)
-            self.assertTrue(window.find_player_button.isVisibleTo(window))             # player 2 still to find
-            self.assertTrue(window.moves_button.isVisibleTo(window))
-        with patch("pysg.app.game_data.load_player", return_value={"x": "0x100462", "p2": {"x": "0x100502"}}):
-            window._set_actions_enabled(True)
-            self.assertFalse(window.find_player_button.isVisibleTo(window))
-            self.assertTrue(window.moves_button.isVisibleTo(window))
 
     def test_extraction_asks_before_replacing_sheets_of_other_sessions(self):
         self._session("gigawing_capture_new", 10)
