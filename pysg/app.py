@@ -225,7 +225,10 @@ def resolve_tour_template(profile: dict, hardware: dict | None) -> dict:
         raise ValueError(tr("{setname}: tour template {template!r} missing in {family}").format(
             setname=profile.get('setname'), template=tour['template'], family=hardware.get('id')))
     env = {**(template.get("env") or {}), **(tour.get("env") or {})}
-    return {**profile, "auto_tour": {**tour, "env": env}}
+    resolved = {**tour, "env": env}
+    if template.get("two_players") or tour.get("two_players"):
+        resolved["two_players"] = {**(template.get("two_players") or {}), **(tour.get("two_players") or {})}
+    return {**profile, "auto_tour": resolved}
 
 
 def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
@@ -530,8 +533,16 @@ def profile_max_level(profile: dict | None) -> int | None:
     return max(numbers) or None
 
 
-def tour_environment(profile: dict | None, plane: int | None, base: dict[str, str] | None = None) -> dict[str, str]:
-    """Environment for capture.ps1 -Script mame_probe\\shmup_tour.lua from the profile's `auto_tour`."""
+def tour_two_players(profile: dict | None) -> bool:
+    """The tour can be played by two players: the family's tour template (or the game) has `two_players` inputs."""
+    tour = (profile or {}).get("auto_tour")
+    return isinstance(tour, dict) and bool(tour.get("two_players"))
+
+
+def tour_environment(profile: dict | None, plane: int | None, base: dict[str, str] | None = None,
+                     players: int = 1) -> dict[str, str]:
+    """Environment for capture.ps1 -Script mame_probe\\shmup_tour.lua from the profile's `auto_tour`; with
+    players=2 the `two_players` inputs on top (coin and Start for two, player 2 mirroring player 1)."""
     tour = (profile or {}).get("auto_tour")
     if not isinstance(tour, dict) or not tour.get("level_addr"):
         raise ValueError(tr("Automatic tour not configured for {setname}").format(
@@ -551,6 +562,16 @@ def tour_environment(profile: dict | None, plane: int | None, base: dict[str, st
         if not str(key).startswith("SG_TOUR_"):
             raise ValueError(tr("auto_tour.env: key not allowed {key!r}").format(key=key))
         env[str(key)] = str(value)
+    env["SG_PLAYERS"] = "1"
+    if players == 2:
+        if not tour_two_players(profile):
+            raise ValueError(tr("Automatic tour for two players not configured for {setname}").format(
+                setname=(profile or {}).get('setname')))
+        for key, value in tour["two_players"].items():
+            if not str(key).startswith("SG_TOUR_"):
+                raise ValueError(tr("auto_tour.env: key not allowed {key!r}").format(key=key))
+            env[str(key)] = str(value)
+        env["SG_PLAYERS"] = "1,2"
     return env
 
 
@@ -2342,15 +2363,22 @@ class MainWindow(QMainWindow):
             plane = [tr(name) for name in planes].index(choice)
             # the session name keeps the profile's own (English) name, whatever the interface language
             suffix = re.sub(r"[^a-z0-9]+", "", str(planes[plane]).lower()) or str(plane)
+        players = 1
+        if tour_two_players(profile):
+            number = self._ask_player_count(tr("Automatic tour"))
+            if number is None:
+                return
+            players = number
         try:
-            env = tour_environment(profile, plane)
+            env = tour_environment(profile, plane, players=players)
         except ValueError as exc:
             QMessageBox.warning(self, tr("Automatic tour"), str(exc))
             return
         if not self._confirm_disk_space(tr("Automatic tour"),
                                         disk_space.capture_bytes(profile, disk_space.TOUR_FRAMES)):
             return
-        name = f"{game}_tour_{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
+        players_suffix = "2p_" if players == 2 else ""
+        name = f"{game}_tour_{players_suffix}{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
         session_path = ROOT / "sessions" / name
         command = [
             "powershell.exe",
@@ -2562,6 +2590,13 @@ class MainWindow(QMainWindow):
                  else tr("Graphics generation of {setname}")).format(family=family, setname=game)
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
         self._start_job(label, operation, result_view="sprites")
+
+    def _ask_player_count(self, title: str) -> int | None:
+        """1 or 2 players (the second one repeats what the first does: both characters are captured); None if
+        cancelled."""
+        labels = [tr("1 player"), tr("2 players (both characters in the sheets)")]
+        picked, accepted = QInputDialog.getItem(self, title, tr("Players:"), labels, 0, False)
+        return labels.index(picked) + 1 if accepted else None
 
     def _ask_player(self, title: str, players: list[int]) -> int | None:
         """The player to use: the only one, or the one picked in a dialog; None if cancelled or none."""

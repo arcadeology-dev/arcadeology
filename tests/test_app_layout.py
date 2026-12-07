@@ -63,6 +63,21 @@ class TourHelperTests(unittest.TestCase):
         self.assertEqual(env["SG_PLANE"], "4")              # heavy machine gun
         with self.assertRaises(ValueError):
             app.tour_environment({"auto_tour": {"level_addr": "1", "env": {"PATH": "x"}}}, None, base={})
+        self.assertEqual(env["SG_PLAYERS"], "1")
+
+    def test_tour_for_two_players_from_the_family_template(self):
+        profile = app.load_profiles()["mslug"]
+        self.assertTrue(app.tour_two_players(profile))
+        env = app.tour_environment(profile, 4, base={}, players=2)
+        self.assertEqual(env["SG_PLAYERS"], "1,2")
+        self.assertEqual(env["SG_TOUR_START"], ":edge:joy:START|2 Players Start")
+        self.assertEqual(env["SG_TOUR_COIN"], ":AUDIO_COIN|Coin 2")
+        self.assertEqual(env["SG_TOUR_MIRROR"], ":edge:joy:JOY1|P1 =>:edge:joy:JOY2|P2 ")
+        self.assertEqual(env["SG_TOUR_PROGRESS_ADDR"], "0x106E98")                  # the game's own env kept
+        gigawing = app.load_profiles()["gigawing"]
+        self.assertFalse(app.tour_two_players(gigawing))
+        with self.assertRaises(ValueError):
+            app.tour_environment(gigawing, 1, base={}, players=2)
 
     def test_supported_cps2_profiles_have_a_tour(self):
         profiles = app.load_profiles()

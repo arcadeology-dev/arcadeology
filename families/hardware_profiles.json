@@ -113,6 +113,12 @@
           "SG_TOUR_PULSE": ":edge:joy:JOY1|P1 B@90:10,:edge:joy:JOY1|P1 Down@90:30,:edge:joy:JOY1|P1 C@150:10,:edge:joy:JOY1|P1 Up@240:40",
           "SG_TOUR_TURN": ":edge:joy:JOY1|P1 Left@360:90",
           "SG_TOUR_STALL_FRAMES": "600"
+        },
+        "two_players_description": "tour with two players (app: Automatic tour, 2 players): coin 2 and 2 Players Start (Metal Slug does not start player 2 alone), player 2 repeats the inputs of player 1 (SG_TOUR_MIRROR), the cheats of both (SG_PLAYERS 1,2)",
+        "two_players": {
+          "SG_TOUR_COIN": ":AUDIO_COIN|Coin 2",
+          "SG_TOUR_START": ":edge:joy:START|2 Players Start",
+          "SG_TOUR_MIRROR": ":edge:joy:JOY1|P1 =>:edge:joy:JOY2|P2 "
         }
       },
       "shmup": {
