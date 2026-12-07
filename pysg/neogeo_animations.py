@@ -3,7 +3,8 @@
 Hardware auto-animation is switched off (it cycles tile codes by itself: not a pose change of the game); scenery
 columns are left out as in the sheets; an entity is the union of the columns that share a palette and touch,
 whatever their sprite numbers (Metal Slug swaps two blocks of hardware sprites at every update); its parts are
-its columns grouped by tile codes close in ROM.
+its columns side by side at the same height (a body part is drawn as a row of columns: Metal Slug's legs, torso,
+gun), each with its place relative to the entity's feet.
 """
 from __future__ import annotations
 
@@ -17,7 +18,8 @@ from .animations import Item
 from .boards import snk_neogeo as ng
 from .progress import ProgressReporter
 
-PART_GAP = 256             # tile codes further apart than this start a new part
+PART_X_GAP = 1             # pixels between two columns of one part (side by side)
+PART_Y_SLACK = 2           # pixels a piece may stick out of the part it joins
 
 
 class NeoGeoObjects:
@@ -68,8 +70,10 @@ class NeoGeoObjects:
         x1, y1 = max(c.x + c.width for c in group), max(c.y + c.height for c in group)
         parts = []
         for part in split_parts(group):
-            codes = sorted(tile[0] for column in part for tile in column.tiles if tile)
-            parts.append((self.pattern(ns.pattern_layout(part)), codes[len(codes) // 2]))
+            left, right = min(c.x for c in part), max(c.x + c.width for c in part)
+            bottom = max(c.y + c.height for c in part)
+            # place: centre x from the entity's centre, bottom from the entity's bottom (the feet)
+            parts.append((self.pattern(ns.pattern_layout(part)), (left + right - x0 - x1) // 2, bottom - y1))
         return Item(self.pattern(layout), x0, y0, x1 - x0, y1 - y0, frozenset(ns.pattern_palettes(layout)),
                     tuple(parts))
 
@@ -103,16 +107,45 @@ def entities(objects: list) -> list[list]:
 
 
 def split_parts(group: list) -> list[list]:
-    """Columns grouped by tile codes: sorted by their smallest code, a gap larger than PART_GAP starts a part."""
-    with_tiles = [column for column in group if any(column.tiles)]
-    ordered = sorted(with_tiles, key=lambda column: min(tile[0] for tile in column.tiles if tile))
+    """Columns grouped into body parts: side by side (no more than PART_X_GAP pixels apart), same top, same height.
+    Tile codes do not tell the parts apart: Metal Slug 2 keeps legs and torso a few codes from each other."""
+    with_tiles = sorted((column for column in group if any(column.tiles)), key=lambda c: (c.y, c.height, c.x))
     parts: list[list] = []
-    highest = None
-    for column in ordered:
-        codes = [tile[0] for tile in column.tiles if tile]
-        if not parts or min(codes) - highest > PART_GAP:
-            parts.append([])
-            highest = max(codes)
-        parts[-1].append(column)
-        highest = max(highest, max(codes))
-    return parts
+    for column in with_tiles:
+        last = parts[-1][-1] if parts else None
+        if (last is not None and last.y == column.y and last.height == column.height
+                and 0 <= column.x - (last.x + last.width) <= PART_X_GAP):
+            parts[-1].append(column)
+        else:
+            parts.append([column])
+    # a piece next to a part and within its height belongs to it (the gun or an arm beside the torso; the legs
+    # reach below the torso and stay apart)
+    merged = True
+    while merged:
+        merged = False
+        for a in range(len(parts)):
+            for b in range(len(parts)):
+                if a != b and _beside(parts[a], parts[b]) and _within(parts[b], parts[a]):
+                    parts[a] = parts[a] + parts[b]
+                    del parts[b]
+                    merged = True
+                    break
+            if merged:
+                break
+    return sorted(parts, key=lambda part: min(c.x for c in part))
+
+
+def _span(part: list, axis: str) -> tuple[int, int]:
+    if axis == "x":
+        return min(c.x for c in part), max(c.x + c.width for c in part)
+    return min(c.y for c in part), max(c.y + c.height for c in part)
+
+
+def _beside(a: list, b: list) -> bool:
+    (a0, a1), (b0, b1) = _span(a, "x"), _span(b, "x")
+    return b0 - a1 <= PART_X_GAP and a0 - b1 <= PART_X_GAP
+
+
+def _within(inner: list, outer: list) -> bool:
+    (i0, i1), (o0, o1) = _span(inner, "y"), _span(outer, "y")
+    return i0 >= o0 - PART_Y_SLACK and i1 <= o1 + PART_Y_SLACK

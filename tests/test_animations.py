@@ -64,7 +64,7 @@ class TrackingTests(unittest.TestCase):
         frames = []
         for index in range(60):
             legs = 100 + index // 2 % 4
-            frames.append((index, [item(500 + index // 2 % 4, parts=((legs, 0x12DE0), (200, 0x131C0)))]))
+            frames.append((index, [item(500 + index // 2 % 4, parts=((legs, 0, 0), (200, 2, -24)))]))
         result = anim.collect(frames)
         self.assertIn((100, 101, 102, 103), [a.patterns for a in result["part_cycles"]])
 

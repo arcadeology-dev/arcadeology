@@ -25,7 +25,7 @@ import numpy as np
 MIN_OVERLAP = 0.3          # share of the smaller box two boxes of one entity overlap in consecutive frames
 MAX_AREA_RATIO = 2.5       # an entity does not grow or shrink more than this from one frame to the next
 MAX_CYCLE = 16             # longest cycle (poses)
-PART_CHAIN_DISTANCE = 1024 # a part follows the part of the previous frame with the nearest ROM codes
+PART_CHAIN_DISTANCE = 24   # pixels: a part follows the part of the previous frame nearest to its place
 MIN_TRACK_FRAMES = 30      # shorter tracks: no part analysis
 MAX_ENDING = 16
 MIN_ENDING = 4
@@ -50,7 +50,8 @@ class Item:
     w: int
     h: int
     palettes: frozenset
-    parts: tuple = ()      # ((pattern, median tile code), ...)
+    parts: tuple = ()      # ((pattern, dx, dy), ...): dx = part centre - entity centre, dy = part bottom - entity
+                           # bottom (pixels)
 
     def overlap(self, other: "Item") -> float:
         ix = min(self.x + self.w, other.x + other.w) - max(self.x, other.x)
@@ -194,23 +195,27 @@ def actions(sequence: list[tuple[int, int]], end: int | None = None, cycle_poses
 
 
 def part_chains(track: list[tuple[int, Item]]) -> list[list[tuple[int, int]]]:
-    """Inside an entity track, the sequences of each part: a part follows the part of the previous frame whose
-    median tile code is nearest (legs stay legs, the torso stays the torso)."""
+    """Inside an entity track, the sequences of each part: a part follows the part of the previous frame nearest to
+    its place relative to the feet (legs stay legs, the torso stays the torso, whatever their tile codes)."""
     chains: list[list[tuple[int, int]]] = []
-    open_chains: list[tuple[int, int]] = []          # (chain, median code)
+    open_chains: list[tuple[int, int, int]] = []          # (chain, dx, dy)
     for index, item in track:
-        new_open, taken = [], set()
-        for pattern, median in item.parts:
-            options = [(abs(median - code), k, chain) for k, (chain, code) in enumerate(open_chains) if k not in taken]
-            best = min(options) if options else None
-            if best and best[0] <= PART_CHAIN_DISTANCE:
-                taken.add(best[1])
-                chain = best[2]
-            else:
+        options = sorted((abs(dx - cdx) + abs(dy - cdy), p, k)
+                         for p, (_, dx, dy) in enumerate(item.parts)
+                         for k, (_, cdx, cdy) in enumerate(open_chains))
+        chosen, taken = {}, set()
+        for distance, p, k in options:
+            if distance <= PART_CHAIN_DISTANCE and p not in chosen and k not in taken:
+                chosen[p] = open_chains[k][0]
+                taken.add(k)
+        new_open = []
+        for p, (pattern, dx, dy) in enumerate(item.parts):
+            chain = chosen.get(p)
+            if chain is None:
                 chain = len(chains)
                 chains.append([])
             chains[chain].append((index, pattern))
-            new_open.append((chain, median))
+            new_open.append((chain, dx, dy))
         open_chains = new_open
     return chains
 
