@@ -88,7 +88,7 @@ class MoveTests(unittest.TestCase):
         frames, xs, moves = [], {}, {}
         for index in range(200):
             xs[index] = 60
-            moves[index] = "idle" if index < 100 else "idle+vulnerable"
+            moves[index] = "idle" if index < 60 else "idle+vulnerable"
             if 140 <= index < 180:
                 frames.append((index, []))                                     # dead: the player is gone
                 continue
@@ -103,6 +103,52 @@ class MoveTests(unittest.TestCase):
         self.assertEqual(result[-1].patterns[-5:], (10, 11, 12, 13, 14))
         # the change from "idle" to the next move is no ending
         self.assertNotIn("idle_end", names)
+
+
+    def test_next_life_at_once_ends_the_move_and_a_blinking_pose_counts_once(self):
+        # Metal Slug with two players: x jumps to where the next life starts, with no frames missing; the body
+        # blinks before it goes
+        frames, xs, moves = [], {}, {}
+        for index in range(260):
+            moves[index] = "idle" if index < 60 else "idle+vulnerable"
+            xs[index] = 60 if index < 160 else 200
+            if 120 <= index < 140:
+                pattern = 10 + (index - 120) // 4                              # falls: 10..14
+            elif 140 <= index < 160:
+                if index % 4 >= 2:
+                    frames.append((index, []))                                 # the body blinks
+                    continue
+                pattern = 15
+            else:
+                pattern = 1 + index // 2 % 2
+            frames.append((index, [item(pattern, x=xs[index] - 10, palettes=(7,))]))
+        result = anim.player_moves(frames, xs, moves)
+        ending = [animation for animation in result if animation.name == "idle+vulnerable_end"]
+        self.assertEqual(len(ending), 1)
+        self.assertEqual(ending[0].patterns[-6:], (10, 11, 12, 13, 14, 15))
+    def test_a_short_respawn_before_a_jump_of_x_is_no_death(self):
+        frames, xs, moves = [], {}, {}
+        for index in range(200):
+            moves[index] = "idle" if index < 60 else "idle+vulnerable"
+            # the new life drops in at x 20 (frames 100-119), then x jumps to where it lands
+            xs[index] = 60 if index < 100 else 20 if index < 120 else 200
+            pattern = 20 + (index - 100) // 4 if 100 <= index < 120 else 1 + index // 2 % 2
+            frames.append((index, [item(pattern, x=xs[index] - 10, palettes=(7,))]))
+        names = [animation.name for animation in anim.player_moves(frames, xs, moves)]
+        self.assertNotIn("idle+vulnerable_end", names)
+
+    def test_feet_line_from_the_ram_y_drops_a_marker_over_the_head(self):
+        frames, xs, ys, moves, samples = [], {}, {}, {}, []
+        for index in range(200):
+            xs[index], ys[index], moves[index] = 60, 300 + index % 30, "jump"
+            feet = 500 - ys[index]                                              # bottom of the box = 500 - y
+            player = item(1 + index // 2 % 2, x=50, y=feet - 32, palettes=(7,))
+            marker = item(30, x=50, y=feet - 90, palettes=(7,))                # same palette, over the head
+            frames.append((index, [marker, player] if index >= 100 else [player]))
+            samples.append((player, ys[index]))
+        self.assertEqual(anim.feet_line(samples), (500, -1))
+        result = anim.player_moves(frames, xs, moves, player_y=ys)
+        self.assertNotIn(30, {pattern for animation in result for pattern in animation.patterns})
 
 
 class ApngTests(unittest.TestCase):

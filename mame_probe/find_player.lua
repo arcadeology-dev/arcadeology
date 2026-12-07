@@ -11,7 +11,11 @@
 --      "idle:240,right:120,left:120,jump!:60,right+jump:90,down+fire*:60,grenade!:60,right+vulnerable:1800",
 --      SG_VULNERABLE "address=value,..." (bytes, written at every frame of the "vulnerable" moves),
 --      SG_SKIP "port|field" (optional: pressed every 30 frames between Start and SG_PLAY_AT - 240, to skip the
---      "how to play" screens and intros), SG_SHOT_EVERY (optional: the screen every N frames, shots/<frame>.argb + shots/size.txt, to check the moves)
+--      "how to play" screens and intros), SG_PARTNER "port|field" + SG_PARTNER_FRAMES (optional: an input of the other
+--      player held for that many frames just after the skip, e.g. player 1 walking away to the left edge when
+--      player 2 cannot start alone), SG_PARTNER_FOLLOW "key=port|field;..." (optional: during a move that uses one of
+--      these keys (or "vulnerable") the other player's input is pressed too, in the same way, e.g. player 1 walking right with player 2, because the
+--      screen does not scroll while a player stays at the left edge), SG_SHOT_EVERY (optional: the screen every N frames, shots/<frame>.argb + shots/size.txt, to check the moves)
 local OUT = assert(os.getenv("SG_OUT"), "SG_OUT missing")
 local first, last = (assert(os.getenv("SG_RAM"), "SG_RAM missing")):match("^%s*(%w+)%s*%-%s*(%w+)%s*$")
 first, last = tonumber(first), tonumber(last)
@@ -33,7 +37,11 @@ end
 local coin = field(os.getenv("SG_COIN") or ":IN2|Coin 1")
 local skip = os.getenv("SG_SKIP") and field(os.getenv("SG_SKIP"))
 local start = field(os.getenv("SG_START") or ":IN2|1 Player Start")
+local partner = os.getenv("SG_PARTNER") and os.getenv("SG_PARTNER") ~= "" and field(os.getenv("SG_PARTNER"))
+local PARTNER_FRAMES = tonumber(os.getenv("SG_PARTNER_FRAMES") or "0") or 0
 local KEYS = {}
+local FOLLOW = {}                             -- move key -> the other player's field held with it
+for name, spec in (os.getenv("SG_PARTNER_FOLLOW") or ""):gmatch("([%w_]+)=([^;]+)") do FOLLOW[name] = field(spec) end
 for name, spec in (os.getenv("SG_KEYS") or ""):gmatch("([%w_]+)=([^;]+)") do KEYS[name] = field(spec) end
 
 local MOVES = {}                              -- {label, first frame, last frame, fields, vulnerable}
@@ -48,8 +56,10 @@ for label, count in (assert(os.getenv("SG_MOVES"), "SG_MOVES missing")):gmatch("
     local key, mode = name:match("^([%w_]+)([%*!]?)$")
     if key == "vulnerable" then
       vulnerable = true
+      if FOLLOW.vulnerable then fields[#fields + 1] = {item = FOLLOW.vulnerable, mode = ""} end
     elseif key ~= "idle" then
       fields[#fields + 1] = {item = assert(KEYS[key], "unknown key in SG_MOVES: " .. name), mode = mode}
+      if FOLLOW[key] then fields[#fields + 1] = {item = FOLLOW[key], mode = mode} end
     end
   end
   MOVES[#MOVES + 1] = {label = label, from = at, to = at + tonumber(count) - 1, fields = fields,
@@ -76,8 +86,12 @@ sg_player_sub = emu.add_machine_frame_notifier(function()
     if frame >= move.from and frame <= move.to then current = move end
   end
   for _, item in pairs(KEYS) do item:set_value(0) end
+  for _, item in pairs(FOLLOW) do item:set_value(0) end
   -- after the reset: the skip button may also be one of the move keys (fire)
   if skip and frame > START_AT + 60 and frame < PLAY_AT - 240 then skip:set_value(frame % 30 < 6 and 1 or 0) end
+  if partner then
+    partner:set_value((frame >= PLAY_AT - 230 and frame < PLAY_AT - 230 + PARTNER_FRAMES) and 1 or 0)
+  end
   if current then
     for _, key in ipairs(current.fields) do
       local down = key.mode == "" or (key.mode == "*" and (frame // 4) % 2 == 0)

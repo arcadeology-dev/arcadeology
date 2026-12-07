@@ -74,8 +74,9 @@ def load_player(setname: str, root: Path | None = None) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def save_player(setname: str, values: dict, root: Path | None = None) -> Path:
-    """Write the player's addresses to local/<set>/player.json (keys already there and not in `values` kept)."""
+def save_player(setname: str, values: dict, root: Path | None = None, player: int = 1) -> Path:
+    """Write the player's addresses to local/<set>/player.json (keys already there and not in `values` kept);
+    player 2 under "p2"."""
     path = local_game_dir(setname, root) / PLAYER_FILE
     current = {}
     if path.is_file():
@@ -83,6 +84,8 @@ def save_player(setname: str, values: dict, root: Path | None = None) -> Path:
             current = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             current = {}
+    if player == 2:
+        values = {"p2": {**(current.get("p2") or {}), **values}}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({**current, **values}, indent=2) + "\n", encoding="utf-8")
     return path
@@ -95,7 +98,11 @@ def with_player(profile: dict | None, setname: str, root: Path | None = None) ->
     found = load_player(setname, root)
     if not found:
         return profile
-    return {**profile, "player": {**(profile.get("player") or {}), **found}}
+    current = profile.get("player") or {}
+    merged = {**current, **found}
+    if isinstance(current.get("p2"), dict) or isinstance(found.get("p2"), dict):
+        merged["p2"] = {**(current.get("p2") or {}), **(found.get("p2") or {})}
+    return {**profile, "player": merged}
 
 
 def load_game_profiles(root: Path | None = None) -> dict[str, dict]:

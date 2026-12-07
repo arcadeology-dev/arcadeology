@@ -238,14 +238,48 @@ def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
     return resolve_tour_template(merged, hardware)
 
 
-def move_probe(profile: dict | None, hardware_profiles: list[dict]) -> dict | None:
-    """The family's move probe (probe.player of hardware_profiles.json) if the game profile knows where the
-    player is (player.x, found with `pysg find-player`); else None."""
-    if not profile or not (profile.get("player") or {}).get("x"):
-        return None
+def _family_player_probe(profile: dict | None, hardware_profiles: list[dict], search: bool = False) -> dict:
+    """The family's probe.player when it has a moveset (and, to search the player, the work RAM to scan)."""
+    if not profile:
+        return {}
     family = family_of(profile, hardware_profiles) or {}
-    player = (family.get("probe") or {}).get("player") or {}
-    return player if player.get("moveset") else None
+    probe = family.get("probe") or {}
+    player = probe.get("player") or {}
+    return player if player.get("moveset") and (probe.get("work_ram") or not search) else {}
+
+
+def _player_x(profile: dict | None, number: int) -> str | None:
+    player = (profile or {}).get("player") or {}
+    if number == 2:
+        player = player.get("p2") or {}
+    return player.get("x")
+
+
+def family_players(profile: dict | None, hardware_profiles: list[dict], search: bool = False) -> list[int]:
+    """The players the family's move probe can drive: 1, and 2 when it has player 2's inputs (probe.player.p2)."""
+    probe = _family_player_probe(profile, hardware_profiles, search)
+    if not probe:
+        return []
+    return [1, 2] if probe.get("p2") else [1]
+
+
+def move_probe(profile: dict | None, hardware_profiles: list[dict]) -> dict | None:
+    """The family's move probe (probe.player of hardware_profiles.json) if the game profile knows where a player
+    is (player.x or player.p2.x, found with `pysg find-player`); else None."""
+    if not profile or not movable_players(profile, hardware_profiles):
+        return None
+    return _family_player_probe(profile, hardware_profiles)
+
+
+def movable_players(profile: dict | None, hardware_profiles: list[dict]) -> list[int]:
+    """The players whose moves can be captured: the family drives them and their x is known."""
+    return [number for number in family_players(profile, hardware_profiles) if _player_x(profile, number)]
+
+
+def searchable_players(profile: dict | None, hardware_profiles: list[dict]) -> list[int]:
+    """The players that can still be searched (`pysg find-player`): the family drives them, their x is unknown."""
+    return [number for number in family_players(profile, hardware_profiles, search=True)
+            if not _player_x(profile, number)]
 
 
 def moves_available(profile: dict | None, hardware_profiles: list[dict]) -> bool:
@@ -253,13 +287,9 @@ def moves_available(profile: dict | None, hardware_profiles: list[dict]) -> bool
 
 
 def player_search_available(profile: dict | None, hardware_profiles: list[dict]) -> bool:
-    """The player can be searched (`pysg find-player`): the family has probe data for it and a moveset to use
-    it, and the player's address is not known yet."""
-    if not profile or (profile.get("player") or {}).get("x"):
-        return False
-    family = family_of(profile, hardware_profiles) or {}
-    probe = family.get("probe") or {}
-    return bool(probe.get("work_ram") and (probe.get("player") or {}).get("moveset"))
+    """A player can be searched: the family has probe data for it and a moveset to use it, and that player's
+    address is not known yet."""
+    return bool(profile) and bool(searchable_players(profile, hardware_profiles))
 
 
 def tour_available(profile: dict | None) -> bool:
@@ -2533,6 +2563,16 @@ class MainWindow(QMainWindow):
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
         self._start_job(label, operation, result_view="sprites")
 
+    def _ask_player(self, title: str, players: list[int]) -> int | None:
+        """The player to use: the only one, or the one picked in a dialog; None if cancelled or none."""
+        if not players:
+            return None
+        if len(players) == 1:
+            return players[0]
+        labels = [tr("Player {number}").format(number=number) for number in players]
+        picked, accepted = QInputDialog.getItem(self, title, tr("Player:"), labels, 0, False)
+        return players[labels.index(picked)] if accepted else None
+
     def find_player(self) -> None:
         """`pysg find-player --save`: the player's RAM address of the selected game, saved in local/<set>/player.json;
         the Moves button appears afterwards."""
@@ -2545,8 +2585,11 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             QMessageBox.warning(self, tr("MAME configuration"), str(exc))
             return
+        number = self._ask_player(tr("Find the player"), searchable_players(profile, self.hardware_profiles))
+        if number is None:
+            return
         arguments = ["find-player", game, "--mame", str(mame), "--save",
-                     "--family", str(profile["hardware_profile"])]
+                     "--family", str(profile["hardware_profile"]), "--player", str(number)]
         rom_path = self.rom_path.text().strip()
         if rom_path:
             arguments += ["--rompath", rom_path]
@@ -2574,6 +2617,9 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             QMessageBox.warning(self, tr("MAME configuration"), str(exc))
             return
+        number = self._ask_player(tr("Moves"), movable_players(profile, self.hardware_profiles))
+        if number is None:
+            return
         cheats = profile.get("auto_cheats") or {}
         planes = cheats.get("planes") or []
         choice, suffix = None, "default"
@@ -2590,9 +2636,11 @@ class MainWindow(QMainWindow):
         if not self._confirm_disk_space(tr("Moves"), disk_space.capture_bytes(profile, frames, share_every=1,
                                                                              shot_every=0)):
             return
-        name = f"{game}_moveset_{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
+        player_suffix = "p2_" if number == 2 else ""
+        name = f"{game}_moveset_{player_suffix}{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
         arguments = ["moveset", game, "--mame", str(mame), "--name", name,
-                     "--output-root", str(self._output_directory()), "--family", str(profile["hardware_profile"])]
+                     "--output-root", str(self._output_directory()), "--family", str(profile["hardware_profile"]),
+                     "--player", str(number)]
         rom_path = self.rom_path.text().strip()
         if rom_path:
             arguments += ["--rompath", rom_path]

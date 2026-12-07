@@ -168,8 +168,29 @@ def best_pair(xs: list[dict], ys: list[dict], max_distance: int = 0x20) -> tuple
     return {**x, "address": x_address}, {**y, "address": y_address}
 
 
+def player_config(player_cfg: dict, probe_cfg: dict, player: int = 1) -> dict:
+    """The probe inputs of one player: the family's probe.player data (player 1: the family's coin and Start) with,
+    for player 2, its `p2` coin, Start, intro skip, keys and partner inputs (player 1 in the game too) on top."""
+    config = {**player_cfg, "coin": probe_cfg.get("coin"), "start": probe_cfg.get("start")}
+    config.pop("p2", None)
+    if player == 2:
+        p2 = player_cfg.get("p2")
+        if not p2:
+            raise ValueError("the family has no player 2 inputs (probe.player.p2)")
+        config.update(p2)
+    return config
+
+
+def player_addresses(player: dict | None, number: int = 1) -> dict:
+    """The addresses of player `number` in a profile's `player` (player 2 under "p2")."""
+    player = player or {}
+    if number == 2:
+        return dict(player.get("p2") or {})
+    return {key: value for key, value in player.items() if key != "p2"}
+
+
 def probe(mame: Path, rompath: str | None, setname: str, ram_range: tuple[int, int], config: dict, out_dir: Path,
-          script: Path, choice: int | None = None, shot_every: int = 0) -> PlayerRun:
+          script: Path, choice: int | None = None, shot_every: int = 0, players: str = "1") -> PlayerRun:
     """Runs the MAME probe. config: coin, start, skip (optional), keys {name: 'port|field'}, moves, coin_at,
     start_at, play_at."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -184,7 +205,8 @@ def probe(mame: Path, rompath: str | None, setname: str, ram_range: tuple[int, i
         "SG_COIN_AT": str(config.get("coin_at", 1200)), "SG_START_AT": str(config.get("start_at", 1300)),
         "SG_PLAY_AT": str(config.get("play_at", 2400)),
         "SG_LEVEL": "0", "SG_PLANE": "" if choice is None else str(choice),
-        "SG_SHOT_EVERY": str(shot_every),
+        "SG_SHOT_EVERY": str(shot_every), "SG_PLAYERS": str(config.get("players") or players),
+        "SG_PARTNER": config.get("partner", ""), "SG_PARTNER_FRAMES": str(config.get("partner_frames", 0)),
     }
     if config.get("skip"):
         env["SG_SKIP"] = config["skip"]

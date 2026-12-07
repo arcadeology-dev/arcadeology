@@ -27,7 +27,7 @@ PROFILE_KEYS = {"setname", "title", "graphics", "hardware_profile", "capture_fra
                 "capture_sampling", "auto_cheats", "auto_tour", "graphics_options", "level_addr", "notes",
                 "controls_note", "player"}
 TRACK_RE = re.compile(r"^(music|sfx|voice)_[A-Za-z0-9_]+\.wav$")
-CHEAT_DIRECTIVES = {"start", "cpu", "write", "setbits", "level", "choice"}
+CHEAT_DIRECTIVES = {"start", "cpu", "write", "setbits", "level", "choice", "player"}
 
 
 @dataclass
@@ -226,6 +226,10 @@ class GameCheck:
             if directive == "start":
                 if len(words) != 2 or _number(words[1]) is None:
                     self.error(tr("{where}: start needs a frame number").format(where=where))
+                continue
+            if directive == "player":
+                if len(words) != 2 or not (words[1] == "all" or (_number(words[1]) or 0) in (1, 2, 3, 4)):
+                    self.error(tr("{where}: player needs 1-4 or all").format(where=where))
                 continue
             expected = {"write": (3,), "setbits": (3,), "level": (2,), "choice": (2, 3)}[directive]
             if len(words) not in expected:

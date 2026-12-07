@@ -30,6 +30,12 @@ MIN_TRACK_FRAMES = 30      # shorter tracks: no part analysis
 MAX_ENDING = 16
 MIN_ENDING = 4
 VANISHED_FRAMES = 30       # the player missing this long: a death (or a scene change), not a blink
+FEET_TOLERANCE = 20        # the bottom of the player's box at most this much below the feet line from the RAM y
+FEET_ABOVE = 32            # ... or this much above it (a torso drawn apart from the legs)
+FEET_MIN_SAMPLES = 60
+FIRST_MOVE_FRAMES = 600    # the player's palettes are learnt on (at most) these first frames of the first move
+TELEPORT_X = 64
+MIN_PIECE_FRAMES = 60      # a stretch of the player shorter than this does not end with a death            # the player's RAM x jumping this far between two frames: the next life (respawn)
 PLAYER_PALETTE_SHARE = 0.5 # a palette is the player's when seen at least this share as often as the most seen
 
 
@@ -166,9 +172,13 @@ def part_chains(track: list[tuple[int, Item]]) -> list[list[tuple[int, int]]]:
 
 
 def ending(track: list[tuple[int, Item]]) -> list[list[int]] | None:
-    """The distinct last poses of a track (runs), when there are at least MIN_ENDING."""
+    """The distinct last poses of a track (runs), when there are at least MIN_ENDING. A pose that blinks (shown,
+    hidden, shown again: a body before it vanishes) counts once, with its frames added up."""
     tail: list[list[int]] = []
     for run in reversed(runs([(index, item.pattern) for index, item in track])):
+        if tail and run[0] == tail[0][0]:
+            tail[0] = [run[0], tail[0][1] + run[1], run[2], tail[0][3]]
+            continue
         if any(run[0] == other[0] for other in tail):
             break
         tail.insert(0, run)
@@ -229,31 +239,70 @@ def _richness(animation: Animation) -> tuple:
 
 
 def player_moves(frames: list[tuple[int, list[Item]]], player_x: dict[int, int], moves: dict[int, str],
-                 min_size: int = 24, max_size: int = 160) -> list[Animation]:
+                 min_size: int = 24, max_size: int = 160, player_y: dict[int, int] | None = None) -> list[Animation]:
     """The player's poses for each performed move (pysg moveset). The player is the entity whose box holds the
     player's x from the RAM; candidates without the player's usual palettes (an enemy passing by, an effect) are
-    replaced by the nearest one that has them. Each move becomes its cycle when it has one, else its poses."""
-    def candidates(items, x):
-        return [item for item in items if item.x - 4 <= x <= item.x + item.w + 4
-                and min_size <= item.w <= max_size and min_size <= item.h <= max_size]
+    replaced by the nearest one that has them. With the player's RAM y the bottom of the box must also be where the
+    feet are (see feet_line): a marker over the head ("P2") or a helicopter above is not the player. Each move becomes
+    its cycle when it has one, else its poses."""
+    feet: tuple[int, int] | None = None
 
-    chosen = []
-    for index, items in frames:
-        x = player_x.get(index)
-        hits = candidates(items, x) if x is not None else []
-        if hits:
-            chosen.append((index, items, min(hits, key=lambda item: abs(item.x + item.w / 2 - x))))
+    def candidates(items, x, index=None):
+        found = [item for item in items if item.x - 4 <= x <= item.x + item.w + 4
+                 and min_size <= item.w <= max_size and min_size <= item.h <= max_size]
+        if feet is not None and index in player_y:
+            line = feet[0] + feet[1] * player_y[index]
+            # a body part (a torso over separate legs) may end a little above the feet; a marker over the head or a
+            # helicopter ends far above them
+            found = [item for item in found if line - FEET_ABOVE <= item.y + item.h <= line + FEET_TOLERANCE]
+        return found
+
+    def choose():
+        result = []
+        for index, items in frames:
+            x = player_x.get(index)
+            hits = candidates(items, x, index) if x is not None else []
+            if hits:
+                result.append((index, items, min(hits, key=lambda item: abs(item.x + item.w / 2 - x))))
+        return result
+
+    def usual_palettes(chosen) -> set:
+        # from the first move (the probe starts standing still): later the other player may walk by for long
+        first = [entry for entry in chosen[:FIRST_MOVE_FRAMES]
+                 if moves.get(entry[0]) == moves.get(chosen[0][0])]
+        if len(first) >= FEET_MIN_SAMPLES:
+            chosen = first
+        palettes = Counter(palette for _, _, item in chosen for palette in item.palettes)
+        top = max(palettes.values())
+        return {palette for palette, count in palettes.items() if count >= PLAYER_PALETTE_SHARE * top}
+
+    chosen = choose()
     if not chosen:
         return []
-    palettes = Counter(palette for _, _, item in chosen for palette in item.palettes)
     # the player's palettes: the most frequent one and those nearly as frequent (not a share of all frames: after a
     # death or on a continue screen other objects sit at the player's x for a long time)
-    top = max(palettes.values())
-    usual = {palette for palette, count in palettes.items() if count >= PLAYER_PALETTE_SHARE * top}
+    usual_all = usual_palettes(chosen)
+    if player_y:
+        feet = feet_line([(item, player_y[index]) for index, _, item in chosen
+                          if index in player_y and item.palettes & usual_all])
+        if feet is not None:
+            chosen = choose()
+            if not chosen:
+                return []
+            usual_all = usual_palettes(chosen)
+    # a life where none of the usual palettes is seen got other palette slots (Metal Slug gives each life of player
+    # 2 new ones, a few per body part): it is left out, the objects at the player's x there cannot be told apart
+    lives = [0]
+    for (before, _, _), (after, _, _) in zip(chosen, chosen[1:]):
+        lives.append(lives[-1] + jumped(player_x, before, after))
+    seen_lives = {number for (index, items, _), number in zip(chosen, lives)
+                  if any(other.palettes & usual_all for other in candidates(items, player_x[index], index))}
+    usual_of = {life: usual_all if life in seen_lives else set() for life in set(lives)}
     poses = []
-    for index, items, item in chosen:
+    for (index, items, item), life in zip(chosen, lives):
+        usual = usual_of[life]
         if not item.palettes & usual:
-            hits = [other for other in candidates(items, player_x[index]) if other.palettes & usual]
+            hits = [other for other in candidates(items, player_x[index], index) if other.palettes & usual]
             if not hits:
                 continue
             item = min(hits, key=lambda other: abs(other.x + other.w / 2 - player_x[index]))
@@ -296,7 +345,14 @@ def player_moves(frames: list[tuple[int, list[Item]]], player_x: dict[int, int],
         endings = {}
         for segment in move_segments[move]:
             inside = [(index, item) for index, item in track if segment[0] <= index <= segment[1]]
-            for piece in pieces(inside, VANISHED_FRAMES)[:-1]:     # each piece but the last ends with a vanishing
+            # each piece but the last ends with a vanishing or with a jump to where the next life starts; the last
+            # too when the player is missing from there to the end of the move
+            split = pieces(inside, VANISHED_FRAMES, player_x)
+            if split and segment[1] - split[-1][-1][0] <= VANISHED_FRAMES:
+                split = split[:-1]
+            for piece in split:
+                if piece[-1][0] - piece[0][0] < MIN_PIECE_FRAMES:
+                    continue                # a respawn drop cut short by the jump to the new life's x
                 tail = ending(piece)
                 if tail:
                     patterns = tuple(run[0] for run in tail)
@@ -308,11 +364,43 @@ def player_moves(frames: list[tuple[int, list[Item]]], player_x: dict[int, int],
     return result
 
 
-def pieces(track: list[tuple[int, Item]], gap: int) -> list[list[tuple[int, Item]]]:
-    """A track split where `gap` or more frames are missing."""
+def feet_line(samples: list[tuple[Item, int]]) -> tuple[int, int] | None:
+    """(offset, sign) with the bottom of the player's box ~ offset + sign * RAM y, from (item, y) samples of frames
+    where the player is surely recognised; None when neither sign fits (a y that is not the feet's height)."""
+    if len(samples) < FEET_MIN_SAMPLES:
+        return None
+    best = None
+    for sign in (1, -1):
+        offsets = sorted(item.y + item.h - sign * y for item, y in samples)
+        offset = offsets[len(offsets) // 2]
+        spreads = sorted(abs(value - offset) for value in offsets)
+        # the sign from a high percentile (the y barely moves but in jumps, and the jumps decide it); the line is
+        # kept when most samples sit on it (some may be a marker taken for the player)
+        key = (spreads[len(spreads) * 95 // 100], spreads[len(spreads) * 3 // 4])
+        if best is None or key < best[2]:
+            best = (offset, sign, key)
+    return (best[0], best[1]) if best[2][1] <= FEET_TOLERANCE // 2 else None
+
+
+def jumped(player_x: dict[int, int] | None, before: int, after: int) -> bool:
+    """The player's RAM x jumps by TELEPORT_X or more somewhere between frames `before` and `after`."""
+    if not player_x:
+        return False
+    for index in range(before, after):
+        x, following = player_x.get(index), player_x.get(index + 1)
+        if x is not None and following is not None and abs(following - x) >= TELEPORT_X:
+            return True
+    return False
+
+
+def pieces(track: list[tuple[int, Item]], gap: int,
+           player_x: dict[int, int] | None = None) -> list[list[tuple[int, Item]]]:
+    """A track split where `gap` or more frames are missing or, with the player's RAM x, where it jumps by
+    TELEPORT_X or more between the two frames (a game that puts the next life back at once, as Metal Slug with two
+    players)."""
     result: list[list[tuple[int, Item]]] = []
     for index, item in track:
-        if not result or index - result[-1][-1][0] > gap:
+        if not result or index - result[-1][-1][0] > gap or jumped(player_x, result[-1][-1][0], index):
             result.append([])
         result[-1].append((index, item))
     return result

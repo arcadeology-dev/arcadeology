@@ -2254,16 +2254,21 @@ def cmd_find_player(args) -> None:
     player_cfg = probe_cfg.get("player")
     if not player_cfg or not probe_cfg.get("work_ram"):
         raise SystemExit(tr("Hardware family without data for the player probe"))
-    config = {**player_cfg, "coin": probe_cfg["coin"], "start": probe_cfg["start"]}
+    try:
+        config = player_probe.player_config(player_cfg, probe_cfg, args.player)
+    except ValueError as exc:
+        raise SystemExit(f"{args.setname}: {exc}")
     if args.moves:
         config["moves"] = args.moves
     if args.play_at:
         config["play_at"] = args.play_at
     ram_range = game_flag.parse_range(probe_cfg["work_ram"])
-    out = ROOT / "sessions" / f"{args.setname}_player_{datetime.now():%Y%m%d_%H%M%S}"
+    suffix = "_p2" if args.player == 2 else ""
+    out = ROOT / "sessions" / f"{args.setname}_player{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
     print(tr("{setname}: MAME probe with known moves ({moves})").format(setname=args.setname, moves=config["moves"]))
     run = player_probe.probe(mame, args.rompath, args.setname, ram_range, config, out,
-                             paths.APP_DIR / "mame_probe" / "find_player.lua", args.choice, args.shots)
+                             paths.APP_DIR / "mame_probe" / "find_player.lua", args.choice, args.shots,
+                             players=str(args.player))
     xs = player_probe.x_candidates(run, int(probe_cfg.get("screen_width", player_probe.SCREEN_WIDTH)))
     ys = player_probe.y_candidates(run)
     pair = player_probe.best_pair(xs, ys)
@@ -2277,7 +2282,8 @@ def cmd_find_player(args) -> None:
     if args.save:
         if pair is None:
             raise SystemExit(tr("{setname}: the player was not found; nothing saved").format(setname=args.setname))
-        saved = game_data.save_player(args.setname, {"x": pair[0]["address"], "y": pair[1]["address"]})
+        saved = game_data.save_player(args.setname, {"x": pair[0]["address"], "y": pair[1]["address"]},
+                                      player=args.player)
         print(tr("Player addresses saved in {path}").format(path=saved))
 
 
@@ -2422,8 +2428,14 @@ def session_moves(current, frames, player_x: str | None) -> list:
     word = (int(address, 16) - base) // 2
     # the plugin's frame index i is the probe's frame i + 1 (the probe counts the frames from 1)
     xs = {int(row[0]) - 1: int(ram[i, word]) for i, row in enumerate(rows)}
+    ys = None
+    address_y = None if player_x else (info.get("player") or {}).get("y")
+    if address_y:
+        word_y = (int(address_y, 16) - base) // 2
+        if 0 <= word_y < ram.shape[1]:
+            ys = {int(row[0]) - 1: int(ram[i, word_y]) for i, row in enumerate(rows)}
     moves = {int(row[0]) - 1: row[1] for row in rows}
-    return anim.player_moves([(index, items) for index, items in frames if index in xs], xs, moves)
+    return anim.player_moves([(index, items) for index, items in frames if index in xs], xs, moves, player_y=ys)
 
 
 def cmd_moveset(args) -> None:
@@ -2451,9 +2463,15 @@ def cmd_moveset(args) -> None:
             raise SystemExit(tr("{setname}: no game profile").format(setname=args.setname))
         profile = {**family["app_profile"], "setname": args.setname, "hardware_profile": family["id"]}
     profile = game_data.with_player(profile, args.setname)
+    from . import player_probe
+
     probe_cfg = family.get("probe") or {}
     player_cfg = probe_cfg.get("player") or {}
-    player = profile.get("player") or {}
+    player = player_probe.player_addresses(profile.get("player"), args.player)
+    try:
+        config = player_probe.player_config(player_cfg, probe_cfg, args.player)
+    except ValueError as exc:
+        raise SystemExit(f"{args.setname}: {exc}")
     if not player.get("x") or not player_cfg.get("moveset"):
         raise SystemExit(tr("{setname}: the player's address is needed (pysg find-player --save) and the family "
                             "a moveset")
@@ -2461,13 +2479,17 @@ def cmd_moveset(args) -> None:
     base = int(player["x"], 16) & ~0xFF
     ram = f"0x{base:X}-0x{base + 0xFF:X}"          # the player's object: x, y and their neighbours
     choice = args.choice if args.choice is not None else (profile.get("auto_cheats") or {}).get("default_choice")
-    name = args.name or f"{args.setname}_moveset_{datetime.now():%Y%m%d_%H%M%S}"
+    suffix = "_p2" if args.player == 2 else ""
+    name = args.name or f"{args.setname}_moveset{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
     env = {
-        "SG_RAM": ram, "SG_COIN": probe_cfg["coin"], "SG_START": probe_cfg["start"],
-        "SG_KEYS": ";".join(f"{key}={spec}" for key, spec in player_cfg["keys"].items()),
+        "SG_RAM": ram, "SG_COIN": config["coin"], "SG_START": config["start"],
+        "SG_PLAYERS": str(config.get("players") or args.player),
+        "SG_PARTNER": config.get("partner", ""), "SG_PARTNER_FRAMES": str(config.get("partner_frames", 0)),
+        "SG_PARTNER_FOLLOW": ";".join(f"{key}={spec}" for key, spec in (config.get("partner_follow") or {}).items()),
+        "SG_KEYS": ";".join(f"{key}={spec}" for key, spec in config["keys"].items()),
         "SG_MOVES": args.moves or player_cfg["moveset"],
         "SG_COIN_AT": str(player_cfg.get("coin_at", 1200)), "SG_START_AT": str(player_cfg.get("start_at", 1300)),
-        "SG_PLAY_AT": str(player_cfg.get("play_at", 2400)), "SG_SKIP": player_cfg.get("skip", ""),
+        "SG_PLAY_AT": str(player_cfg.get("play_at", 2400)), "SG_SKIP": config.get("skip", ""),
         "SG_VULNERABLE": player.get("vulnerable", ""), "SG_LEVEL": "0",
         "SG_PLANE": "" if choice is None else str(choice),
     }
@@ -2493,7 +2515,8 @@ def cmd_moveset(args) -> None:
     if completed.returncode or not (session / "frames.txt").is_file() or not (session / "manifest.json").is_file():
         raise SystemExit(tr("{setname}: the move probe failed (session {path})").format(setname=args.setname,
                                                                                       path=session))
-    (session / "moveset.json").write_text(json.dumps({"ram": ram, "player": player, "choice": choice,
+    (session / "moveset.json").write_text(json.dumps({"ram": ram, "player": player, "player_number": args.player,
+                                                      "choice": choice,
                                                       "moves": env["SG_MOVES"]}, indent=2), encoding="utf-8")
     if not args.no_animations:
         cmd_animations(ap.Namespace(sessions=[str(session)], output_root=args.output_root, player_x=None,
@@ -2815,6 +2838,7 @@ def main(argv: list[str] | None = None) -> None:
     fp.add_argument("--moves", help="moves 'move:frames,...' (default: the family's probe data)")
     fp.add_argument("--play-at", type=int, help="frame of the first move (default: the family's probe data)")
     fp.add_argument("--shots", type=int, default=0, help="save the screen every N frames (shots/, to check the moves)")
+    fp.add_argument("--player", type=int, choices=(1, 2), default=1, help="player 1 or 2 (playing alone)")
     fp.add_argument("--save", action="store_true", help="save the addresses found in local/<set>/player.json "
                     "(used by pysg moveset and the app's Moves button)")
     fp.set_defaults(func=cmd_find_player)
@@ -2824,6 +2848,7 @@ def main(argv: list[str] | None = None) -> None:
     ms.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"), help="MAME folder (mame.exe)")
     ms.add_argument("--rompath", help="ROM folder")
     ms.add_argument("--choice", type=int, help="cheat choice (weapon, plane, character); default: the profile's")
+    ms.add_argument("--player", type=int, choices=(1, 2), default=1, help="player 1 or 2 (playing alone)")
     ms.add_argument("--family", help="hardware profile id for a game without profile (default: from the MAME driver)")
     ms.add_argument("--moves", help="moves 'move:frames,...' (default: the family's moveset)")
     ms.add_argument("--name", help="session name (default <set>_moveset_<date>)")

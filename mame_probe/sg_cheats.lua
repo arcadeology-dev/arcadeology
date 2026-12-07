@@ -3,7 +3,8 @@
 -- playback, so an .inp stays in sync.
 -- File: SG_CHEATS_PATH (global, set by sg_load_cheats) or env SG_CHEATS_FILE (capture.ps1 -AutoCheat).
 -- Env: SG_LEVEL (starting level, 0/1 = normal), SG_PLANE (choice index: plane, weapon, character; empty = none),
---      SG_CHEAT_START (first frame, overrides the file's "start").
+--      SG_CHEAT_START (first frame, overrides the file's "start"),
+--      SG_PLAYERS (players in the game, e.g. "1", "2", "1,2"; default "1": selects the "player" sections).
 --
 -- cheats.txt, one directive per line ('#' starts a comment; numbers decimal or 0x hex):
 --   start 600              first frame to apply the cheats (default 600: after the power-on checks / BIOS boot)
@@ -15,11 +16,17 @@
 --                          moves on by itself)
 --   choice ADDR            with SG_PLANE set: byte ADDR = the choice index
 --   choice ADDR VALUE      with SG_PLANE set: byte ADDR = VALUE (e.g. infinite ammo for the chosen weapon)
+--   player N               the following lines apply only when player N is in the game (SG_PLAYERS): its lives,
+--                          invincibility, weapon...; "player all" ends the section. Lines before any "player"
+--                          line always apply.
 local path = SG_CHEATS_PATH or os.getenv("SG_CHEATS_FILE")
 assert(path, "sg_cheats: no cheats file (SG_CHEATS_FILE)")
 
 local LEVEL = tonumber(os.getenv("SG_LEVEL") or "0") or 0
 local CHOICE = tonumber(os.getenv("SG_PLANE") or "")
+local PLAYERS = {}
+for number in (os.getenv("SG_PLAYERS") or "1"):gmatch("%d+") do PLAYERS[tonumber(number)] = true end
+local active = true                           -- false inside the section of a player who is not in the game
 local start_frame = 600
 local cpu = ":maincpu"
 local writes, levels, choices = {}, {}, {}
@@ -38,7 +45,12 @@ for raw in io.lines(path) do
     local words = {}
     for word in line:gmatch("%S+") do words[#words + 1] = word end
     local directive = words[1]
-    if directive == "start" then
+    if directive == "player" then
+      local which = assert(words[2], string.format("sg_cheats: %s line %d: player number missing", path, line_number))
+      active = which == "all" or PLAYERS[number(which, line_number)] == true
+    elseif not active and directive ~= "start" and directive ~= "cpu" then
+      -- a line of a player who is not in the game
+    elseif directive == "start" then
       start_frame = number(words[2], line_number)
     elseif directive == "cpu" then
       cpu = assert(words[2], "sg_cheats: cpu tag missing")
@@ -80,5 +92,5 @@ sg_cheat_sub = emu.add_machine_frame_notifier(function()
     for _, item in ipairs(choices) do space(item[1]):write_u8(item[2], item[3] or CHOICE) end
   end
 end)
-emu.print_info(string.format("sg cheats %s active (%s): %d writes, level=%d, choice=%s", emu.romname(), path,
-  #writes, LEVEL, tostring(CHOICE)))
+emu.print_info(string.format("sg cheats %s active (%s): %d writes, level=%d, choice=%s, players=%s", emu.romname(),
+  path, #writes, LEVEL, tostring(CHOICE), os.getenv("SG_PLAYERS") or "1"))
