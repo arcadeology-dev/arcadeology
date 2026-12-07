@@ -29,6 +29,7 @@ PART_CHAIN_DISTANCE = 24   # pixels: a part follows the part of the previous fra
 MIN_TRACK_FRAMES = 30      # shorter tracks: no part analysis
 MAX_ENDING = 16
 MIN_ENDING = 4
+MIN_PIXELS = 40            # opaque pixels of an animation's largest pose (unscaled): fewer = sparks, specks
 MIN_ACTION = 4             # distinct poses of an action (a jump, a shot, a turn) between cycles
 MIN_ACTION_COUNT = 2       # ... seen at least this many times the same: a real action is played the same way each
                            # time, a free mix of moves almost never repeats
@@ -303,6 +304,11 @@ def collect(frames: list[tuple[int, list[Item]]], part_patterns: dict | None = N
         "one_shots": sorted(endings.values(), key=lambda a: (-a.count, -len(a.patterns))),
     }
     return result
+
+
+def too_small(images: list[np.ndarray]) -> bool:
+    """Sparks and specks of debris: the largest pose (ARGB) has fewer than MIN_PIXELS opaque pixels."""
+    return max((int(((image >> 24) > 0).sum()) for image in images), default=0) < MIN_PIXELS
 
 
 def _richness(animation: Animation) -> tuple:

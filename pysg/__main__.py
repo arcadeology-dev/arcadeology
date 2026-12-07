@@ -2317,6 +2317,8 @@ def session_animations(current, output: Path, args) -> Counter:
                 continue
             # same pictures = same animation (layouts may differ: other sprites, other palette numbers)
             images = [objects.render(item.pattern, index) for index, item in animation.example]
+            if kind != "moves" and anim.too_small(images):
+                continue
             poses = [hashlib.sha1(image.tobytes() + bytes(str(image.shape), "ascii")).hexdigest() for image in images]
             if kind in ("cycles", "part_cycles"):  # a cycle is the same whatever pose it starts from
                 start = min(range(len(poses)), key=lambda k: poses[k:] + poses[:k])

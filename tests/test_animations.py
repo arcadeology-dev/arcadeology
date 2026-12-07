@@ -99,6 +99,15 @@ class ActionTests(unittest.TestCase):
         self.assertEqual([[run[0] for run in a] for a in anim.actions(sequence, end=4)], [[1, 2, 3, 4]])
 
 
+class SizeTests(unittest.TestCase):
+    def test_specks_are_too_small_an_object_is_not(self):
+        speck = np.zeros((8, 8), np.uint32)
+        speck[2:4, 2:4] = 0xFF00FF00
+        body = np.zeros((16, 16), np.uint32)
+        body[2:12, 2:10] = 0xFF00FF00                                    # 80 pixels
+        self.assertTrue(anim.too_small([speck, speck]))
+        self.assertFalse(anim.too_small([speck, body]))
+
 class MoveTests(unittest.TestCase):
     def test_player_chosen_by_ram_x_and_usual_palette(self):
         frames, xs, moves = [], {}, {}
