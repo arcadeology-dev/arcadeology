@@ -52,7 +52,7 @@ msgid "grouped and variant sheets copied to {folder}"
 msgstr "fogli raggruppati e varianti copiati in {folder}"
 
 #: pysg/__main__.py:2142
-#: pysg/__main__.py:2274
+#: pysg/__main__.py:2273
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr "{session}: mancano i dati Neo Geo {items}; cattura con il plugin aggiornato"
@@ -86,152 +86,152 @@ msgstr "{session}: scena Neo Geo {percent}% su {shots} schermate"
 msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; {files} sheets in {folder}"
 msgstr "Neo Geo: {objects} oggetti, {scenery} colonne di fondale, tile ROM visti {observed}/{nonempty}; {files} sheet in {folder}"
 
-#: pysg/__main__.py:2278
+#: pysg/__main__.py:2277
 #, python-brace-format
 msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
 msgstr "{session}: le animazioni richiedono la VRAM di ogni frame (cattura con -ShareEvery 1)"
 
-#: pysg/__main__.py:2285
+#: pysg/__main__.py:2284
 #, python-brace-format
-msgid "Animations: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations in {folder} ({seconds:.0f} s)"
-msgstr "Animazioni: {moves} movimenti, {cycles} cicli, {parts} cicli di parti, {shots} animazioni singole in {folder} ({seconds:.0f} s)"
+msgid "Animations: {moves} moves, {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder} ({seconds:.0f} s)"
+msgstr "Animazioni: {moves} movimenti, {cycles} cicli, {actions} azioni, {parts} cicli di parti, {shots} animazioni singole in {folder} ({seconds:.0f} s)"
 
 #: pysg/__main__.py:2300
 #, python-brace-format
 msgid "Animations · {session}: frames"
 msgstr "Animazioni · {session}: frame"
 
-#: pysg/__main__.py:2324
+#: pysg/__main__.py:2332
 #, python-brace-format
-msgid "{session}: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations"
-msgstr "{session}: {moves} movimenti, {cycles} cicli, {parts} cicli di parti, {shots} animazioni singole"
+msgid "{session}: {moves} moves, {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations"
+msgstr "{session}: {moves} movimenti, {cycles} cicli, {actions} azioni, {parts} cicli di parti, {shots} animazioni singole"
 
-#: pysg/__main__.py:2375
+#: pysg/__main__.py:2384
 #, python-brace-format
 msgid "{session}: move probe without the player's x (give --player-x and moveset.json)"
 msgstr "{session}: sonda dei movimenti senza la x del giocatore (indicare --player-x e moveset.json)"
 
-#: pysg/__main__.py:2415
+#: pysg/__main__.py:2424
 #, python-brace-format
 msgid "{setname}: no game profile"
 msgstr "{setname}: nessun profilo di gioco"
 
-#: pysg/__main__.py:2428
+#: pysg/__main__.py:2437
 #, python-brace-format
 msgid "{setname}: the player's address is needed (player.x in the profile or player.json) and the family a moveset"
 msgstr "{setname}: servono l'indirizzo del giocatore (player.x nel profilo o player.json) e un moveset della famiglia"
 
-#: pysg/__main__.py:2460
+#: pysg/__main__.py:2469
 #, python-brace-format
 msgid "{setname}: move probe with dense capture ({moves})"
 msgstr "{setname}: sonda dei movimenti con cattura densa ({moves})"
 
-#: pysg/__main__.py:2468
+#: pysg/__main__.py:2477
 #, python-brace-format
 msgid "{setname}: the move probe failed (session {path})"
 msgstr "{setname}: la sonda dei movimenti non è riuscita (sessione {path})"
 
-#: pysg/__main__.py:2488
+#: pysg/__main__.py:2497
 #: pysg/app.py:2110
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr "mame.exe non trovato in {folder}"
 
-#: pysg/__main__.py:2494
+#: pysg/__main__.py:2503
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr "Famiglia sconosciuta: {family}"
 
-#: pysg/__main__.py:2504
+#: pysg/__main__.py:2513
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr "Famiglia hardware senza dati di sonda: indica --ram, --coin, --start e --fire"
 
-#: pysg/__main__.py:2517
+#: pysg/__main__.py:2526
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr "{setname}: gioca con i comandi del giro automatico del profilo"
 
-#: pysg/__main__.py:2518
+#: pysg/__main__.py:2527
 msgid "MAME probes"
 msgstr "Sonde MAME"
 
-#: pysg/__main__.py:2531
+#: pysg/__main__.py:2540
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr "{setname}: {count} byte candidati per 'partita in corso' (report {path})"
 
-#: pysg/__main__.py:2534
+#: pysg/__main__.py:2543
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr "{address}: in partita {game}, in attract {attract}"
 
-#: pysg/__main__.py:2546
-#: pysg/__main__.py:2566
+#: pysg/__main__.py:2555
+#: pysg/__main__.py:2575
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr "{setname}: configurazione audio {family} non possibile: {error}"
 
-#: pysg/__main__.py:2549
-#: pysg/__main__.py:2569
+#: pysg/__main__.py:2558
+#: pysg/__main__.py:2578
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr "{setname}: configurazione audio manuale già presente ({path})"
 
-#: pysg/__main__.py:2553
+#: pysg/__main__.py:2562
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr "{setname}: audio QSound configurato (comandi in {address}, stop {stop}); {tracks} brani da {source}"
 
-#: pysg/__main__.py:2572
+#: pysg/__main__.py:2581
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr "{setname}: audio Neo Geo configurato (comando {address}, stop {stop}); {tracks} brani dalla lista M1 + {scanned} codici da scansionare come effetti"
 
-#: pysg/__main__.py:2585
+#: pysg/__main__.py:2594
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr "{game}: nessuna cartella in local/ o games/"
 
-#: pysg/__main__.py:2593
+#: pysg/__main__.py:2602
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr "{folder}: {errors} errori, {warnings} avvisi"
 
-#: pysg/__main__.py:2595
+#: pysg/__main__.py:2604
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido e condivisibile ({warnings} avvisi)"
 
-#: pysg/__main__.py:2596
+#: pysg/__main__.py:2605
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido ({warnings} avvisi)"
 
-#: pysg/__main__.py:2606
+#: pysg/__main__.py:2615
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr "{setname}: copia condivisibile in {folder}"
 
-#: pysg/__main__.py:2607
+#: pysg/__main__.py:2616
 #, python-brace-format
 msgid "included: {files}"
 msgstr "inclusi: {files}"
 
-#: pysg/__main__.py:2609
+#: pysg/__main__.py:2618
 #, python-brace-format
 msgid "left out: {files}"
 msgstr "esclusi: {files}"
 
-#: pysg/__main__.py:2614
+#: pysg/__main__.py:2623
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr "{setname}: la copia non supera il controllo ({errors} errori)"
 
-#: pysg/__main__.py:2616
+#: pysg/__main__.py:2625
 msgid "check: valid and shareable profile"
 msgstr "controllo: profilo valido e condivisibile"
 
-#: pysg/__main__.py:2624
+#: pysg/__main__.py:2633
 msgid "no scanned effect to group"
 msgstr "nessun effetto scansionato da raggruppare"
 
@@ -1296,7 +1296,7 @@ msgstr "Partita"
 #: pysg/app.py:2690
 #: pysg/app.py:2699
 #: pysg/app.py:2706
-#: pysg/results_view.py:802
+#: pysg/results_view.py:803
 msgid "Moves"
 msgstr "Movimenti"
 
@@ -1457,7 +1457,7 @@ msgstr "Solo supportati e bozze"
 #: pysg/app.py:1620
 #: pysg/results_view.py:208
 #: pysg/results_view.py:417
-#: pysg/results_view.py:706
+#: pysg/results_view.py:707
 msgid "Select a game."
 msgstr "Seleziona un gioco."
 
@@ -1831,7 +1831,7 @@ msgstr "esiste già un brano chiamato {name}"
 
 #: pysg/results_view.py:218
 #: pysg/results_view.py:388
-#: pysg/results_view.py:890
+#: pysg/results_view.py:891
 msgid "Play"
 msgstr "Riproduci"
 
@@ -1948,7 +1948,7 @@ msgid "Fit to width"
 msgstr "Adatta alla larghezza"
 
 #: pysg/results_view.py:432
-#: pysg/results_view.py:737
+#: pysg/results_view.py:738
 msgid "Zoom"
 msgstr "Zoom"
 
@@ -1975,7 +1975,7 @@ msgid "{n} sheets in {folder}"
 msgstr "{n} sheet in {folder}"
 
 #: pysg/results_view.py:528
-#: pysg/results_view.py:843
+#: pysg/results_view.py:844
 #, python-brace-format
 msgid "Cannot open {name}"
 msgstr "Impossibile aprire {name}"
@@ -1989,10 +1989,14 @@ msgid "Cycles"
 msgstr "Cicli"
 
 #: pysg/results_view.py:585
+msgid "Actions"
+msgstr "Azioni"
+
+#: pysg/results_view.py:586
 msgid "Part cycles"
 msgstr "Cicli delle parti"
 
-#: pysg/results_view.py:586
+#: pysg/results_view.py:587
 msgid "One-shot animations"
 msgstr "Animazioni singole"
 
@@ -2000,74 +2004,74 @@ msgstr "Animazioni singole"
 msgid "no loop"
 msgstr "senza giro"
 
-#: pysg/results_view.py:624
+#: pysg/results_view.py:625
 #, python-brace-format
 msgid "{n} pose"
 msgid_plural "{n} poses"
 msgstr[0] "{n} posa"
 msgstr[1] "{n} pose"
 
-#: pysg/results_view.py:641
+#: pysg/results_view.py:642
 msgid "Animated GIF (*.gif)"
 msgstr "GIF animata (*.gif)"
 
-#: pysg/results_view.py:642
+#: pysg/results_view.py:643
 msgid "Animated PNG (*.png)"
 msgstr "PNG animato (*.png)"
 
-#: pysg/results_view.py:643
+#: pysg/results_view.py:644
 msgid "Strip of the poses (*.png)"
 msgstr "Striscia delle pose (*.png)"
 
-#: pysg/results_view.py:644
+#: pysg/results_view.py:645
 msgid "Current pose (*.png)"
 msgstr "Posa corrente (*.png)"
 
-#: pysg/results_view.py:721
+#: pysg/results_view.py:722
 #: pysg/results_view.py:388
-#: pysg/results_view.py:890
+#: pysg/results_view.py:891
 msgid "Pause"
 msgstr "Pausa"
 
-#: pysg/results_view.py:724
+#: pysg/results_view.py:725
 msgid "Previous pose"
 msgstr "Posa precedente"
 
-#: pysg/results_view.py:727
+#: pysg/results_view.py:728
 msgid "Next pose"
 msgstr "Posa successiva"
 
-#: pysg/results_view.py:731
+#: pysg/results_view.py:732
 msgid "Speed"
 msgstr "Velocità"
 
-#: pysg/results_view.py:744
+#: pysg/results_view.py:745
 msgid "Save as…"
 msgstr "Salva come…"
 
-#: pysg/results_view.py:745
+#: pysg/results_view.py:746
 msgid "Saves the animation shown: animated GIF, animated PNG, strip of the poses or the current pose; at the zoom shown, with the game's timing"
 msgstr "Salva l'animazione mostrata: GIF animata, PNG animato, striscia delle pose o posa corrente; con lo zoom mostrato e i tempi del gioco"
 
-#: pysg/results_view.py:749
+#: pysg/results_view.py:750
 msgid "Show in folder"
 msgstr "Mostra nella cartella"
 
-#: pysg/results_view.py:750
+#: pysg/results_view.py:751
 msgid "Opens the folder of the animation with its file selected"
 msgstr "Apre la cartella dell'animazione con il suo file selezionato"
 
-#: pysg/results_view.py:802
+#: pysg/results_view.py:803
 #, python-brace-format
 msgid "No animation for this game (use \"{button}\")."
 msgstr "Nessuna animazione per questo gioco (usa \"{button}\")."
 
-#: pysg/results_view.py:806
+#: pysg/results_view.py:807
 #, python-brace-format
 msgid "{n} animations in {folder}"
 msgstr "{n} animazioni in {folder}"
 
-#: pysg/results_view.py:870
+#: pysg/results_view.py:871
 #, python-brace-format
 msgid "Pose {i}/{n} · {frames} frames ({ms} ms)"
 msgstr "Posa {i}/{n} · {frames} frame ({ms} ms)"
@@ -2076,12 +2080,12 @@ msgstr "Posa {i}/{n} · {frames} frame ({ms} ms)"
 msgid "the name must contain at least one letter or digit"
 msgstr "il nome deve contenere almeno una lettera o una cifra"
 
-#: pysg/results_view.py:916
-#: pysg/results_view.py:935
+#: pysg/results_view.py:917
+#: pysg/results_view.py:936
 msgid "Save the animation"
 msgstr "Salva l'animazione"
 
-#: pysg/results_view.py:938
+#: pysg/results_view.py:939
 #, python-brace-format
 msgid "Saved: {path}"
 msgstr "Salvato: {path}"

@@ -582,6 +582,7 @@ class SpritePanel(QWidget):
 ANIMATION_KINDS = {
     "moves": N_("Player's moves"),
     "cycles": N_("Cycles"),
+    "actions": N_("Actions"),
     "part_cycles": N_("Part cycles"),
     "one_shots": N_("One-shot animations"),
 }

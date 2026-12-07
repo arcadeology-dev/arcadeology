@@ -2254,8 +2254,7 @@ def machine_family(setname: str, mame: Path, family_id: str | None = None) -> di
     return next((h for h in hardware if matches and h["id"] == matches[0]["id"]), None)
 
 
-ANIMATION_KINDS = ("moves", "cycles", "part_cycles", "one_shots")
-
+ANIMATION_KINDS = ("moves", "cycles", "actions", "part_cycles", "one_shots")
 
 
 def cmd_animations(args) -> None:
@@ -2282,9 +2281,10 @@ def cmd_animations(args) -> None:
         output = Path(args.output_root or ROOT / "output") / str(current.manifest.get("setname")) / "animations"
         totals.update(session_animations(current, output / current.path.name, args))
         totals["sessions"] += 1
-    print(tr("Animations: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations in {folder} "
-             "({seconds:.0f} s)").format(moves=totals["moves"], cycles=totals["cycles"], parts=totals["part_cycles"],
-                                        shots=totals["one_shots"], folder=output if len(sessions) > 1
+    print(tr("Animations: {moves} moves, {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot "
+             "animations in {folder} ({seconds:.0f} s)").format(
+                 moves=totals["moves"], cycles=totals["cycles"], actions=totals["actions"], parts=totals["part_cycles"],
+                 shots=totals["one_shots"], folder=output if len(sessions) > 1
                                         else output / sessions[0].path.name, seconds=time.time() - started))
 
 
@@ -2308,22 +2308,31 @@ def session_animations(current, output: Path, args) -> Counter:
     else:
         results.update(anim.collect(objects.collect(label=label)))
     found: dict[str, dict] = {kind: {} for kind in ANIMATION_KINDS}
-    for kind, items in results.items():
+    seen: dict[str, str] = {}                   # pictures of an animation -> the kind that has it (no copy elsewhere)
+    for kind in ANIMATION_KINDS:
+        items = results[kind]
         limit = None if kind == "moves" else args.max
         for animation in items[:limit]:
             if kind != "moves" and (animation.count < args.min_count or len(animation.example) < 2):
                 continue
             # same pictures = same animation (layouts may differ: other sprites, other palette numbers)
             images = [objects.render(item.pattern, index) for index, item in animation.example]
-            key = hashlib.sha1(animation.name.encode() + b"".join(image.tobytes() + bytes(str(image.shape), "ascii")
-                                                          for image in images)).hexdigest()
+            poses = [hashlib.sha1(image.tobytes() + bytes(str(image.shape), "ascii")).hexdigest() for image in images]
+            if kind in ("cycles", "part_cycles"):  # a cycle is the same whatever pose it starts from
+                start = min(range(len(poses)), key=lambda k: poses[k:] + poses[:k])
+                poses = poses[start:] + poses[:start]
+            key = hashlib.sha1((animation.name + "".join(poses)).encode()).hexdigest()
+            if seen.get(key, kind) != kind:     # a part cycle that is the whole entity's cycle, an action seen as such
+                continue
             if key in found[kind]:
                 found[kind][key]["count"] += animation.count
                 continue
+            seen[key] = kind
             found[kind][key] = {"animation": animation, "images": images, "count": animation.count}
-    print(tr("{session}: {moves} moves, {cycles} cycles, {parts} part cycles, {shots} one-shot animations")
-          .format(session=current.path.name, moves=len(found["moves"]), cycles=len(found["cycles"]),
-                  parts=len(found["part_cycles"]), shots=len(found["one_shots"])))
+    print(tr("{session}: {moves} moves, {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot "
+             "animations").format(session=current.path.name, moves=len(found["moves"]), cycles=len(found["cycles"]),
+                                  actions=len(found["actions"]), parts=len(found["part_cycles"]),
+                                  shots=len(found["one_shots"])))
     if output.is_dir():
         shutil.rmtree(output)
     output.mkdir(parents=True)

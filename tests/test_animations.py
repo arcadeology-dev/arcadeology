@@ -69,6 +69,36 @@ class TrackingTests(unittest.TestCase):
         self.assertIn((100, 101, 102, 103), [a.patterns for a in result["part_cycles"]])
 
 
+class ActionTests(unittest.TestCase):
+    WALK = [10, 11, 12, 10, 11, 12]
+    JUMP = [30, 31, 32, 33, 34]
+
+    def frames(self, jumps=2):
+        poses = []
+        for number in range(jumps):
+            poses += self.WALK * (number + 1) + self.JUMP       # walks of different lengths: not one long cycle
+        poses += self.WALK
+        return [(index, [item(pose)]) for index, pose in enumerate(p for p in poses for _ in range(2))]
+
+    def test_an_action_between_cycles_seen_twice(self):
+        result = anim.collect(self.frames(jumps=2))
+        self.assertEqual([a.patterns for a in result["actions"]], [tuple(self.JUMP)])
+        self.assertEqual(result["actions"][0].count, 2)
+        self.assertEqual(result["actions"][0].durations, (2, 2, 2, 2, 2))
+
+    def test_an_action_seen_once_is_left_out(self):
+        self.assertEqual(anim.collect(self.frames(jumps=1))["actions"], [])
+
+    def test_poses_of_a_cycle_and_a_pose_coming_back_cut_an_action(self):
+        sequence = [(i, pose) for i, pose in enumerate([1, 2, 3, 4, 9, 5, 6, 7, 8, 5, 6, 10])]
+        found = anim.actions(sequence, cycle_poses={9})
+        self.assertEqual([[run[0] for run in action] for action in found], [[1, 2, 3, 4], [5, 6, 7, 8]])
+
+    def test_the_final_animation_is_no_action(self):
+        sequence = [(i, pose) for i, pose in enumerate([1, 2, 3, 4, 5, 6, 7, 8])]
+        self.assertEqual([[run[0] for run in a] for a in anim.actions(sequence, end=4)], [[1, 2, 3, 4]])
+
+
 class MoveTests(unittest.TestCase):
     def test_player_chosen_by_ram_x_and_usual_palette(self):
         frames, xs, moves = [], {}, {}

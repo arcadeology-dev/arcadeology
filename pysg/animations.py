@@ -29,6 +29,9 @@ PART_CHAIN_DISTANCE = 1024 # a part follows the part of the previous frame with 
 MIN_TRACK_FRAMES = 30      # shorter tracks: no part analysis
 MAX_ENDING = 16
 MIN_ENDING = 4
+MIN_ACTION = 4             # distinct poses of an action (a jump, a shot, a turn) between cycles
+MIN_ACTION_COUNT = 2       # ... seen at least this many times the same: a real action is played the same way each
+                           # time, a free mix of moves almost never repeats
 VANISHED_FRAMES = 30       # the player missing this long: a death (or a scene change), not a blink
 FEET_TOLERANCE = 20        # the bottom of the player's box at most this much below the feet line from the RAM y
 FEET_ABOVE = 32            # ... or this much above it (a torso drawn apart from the legs)
@@ -57,7 +60,7 @@ class Item:
 
 @dataclass
 class Animation:
-    kind: str              # "cycle" | "part_cycle" | "one_shot" | "move"
+    kind: str              # "cycle" | "part_cycle" | "action" | "one_shot" | "move"
     patterns: tuple
     durations: tuple
     count: int = 1         # repetitions (cycles) or occurrences (one-shots)
@@ -124,6 +127,19 @@ def find_cycles(sequence: list[tuple[int, int]]) -> list[tuple[tuple, tuple, int
     seq = runs(sequence)
     patterns = [run[0] for run in seq]
     found = []
+    for i, period, repetitions in cycle_spans(patterns):
+        cycle = tuple(patterns[i:i + period])
+        durations = tuple(run[1] for run in seq[i:i + period])
+        starts = tuple(run[2] for run in seq[i:i + period])
+        shift = cycle.index(min(cycle))
+        found.append((cycle[shift:] + cycle[:shift], durations[shift:] + durations[:shift], repetitions,
+                      starts[shift:] + starts[:shift]))
+    return found
+
+
+def cycle_spans(patterns: list[int]) -> list[tuple[int, int, int]]:
+    """Where the poses repeat: (first run, period, repetitions) over a list of run patterns, left to right."""
+    spans = []
     i = 0
     while i < len(patterns):
         match = None
@@ -136,16 +152,44 @@ def find_cycles(sequence: list[tuple[int, int]]) -> list[tuple[tuple, tuple, int
                 match = (period, repetitions)
                 break
         if match:
-            period, repetitions = match
-            cycle = tuple(patterns[i:i + period])
-            durations = tuple(run[1] for run in seq[i:i + period])
-            starts = tuple(run[2] for run in seq[i:i + period])
-            shift = cycle.index(min(cycle))
-            found.append((cycle[shift:] + cycle[:shift], durations[shift:] + durations[:shift], repetitions,
-                          starts[shift:] + starts[:shift]))
-            i += period * repetitions
+            spans.append((i, *match))
+            i += match[0] * match[1]
         else:
             i += 1
+    return spans
+
+
+def actions(sequence: list[tuple[int, int]], end: int | None = None, cycle_poses: set | None = None
+            ) -> list[list[list[int]]]:
+    """Animations played once in the middle of an entity's life (a jump, a turn, a grenade throw): the poses
+    between its cycles, cut where a pose comes back (that starts a new action) and where frames are missing.
+    `end`: frame index where the track's final animation (one-shot) begins; the poses from there are left out.
+    `cycle_poses`: poses of any cycle found anywhere; they are not part of an action (a run broken by a turn
+    is still the run). Each action is a list of runs [pattern, frames, first index, last index] with at least
+    MIN_ACTION poses. `sequence`: [(frame index, pattern)] of an entity or of one of its parts."""
+    seq = [run for run in runs(sequence) if end is None or run[2] < end]
+    covered = set()
+    for i, period, repetitions in cycle_spans([run[0] for run in seq]):
+        covered.update(range(i, i + period * repetitions))
+    covered.update(number for number, run in enumerate(seq) if run[0] in (cycle_poses or ()))
+    found, current = [], []
+
+    def close():
+        if len(current) >= MIN_ACTION:
+            found.append(list(current))
+        current.clear()
+
+    for number, run in enumerate(seq):
+        if number in covered or (current and run[2] != current[-1][3] + 1):
+            close()
+            if number in covered:
+                continue
+        if any(run[0] == other[0] for other in current):
+            close()
+        current.append(run)
+        if len(current) == MAX_ENDING:
+            close()
+    close()
     return found
 
 
@@ -190,7 +234,8 @@ def ending(track: list[tuple[int, Item]]) -> list[list[int]] | None:
 
 
 def collect(frames: list[tuple[int, list[Item]]], part_patterns: dict | None = None) -> dict[str, list[Animation]]:
-    """Cycles of whole entities and of their parts, and one-shot animations, over consecutive frames."""
+    """Cycles of whole entities and of their parts, actions (played once between cycles) and one-shot animations
+    (the last poses before an entity vanishes), over consecutive frames."""
     last_index = frames[-1][0] if frames else 0
     tracks = track_entities(frames)
     cycles: dict[tuple, Animation] = {}
@@ -204,6 +249,7 @@ def collect(frames: list[tuple[int, list[Item]]], part_patterns: dict | None = N
         durations[key][duration] += repetitions
 
     endings: dict[tuple, Animation] = {}
+    once: dict[tuple, Animation] = {}
     for track in tracks:
         items = dict(track)
         for cycle, duration, repetitions, starts in find_cycles([(index, item.pattern) for index, item in track]):
@@ -214,19 +260,40 @@ def collect(frames: list[tuple[int, list[Item]]], part_patterns: dict | None = N
                     example = tuple((index, Item(pattern, items[index].x, items[index].y, 0, 0, frozenset()))
                                     for pattern, index in zip(cycle, starts))
                     add("part_cycle", cycle, duration, repetitions, example)
-        if track[-1][0] < last_index - 1:
-            tail = ending(track)
-            if tail:
-                patterns = tuple(run[0] for run in tail)
-                if patterns in endings:
-                    endings[patterns].count += 1
-                else:
-                    endings[patterns] = Animation("one_shot", patterns, tuple(run[1] for run in tail), 1,
-                                                  tuple((run[2], items[run[2]]) for run in tail))
+        tail = ending(track) if track[-1][0] < last_index - 1 else None
+        if tail:
+            patterns = tuple(run[0] for run in tail)
+            if patterns in endings:
+                endings[patterns].count += 1
+            else:
+                endings[patterns] = Animation("one_shot", patterns, tuple(run[1] for run in tail), 1,
+                                              tuple((run[2], items[run[2]]) for run in tail))
+    # actions: of the whole entity, or part by part for an entity drawn in parts (torso and legs: each torso pose
+    # with each leg pose would make an action of nearly every frame)
+    cycle_poses = {pattern for _, cycle in cycles for pattern in cycle}
+    for track in tracks:
+        items = dict(track)
+        tail = ending(track) if track[-1][0] < last_index - 1 else None
+        end = tail[0][2] if tail else None
+        if len(track) >= MIN_TRACK_FRAMES and any(len(item.parts) > 1 for _, item in track):
+            sequences = [(chain, True) for chain in part_chains(track)]
+        else:
+            sequences = [([(index, item.pattern) for index, item in track], False)]
+        for sequence, part in sequences:
+            for action in actions(sequence, end, cycle_poses):
+                patterns = tuple(run[0] for run in action)
+                if patterns in once:
+                    once[patterns].count += 1
+                    continue
+                example = tuple((run[2], Item(run[0], items[run[2]].x, items[run[2]].y, 0, 0, frozenset())
+                                 if part else items[run[2]]) for run in action)
+                once[patterns] = Animation("action", patterns, tuple(run[1] for run in action), 1, example)
     for key, animation in cycles.items():
         animation.durations = durations[key].most_common(1)[0][0]
     result = {
         "cycles": sorted((a for a in cycles.values() if a.kind == "cycle"), key=_richness),
+        "actions": sorted((a for a in once.values() if a.count >= MIN_ACTION_COUNT),
+                          key=lambda a: (-a.count, -len(a.patterns))),
         "part_cycles": sorted((a for a in cycles.values() if a.kind == "part_cycle"), key=_richness),
         "one_shots": sorted(endings.values(), key=lambda a: (-a.count, -len(a.patterns))),
     }
