@@ -259,7 +259,10 @@ class ResultsViewTests(unittest.TestCase):
                 self.assertEqual(panel.timer.interval(), 100)                       # 6 frames at 60 fps
                 self.assertEqual(panel.image.pixmap().width(), 8)                   # 200% by default
                 self.assertIn("Posa 1/2", panel.pose_label.text())
+                width = panel.minimumSizeHint().width()
                 panel.step(1)                                                       # by hand: pauses
+                # the pose text changes width: it must not move the splitters of the window
+                self.assertEqual(panel.minimumSizeHint().width(), width)
                 self.assertFalse(panel.playing)
                 self.assertFalse(panel.timer.isActive())
                 self.assertIn("Posa 2/2 · 12 frame (200 ms)", panel.pose_label.text())

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QSplitter,
     QTreeWidget,
@@ -682,8 +683,7 @@ class AnimationPanel(QWidget):
             self.zoom.addItem(key, key)
         self.zoom.currentIndexChanged.connect(lambda *_: self._show_frame())
         tools.addWidget(self.zoom)
-        self.pose_label = QLabel("")
-        tools.addWidget(self.pose_label, 1)
+        tools.addStretch(1)
         self.open_button = QPushButton(tr("Open folder"))
         self.open_button.clicked.connect(self.open_folder)
         tools.addWidget(self.open_button)
@@ -698,6 +698,11 @@ class AnimationPanel(QWidget):
         self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.scroll.setWidget(self.image)
         viewer_layout.addWidget(self.scroll, 1)
+        # its text changes at every pose ("4 frames", "10 frames"): on its own line and ignored by the layout's width,
+        # or the panel's minimum width would follow it and the window's splitters would move during the playback
+        self.pose_label = QLabel("")
+        self.pose_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        viewer_layout.addWidget(self.pose_label)
         splitter.addWidget(viewer)
         splitter.setStretchFactor(1, 3)
         splitter.setSizes([260, 740])
