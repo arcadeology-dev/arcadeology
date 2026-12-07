@@ -36,8 +36,8 @@ FILES = ["app.py", "Arcadeology.cmd", "capture.ps1", "soundtest.ps1", "requireme
 # placeholders the author fills in before a release (license notice, CLA, commercial contact)
 PLACEHOLDERS = ("[AUTHOR NAME]", "[CONTACT]")
 TREES = ["pysg", "mame_plugin", "families", "locale"]
-MAME_SCRIPTS = ["inventory.lua", "soundtest.lua", "shmup_tour.lua", "find_game_flag.lua", "find_player.lua",
-                "sg_paths.lua", "sg_cheats.lua"]
+MAME_SCRIPTS = ["inventory.lua", "soundtest.lua", "shmup_tour.lua", "find_game_flag.lua", "sg_paths.lua",
+                "sg_cheats.lua"]
 # the community folder: guides, the template and every game profile of the repository (games/<set>/)
 COMMUNITY = ["games/README.md", "games/README.en.md"] + sorted(
     f"games/{path.name}" for path in (ROOT / "games").iterdir() if path.is_dir())

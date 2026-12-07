@@ -48,8 +48,7 @@ def size_text(size: float) -> str:
 
 
 def capture_bytes(profile: dict | None, frames: int, share_every: int | None = None, shot_every: int = 300) -> int:
-    """Estimated size of a capture of `frames` frames with the profile's sampling (share_every overrides it:
-    1 = dense capture for the animations)."""
+    """Estimated size of a capture of `frames` frames with the profile's sampling (share_every overrides it)."""
     profile = profile or {}
     sampling = profile.get("capture_sampling") or {}
     every = max(1, int(share_every or sampling.get("share_every") or 1))
@@ -63,16 +62,6 @@ def capture_bytes(profile: dict | None, frames: int, share_every: int | None = N
         per_frame = OTHER_FRAME_BYTES
     shots = frames // shot_every * SCREENSHOT_BYTES if shot_every else 0
     return int(frames * per_frame + shots)
-
-
-def moves_frames(moves: str) -> int:
-    """Total frames of a move probe list ("name:frames,...")."""
-    total = 0
-    for move in moves.split(","):
-        _, _, frames = move.rpartition(":")
-        if frames.strip().isdigit():
-            total += int(frames)
-    return total
 
 
 def audio_bytes(seconds: float) -> int:

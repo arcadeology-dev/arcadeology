@@ -61,46 +61,7 @@
       "work_ram": "0x100000-0x10FFFF",
       "coin": ":AUDIO_COIN|Coin 1",
       "start": ":edge:joy:START|1 Player Start",
-      "fire": ":edge:joy:JOY1|P1 A",
-      "player": {
-        "description": "pysg moveset: Start, A pressed to skip the intro screens, then the moves (verified on Metal Slug)",
-        "skip": ":edge:joy:JOY1|P1 A",
-        "keys": {
-          "right": ":edge:joy:JOY1|P1 Right",
-          "left": ":edge:joy:JOY1|P1 Left",
-          "jump": ":edge:joy:JOY1|P1 B",
-          "down": ":edge:joy:JOY1|P1 Down",
-          "up": ":edge:joy:JOY1|P1 Up",
-          "fire": ":edge:joy:JOY1|P1 A",
-          "grenade": ":edge:joy:JOY1|P1 C"
-        },
-        "p2_description": "player 2 (moveset --player 2): its coin, Start, intro skip and keys. Metal Slug does not start player 2 alone: Coin 2 + 2 Players Start begins a game for two, so player 1 is in the game too (cheats of both), walks to the left edge (partner) and waits; in the moves to the right and the jumps it walks and jumps too (partner_follow: the screen does not scroll while a player stays at the left edge); in the vulnerable moves player 1 walks away to the left, so the enemies find player 2 alone (a player 1 dying too would get its palette slots given out again, mixed up with player 2's)",
-        "p2": {
-          "coin": ":AUDIO_COIN|Coin 2",
-          "start": ":edge:joy:START|2 Players Start",
-          "players": "1,2",
-          "partner": ":edge:joy:JOY1|P1 Left",
-          "partner_frames": 150,
-          "partner_follow": {"right": ":edge:joy:JOY1|P1 Right", "jump": ":edge:joy:JOY1|P1 B",
-                             "vulnerable": ":edge:joy:JOY1|P1 Left"},
-          "skip": ":edge:joy:JOY2|P2 A",
-          "keys": {
-            "right": ":edge:joy:JOY2|P2 Right",
-            "left": ":edge:joy:JOY2|P2 Left",
-            "jump": ":edge:joy:JOY2|P2 B",
-            "down": ":edge:joy:JOY2|P2 Down",
-            "up": ":edge:joy:JOY2|P2 Up",
-            "fire": ":edge:joy:JOY2|P2 A",
-            "grenade": ":edge:joy:JOY2|P2 C"
-          }
-        },
-        "moves": "idle:120,right:120,idle:60,left:120,idle:60,jump:60,idle:60,down:60,idle:60,right:60,right+jump:60,idle:60",
-        "moveset_description": "pysg moveset: the moves recorded at every frame for the animations; the last ones switch the invincibility off (the game's player.vulnerable) to record the death",
-        "moveset": "idle:240,right:240,idle:60,left:180,idle:60,jump!:90,idle:30,right+jump!:90,idle:30,down:120,down+right:120,idle:60,fire!:40,fire*:90,idle:30,up+fire*:90,idle:30,down+fire*:90,idle:30,jump!+fire*:60,idle:60,grenade!:60,idle:30,right+fire*:120,idle:60,right+fire*+jump*:900,right+vulnerable:1200,idle+vulnerable:600",
-        "coin_at": 1200,
-        "start_at": 1300,
-        "play_at": 2400
-      }
+      "fire": ":edge:joy:JOY1|P1 A"
     },
     "tour_templates": {
       "run_and_gun": {

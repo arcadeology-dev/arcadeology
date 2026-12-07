@@ -241,67 +241,6 @@ def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
     return resolve_tour_template(merged, hardware)
 
 
-def _family_player_probe(profile: dict | None, hardware_profiles: list[dict]) -> dict:
-    """The family's probe.player when it has a moveset."""
-    if not profile:
-        return {}
-    family = family_of(profile, hardware_profiles) or {}
-    probe = family.get("probe") or {}
-    player = probe.get("player") or {}
-    return player if player.get("moveset") else {}
-
-
-def stretch_available(profile: dict | None) -> bool:
-    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo only)."""
-    return bool(profile) and profile.get("graphics") == "neogeo"
-
-
-def stretch_origin(session: Path) -> Path:
-    """The recorded game session a stretch was cut from (<game>_stretch_<first>-<last>); the session itself
-    otherwise."""
-    name, marker, _ = session.name.partition("_stretch_")
-    return session.with_name(name) if marker else session
-
-
-def session_frame_count(session: Path) -> int:
-    try:
-        return int(json.loads((session / "manifest.json").read_text(encoding="utf-8")).get("frames", 0))
-    except (OSError, ValueError, TypeError):
-        return 0
-
-
-def _player_x(profile: dict | None, number: int) -> str | None:
-    player = (profile or {}).get("player") or {}
-    if number == 2:
-        player = player.get("p2") or {}
-    return player.get("x")
-
-
-def family_players(profile: dict | None, hardware_profiles: list[dict]) -> list[int]:
-    """The players the family's move probe can drive: 1, and 2 when it has player 2's inputs (probe.player.p2)."""
-    probe = _family_player_probe(profile, hardware_profiles)
-    if not probe:
-        return []
-    return [1, 2] if probe.get("p2") else [1]
-
-
-def move_probe(profile: dict | None, hardware_profiles: list[dict]) -> dict | None:
-    """The family's move probe (probe.player of hardware_profiles.json) if the game profile knows where a player
-    is (player.x or player.p2.x of the profile or player.json); else None."""
-    if not profile or not movable_players(profile, hardware_profiles):
-        return None
-    return _family_player_probe(profile, hardware_profiles)
-
-
-def movable_players(profile: dict | None, hardware_profiles: list[dict]) -> list[int]:
-    """The players whose moves can be captured: the family drives them and their x is known."""
-    return [number for number in family_players(profile, hardware_profiles) if _player_x(profile, number)]
-
-
-def moves_available(profile: dict | None, hardware_profiles: list[dict]) -> bool:
-    return move_probe(profile, hardware_profiles) is not None
-
-
 def tour_available(profile: dict | None) -> bool:
     """The automatic tour needs the game's level address (the family template only gives the inputs)."""
     tour = (profile or {}).get("auto_tour")
@@ -424,8 +363,7 @@ SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
-SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")),
-                 ("_moveset", N_("Moves")), ("_stretch", N_("Stretch")))
+SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
 GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
 GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "unsupported": "#9e9e9e"}
@@ -860,7 +798,6 @@ class MainWindow(QMainWindow):
         self.activity_bar.add("sessions", tr("Sessions"))
         self.activity_bar.add("sprites", tr("Sprites"))
         self.activity_bar.add("audio", tr("Audio"))
-        self.activity_bar.add("animations", tr("Animations"))
         self.activity_bar.add("log", tr("Log (Ctrl+J shows or hides the panel)"), kind="toggle")
         self.activity_bar.add_stretch()
         self.settings_button = self.activity_bar.add("settings", tr("Settings…"), kind="action")
@@ -955,19 +892,12 @@ class MainWindow(QMainWindow):
             "every level without playing. It takes about 15-30 minutes."
         ))
         self.tour_button.clicked.connect(self.start_tour)
-        self.moves_button = QPushButton(tr("Moves"))
-        self.moves_button.setToolTip(tr(
-            "The player's character performs every move (run, jump, crouch, fire, grenade, death) while each frame "
-            "is captured; then its animations are extracted (Animations tab). A few minutes, ~0.5 GB."
-        ))
-        self.moves_button.clicked.connect(self.capture_moves)
         self.frame_count = QSpinBox()
         self.frame_count.setRange(1, 1_000_000)
         self.frame_count.setValue(12000)
         self.frame_count.setSuffix(" " + tr("frames"))
         self.frame_count.setToolTip(tr("Length of the demo capture (about 60 frames per second of play)"))
-        for widget in (self.capture_button, self.frame_count, self.record_button, self.tour_button,
-                       self.moves_button):
+        for widget in (self.capture_button, self.frame_count, self.record_button, self.tour_button):
             capture_layout.addWidget(widget)
         actions_row.addWidget(capture_box)
         extract_box = QGroupBox(tr("Extract"))
@@ -1039,18 +969,13 @@ class MainWindow(QMainWindow):
         self.open_session_button.clicked.connect(self.open_selected_session)
         self.open_output_button = QPushButton(tr("Open output folder"))
         self.open_output_button.clicked.connect(self.open_output)
-        self.stretch_button = QPushButton(tr("Capture a stretch…"))
-        self.stretch_button.setToolTip(tr("Replay the selected recorded game and save every frame of a stretch: "
-                                          "the animations of everything on screen."))
-        self.stretch_button.clicked.connect(self.capture_stretch)
         session_buttons.addWidget(self.delete_session_button)
         session_buttons.addWidget(self.open_session_button)
-        session_buttons.addWidget(self.stretch_button)
         session_buttons.addStretch(1)
         session_buttons.addWidget(self.open_output_button)
         session_layout.addLayout(session_buttons)
 
-        from .results_view import AnimationPanel, AudioPanel, SpritePanel
+        from .results_view import AudioPanel, SpritePanel
 
         self.result_tabs = QTabWidget()
         self.result_tabs.addTab(session_box, tr("Sessions"))
@@ -1058,12 +983,9 @@ class MainWindow(QMainWindow):
         self.result_tabs.addTab(self.sprite_panel, tr("Sprites"))
         self.audio_panel = AudioPanel()
         self.result_tabs.addTab(self.audio_panel, tr("Audio"))
-        self.animation_panel = AnimationPanel()
-        self.result_tabs.addTab(self.animation_panel, tr("Animations"))
         self._results_loaded_for: dict[int, tuple] = {}
         self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
-        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel,
-                              "animations": self.animation_panel}
+        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel}
         self.result_tabs.currentChanged.connect(lambda *_: self._result_view_changed())
 
         # bottom panel: the log, as the Output panel of VS Code (opens by itself when a task fails)
@@ -1461,7 +1383,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "result_tabs"):
             return
         panel = self.result_tabs.currentWidget()
-        if panel not in (self.audio_panel, self.sprite_panel, self.animation_panel):
+        if panel not in (self.audio_panel, self.sprite_panel):
             return
         value = self.output_path.text().strip()
         root = Path(value) if value else ROOT / "output"
@@ -1475,8 +1397,6 @@ class MainWindow(QMainWindow):
                 root / game / "audio" if game else None,
                 game_data.find_game_file(game, game_data.TRACKS_FILE) if game else None,
             )
-        elif panel is self.animation_panel:
-            self.animation_panel.load(root / game / "animations" if game else None)
         else:
             self.sprite_panel.load(root / game / "sprites" if game else None)
 
@@ -1638,9 +1558,9 @@ class MainWindow(QMainWindow):
         if not game:
             return None
         profile = self.profiles.get(game)
-        if profile is None:
-            profile = experimental_family_profile(game, self.profile_drafts.get(game), self.hardware_profiles)
-        return game_data.with_player(profile, game)
+        if profile is not None:
+            return profile
+        return experimental_family_profile(game, self.profile_drafts.get(game), self.hardware_profiles)
 
     def _graphics_output_path(self, game: str) -> Path:
         value = self.output_path.text().strip()
@@ -1835,15 +1755,9 @@ class MainWindow(QMainWindow):
         has_tour = tour_available(profile)
         self.tour_button.setVisible(has_tour)
         self.tour_button.setEnabled(enabled and has_tour and not busy)
-        has_moves = moves_available(profile, self.hardware_profiles)
-        self.moves_button.setVisible(has_moves)
-        self.moves_button.setEnabled(enabled and has_moves and not busy)
         has_selection = bool(self.sessions.selectedItems())
         self.delete_session_button.setEnabled(has_selection and not busy)
         self.open_session_button.setEnabled(has_selection)
-        selected = self._selected_session_paths()
-        single = selected[0] if len(selected) == 1 else None
-        self.stretch_button.setEnabled(not busy and single is not None and self._stretch_source(single) is not None)
         self.scan_button.setEnabled(not busy)
         self.settings_button.setEnabled(not busy)
         self.cancel_button.setVisible(busy and getattr(self, "_job_cancellable", True))
@@ -2603,133 +2517,6 @@ class MainWindow(QMainWindow):
         labels = [tr("1 player"), tr("2 players (both characters in the sheets)")]
         picked, accepted = QInputDialog.getItem(self, title, tr("Players:"), labels, 0, False)
         return labels.index(picked) + 1 if accepted else None
-
-    def _ask_player(self, title: str, players: list[int]) -> int | None:
-        """The player to use: the only one, or the one picked in a dialog; None if cancelled or none."""
-        if not players:
-            return None
-        if len(players) == 1:
-            return players[0]
-        labels = [tr("Player {number}").format(number=number) for number in players]
-        picked, accepted = QInputDialog.getItem(self, title, tr("Player:"), labels, 0, False)
-        return players[labels.index(picked)] if accepted else None
-
-    def _stretch_source(self, session: Path) -> Path | None:
-        """The .inp of a recorded game session (same name, MAME inp folder) when the selected game's family can
-        capture stretches, else None."""
-        profile = self._effective_profile(self.selected_game)
-        if not stretch_available(profile):
-            return None
-        recording = Path(self.mame_path.text().strip()) / "inp" / f"{stretch_origin(session).name}.inp"
-        return recording if recording.is_file() else None
-
-    def capture_stretch(self) -> None:
-        """Dense capture (VRAM at every frame) of a stretch of the selected recorded game, then its
-        animations."""
-        selected = self._selected_session_paths()
-        game = self.selected_game
-        profile = self._effective_profile(game)
-        if len(selected) != 1 or not game or self.worker is not None:
-            return
-        source = stretch_origin(selected[0])            # a stretch selected: its recorded game
-        if self._stretch_source(source) is None:
-            return
-        try:
-            mame = self._mame_directory()
-            output = self._output_directory()
-        except ValueError as exc:
-            QMessageBox.warning(self, tr("Capture a stretch"), str(exc))
-            return
-        from .stretch_view import StretchDialog
-
-        per_frame = disk_space.capture_bytes(profile, 1000, share_every=1, shot_every=0) // 1000
-        dialog = StretchDialog(source, session_frame_count(source), per_frame, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        first, last = dialog.stretch()
-        if not self._confirm_disk_space(tr("Capture a stretch"), (last - first + 1) * per_frame):
-            return
-        name = f"{source.name}_stretch_{first}-{last}"
-        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(APP_DIR / "capture.ps1"),
-                   "-Game", game, "-Mame", str(mame), "-Playback", source.name, "-Name", name, "-Force",
-                   "-ShareEvery", "1", "-SharePhase", str(first), "-Until", str(last),
-                   "-ShotEvery", "30", "-ShotFrom", str(first)]
-        rom_path = self.rom_path.text().strip()
-        if rom_path:
-            command += ["-RomPath", rom_path]
-        session = ROOT / "sessions" / name
-
-        def operation(
-            log: Callable[[str], None],
-            progress: ProgressCallback,
-            process_tree_changed: ProcessTreeCallback,
-        ) -> str:
-            progress(0, 0, tr("Replay of the game up to frame {frame}").format(frame=last))
-            run_process(command, ROOT, log, process_tree_changed=process_tree_changed, disk_path=ROOT / "sessions")
-            if not (session / "manifest.json").is_file():
-                raise RuntimeError(tr("The capture did not complete: {path}").format(path=session))
-            self._run_pysg(["animations", str(session), "--output-root", str(output)], log, progress,
-                           process_tree_changed)
-            return name
-
-        self.pending_session = name
-        self._start_job(tr("Stretch of {session}").format(session=source.name), operation, result_view="animations")
-
-    def capture_moves(self) -> None:
-        """Move probe: `pysg moveset` (dense capture of the player's moves + animations) for the selected game."""
-        game = self.selected_game
-        profile = self._effective_profile(game)
-        probe = move_probe(profile, self.hardware_profiles)
-        if not game or self.worker is not None or probe is None:
-            return
-        try:
-            mame = self._mame_directory()
-        except ValueError as exc:
-            QMessageBox.warning(self, tr("MAME configuration"), str(exc))
-            return
-        number = self._ask_player(tr("Moves"), movable_players(profile, self.hardware_profiles))
-        if number is None:
-            return
-        cheats = profile.get("auto_cheats") or {}
-        planes = cheats.get("planes") or []
-        choice, suffix = None, "default"
-        if planes:
-            labels = [tr(name) for name in planes]
-            picked, accepted = QInputDialog.getItem(
-                self, tr("Moves"), tr("The character performs every move and is captured at every frame.") + "\n"
-                + f"{choice_label(cheats)}:", labels, int(cheats.get("default_choice", 0) or 0), False)
-            if not accepted:
-                return
-            choice = labels.index(picked)
-            suffix = re.sub(r"[^a-z0-9]+", "", str(planes[choice]).lower()) or str(choice)
-        frames = int(probe.get("play_at", 2400)) + disk_space.moves_frames(probe["moveset"])
-        if not self._confirm_disk_space(tr("Moves"), disk_space.capture_bytes(profile, frames, share_every=1,
-                                                                             shot_every=0)):
-            return
-        player_suffix = "p2_" if number == 2 else ""
-        name = f"{game}_moveset_{player_suffix}{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
-        arguments = ["moveset", game, "--mame", str(mame), "--name", name,
-                     "--output-root", str(self._output_directory()), "--family", str(profile["hardware_profile"]),
-                     "--player", str(number)]
-        rom_path = self.rom_path.text().strip()
-        if rom_path:
-            arguments += ["--rompath", rom_path]
-        if choice is not None:
-            arguments += ["--choice", str(choice)]
-
-        def operation(
-            log: Callable[[str], None],
-            progress: ProgressCallback,
-            process_tree_changed: ProcessTreeCallback,
-        ) -> str:
-            progress(0, 0, tr("Moves: dense capture"))
-            self._run_pysg(arguments, log, progress, process_tree_changed)
-            return name
-
-        self.pending_session = name
-        self._start_job(tr("Moves of {setname}").format(setname=game), operation, result_view="animations")
-        if self.worker is not None:
-            self.start_preview(ROOT / "sessions" / name)
 
     def extract_audio(self) -> None:
         game = self.selected_game

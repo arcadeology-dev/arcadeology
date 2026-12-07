@@ -30,7 +30,6 @@ CHEATS_FILE = "cheats.lua"          # hand-written Lua: only in local/ (code is 
 CHEATS_DATA_FILE = "cheats.txt"     # declarative cheats (mame_probe/sg_cheats.lua): the shareable format
 NOTES_FILE = "notes.md"
 TRACKS_FILE = "tracks.txt"
-PLAYER_FILE = "player.json"         # the player's RAM addresses (pysg moveset)
 SOUND_PS1_FILE = "sound.ps1"
 SOUND_JSON_FILE = "sound.json"
 
@@ -60,49 +59,6 @@ def game_file(setname: str, name: str, root: Path | None = None) -> Path:
 
 def local_game_dir(setname: str, root: Path | None = None) -> Path:
     return game_layers(root)[-1] / setname
-
-
-def load_player(setname: str, root: Path | None = None) -> dict:
-    """The player's addresses of a game (player.json: x, y, ...), {} if not found yet."""
-    path = find_game_file(setname, PLAYER_FILE, root)
-    if path is None:
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def save_player(setname: str, values: dict, root: Path | None = None, player: int = 1) -> Path:
-    """Write the player's addresses to local/<set>/player.json (keys already there and not in `values` kept);
-    player 2 under "p2"."""
-    path = local_game_dir(setname, root) / PLAYER_FILE
-    current = {}
-    if path.is_file():
-        try:
-            current = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            current = {}
-    if player == 2:
-        values = {"p2": {**(current.get("p2") or {}), **values}}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({**current, **values}, indent=2) + "\n", encoding="utf-8")
-    return path
-
-
-def with_player(profile: dict | None, setname: str, root: Path | None = None) -> dict | None:
-    """The profile with its `player` addresses completed by player.json (the file's values win: newer)."""
-    if profile is None:
-        return None
-    found = load_player(setname, root)
-    if not found:
-        return profile
-    current = profile.get("player") or {}
-    merged = {**current, **found}
-    if isinstance(current.get("p2"), dict) or isinstance(found.get("p2"), dict):
-        merged["p2"] = {**(current.get("p2") or {}), **(found.get("p2") or {})}
-    return {**profile, "player": merged}
 
 
 def load_game_profiles(root: Path | None = None) -> dict[str, dict]:

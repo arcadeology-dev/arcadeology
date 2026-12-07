@@ -105,55 +105,6 @@ class TourHelperTests(unittest.TestCase):
         self.assertEqual(app.format_size(5 << 20), "5 MB")
 
 
-class MoveProbeTests(unittest.TestCase):
-    FAMILY = {"id": "snk_neogeo", "app_profile": {"graphics": "neogeo"},
-              "probe": {"player": {"moveset": "idle:240,right:240", "play_at": 2400}}}
-
-    def test_needs_the_player_address_and_the_family_moveset(self):
-        profile = {"graphics": "neogeo", "hardware_profile": "snk_neogeo", "player": {"x": "0x100462"}}
-        self.assertEqual(app.move_probe(profile, [self.FAMILY])["play_at"], 2400)
-        self.assertTrue(app.moves_available(profile, [self.FAMILY]))
-        self.assertFalse(app.moves_available({**profile, "player": {}}, [self.FAMILY]))
-        no_moveset = {**self.FAMILY, "probe": {}}
-        self.assertFalse(app.moves_available(profile, [no_moveset]))
-        self.assertFalse(app.moves_available(None, [self.FAMILY]))
-
-    def test_second_player_when_the_family_has_its_inputs(self):
-        probe = {"work_ram": "0x100000-0x10FFFF", "player": {**self.FAMILY["probe"]["player"], "p2": {"keys": {}}}}
-        family = {**self.FAMILY, "probe": probe}
-        profile = {"graphics": "neogeo", "hardware_profile": "snk_neogeo"}
-        self.assertEqual(app.movable_players(profile, [family]), [])
-        found_p1 = {**profile, "player": {"x": "0x100462"}}
-        self.assertEqual(app.movable_players(found_p1, [family]), [1])
-        both = {**profile, "player": {"x": "0x100462", "p2": {"x": "0x100502"}}}
-        self.assertEqual(app.movable_players(both, [family]), [1, 2])
-        only_p2 = {**profile, "player": {"p2": {"x": "0x100502"}}}
-        self.assertEqual(app.movable_players(only_p2, [family]), [2])
-        self.assertTrue(app.moves_available(only_p2, [family]))
-        self.assertEqual(app.movable_players(both, [self.FAMILY]), [1])                 # no p2 inputs
-
-    def test_player_file_completes_the_profile(self):
-        from pysg import game_data
-
-        with tempfile.TemporaryDirectory() as folder:
-            self.assertEqual(game_data.load_player("mslug2", folder), {})
-            self.assertIsNone(game_data.with_player(None, "mslug2", folder))
-            path = game_data.save_player("mslug2", {"x": "0x100462", "y": "0x100464"}, folder)
-            self.assertEqual(path, Path(folder) / "local" / "mslug2" / "player.json")
-            game_data.save_player("mslug2", {"x": "0x100470"}, folder)               # y kept
-            self.assertEqual(game_data.load_player("mslug2", folder), {"x": "0x100470", "y": "0x100464"})
-            profile = {"graphics": "neogeo", "player": {"x": "0x1", "vulnerable": "0x100485=0"}}
-            self.assertEqual(game_data.with_player(profile, "mslug2", folder)["player"],
-                             {"x": "0x100470", "y": "0x100464", "vulnerable": "0x100485=0"})
-            game_data.save_player("mslug2", {"x": "0x100518"}, folder, player=2)      # player 2 under "p2"
-            merged = game_data.with_player({"player": {"p2": {"vulnerable": "0x1015BF=0"}}}, "mslug2", folder)
-            self.assertEqual(merged["player"]["p2"], {"x": "0x100518", "vulnerable": "0x1015BF=0"})
-            self.assertEqual(merged["player"]["x"], "0x100470")
-
-    def test_moveset_sessions_have_their_kind(self):
-        self.assertEqual(app.session_kind("mslug_moveset_pistol_20261206_101010"), "Movimenti")
-
-
 class MainWindowLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -229,10 +180,10 @@ class MainWindowLayoutTests(unittest.TestCase):
     def test_activity_bar_switches_views_and_hides_the_panels(self):
         window = self._window()
         bar = window.activity_bar
-        self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "animations", "log", "settings"])
+        self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "log", "settings"])
         self.assertIs(window.settings_button, bar.buttons["settings"])
         self.assertEqual([window.result_tabs.tabText(i) for i in range(window.result_tabs.count())],
-                         ["Sessioni", "Sprite", "Audio", "Animazioni"])               # the log is in the bottom panel
+                         ["Sessioni", "Sprite", "Audio"])               # the log is in the bottom panel
         bar.buttons["sprites"].click()
         self.assertIs(window.result_tabs.currentWidget(), window.sprite_panel)
         window.result_tabs.setCurrentWidget(window.audio_panel)       # tabs and bar stay in step both ways
@@ -372,34 +323,6 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(window.sessions.topLevelItem(0).text(2), "Giro automatico")
         self.assertEqual(window.sessions.topLevelItem(0).checkState(0), Qt.CheckState.Checked)
         self.assertFalse(window.cancel_button.isVisibleTo(window))
-
-    def test_moves_button_runs_the_move_probe(self):
-        calls = []
-
-        def fake_run_pysg(arguments, _log, _progress=None, _tree=None):
-            calls.append(arguments)
-
-        (self.roms / "mslug.zip").touch()
-        window = self._window()
-        window.profiles["mslug"] = {**window.profiles["mslug"], "player": {"x": "0x100462"}}
-        self._select(window, "mslug")
-        self.assertTrue(window.moves_button.isVisibleTo(window))
-        self.assertTrue(window.moves_button.isEnabled())
-        with (
-            patch.object(window, "_run_pysg", side_effect=fake_run_pysg),
-            patch("pysg.app.QInputDialog.getItem", return_value=("Shotgun", True)),
-            patch("pysg.app.disk_space.shortage", return_value=None),
-        ):
-            window.capture_moves()
-            self.assertTrue(window.worker.wait(5000))
-            self.qt_app.processEvents()
-        arguments = calls[0]
-        self.assertEqual(arguments[:2], ["moveset", "mslug"])
-        self.assertTrue(arguments[arguments.index("--name") + 1].startswith("mslug_moveset_shotgun_"))
-        self.assertEqual(arguments[arguments.index("--choice") + 1], "1")
-        self.assertEqual(arguments[arguments.index("--player") + 1], "1")             # the only one known
-        self.assertIn("--output-root", arguments)
-        self.assertIs(window.result_tabs.currentWidget(), window.animation_panel)
 
     def test_extraction_asks_before_replacing_sheets_of_other_sessions(self):
         self._session("gigawing_capture_new", 10)

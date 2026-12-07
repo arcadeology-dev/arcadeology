@@ -45,13 +45,7 @@ param(
   [int]$ShareEvery = 0,
   [int]$SharePhase = 1,
   # Per-frame CPU reads "tag@cpu:address:size[,...]"; default: the level byte of the game profile
-  [string]$Reads = $null,
-  # Work RAM saved with the sparse VRAM frames, "cpu:start-end" (hex, e.g. ":maincpu:100000-10FFFF")
-  [string]$Ram = "",
-  # Last frame of the capture, also for -Playback (a stretch of a recorded game: -SharePhase = first frame)
-  [int]$Until = 0,
-  # No screenshots before this frame (a stretch: only its own frames)
-  [int]$ShotFrom = 0
+  [string]$Reads = $null
 )
 $root = $PSScriptRoot      # the program: mame_probe\, mame_plugin\, games\ (community profiles)
 # The user's data: local\ (own profiles) and sessions\. The app sets SG_DATA_ROOT (portable build:
@@ -171,11 +165,8 @@ if ((Test-Path (Join-Path $out "manifest.json")) -and -not $Force) {
 if ($Force -and (Test-Path $out)) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:SG_OUT = $out.Replace('\', '/')
-if ($Until -gt 0) { $Frames = $Until }
 $env:SG_FRAMES = "$Frames"
-$env:SG_RAM = $Ram
 $env:SG_SHOT_EVERY = "$ShotEvery"
-$env:SG_SHOT_FROM = "$ShotFrom"
 # Always set, so values left in the environment by an earlier run cannot leak into this capture.
 $env:SG_SAMPLE_EVERY = "$SampleEvery"
 $env:SG_SAMPLE_PHASE = "$SamplePhase"

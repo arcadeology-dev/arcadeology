@@ -3,16 +3,6 @@
   "title": "Metal Slug - Super Vehicle-001",
   "graphics": "neogeo",
   "audio": true,
-  "player": {
-    "x": "0x100462",
-    "y": "0x100464",
-    "vulnerable": "0x100485=0",
-    "p2": {
-      "x": "0x100502",
-      "y": "0x100504",
-      "vulnerable": "0x100525=0"
-    }
-  },
   "auto_cheats": {
     "levels": 6,
     "choice_label": "Weapon",

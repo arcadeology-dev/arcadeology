@@ -23,8 +23,7 @@ class EstimateTests(unittest.TestCase):
         profile = {"graphics": "cps2", "capture_sampling": {"every": 60, "share_every": 5}}
         self.assertAlmostEqual(ds.capture_bytes(profile, 149_588) / 1e9, 1.12, delta=0.2)
 
-    def test_moves_and_tracks(self):
-        self.assertEqual(ds.moves_frames("idle:240,right+jump!:90,fire*:40"), 370)
+    def test_tracks(self):
         with TemporaryDirectory() as folder:
             tracks = Path(folder) / "tracks.txt"
             tracks.write_text("2|music_002_A.wav|30\n# comment\n224|sfx_224_B.wav|5\n", encoding="utf-8")
