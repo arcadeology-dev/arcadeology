@@ -288,9 +288,12 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertTrue(path.exists())
 
     def test_tour_button_runs_capture_with_the_tour_script(self):
-        calls = []
+        calls, packs = [], []
 
         def fake_run_process(command, _cwd, _log, **kwargs):
+            if "pack-session" in command:          # the new capture is compressed afterwards
+                packs.append(command)
+                return
             calls.append((command, kwargs.get("env")))
             name = command[command.index("-Name") + 1]
             session = self.project / "sessions" / name
@@ -320,6 +323,8 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertTrue(command[command.index("-Name") + 1].startswith("gigawing_tour_ruby_"))
         self.assertEqual(env["SG_TOUR_LEVEL_ADDR"], "0xFF7341")
         self.assertEqual(env["SG_PLANE"], "1")
+        self.assertEqual(len(packs), 1)
+        self.assertEqual(packs[0][-1], str(self.project / "sessions" / command[command.index("-Name") + 1]))
         self.assertEqual(window.sessions.topLevelItem(0).text(2), "Giro automatico")
         self.assertEqual(window.sessions.topLevelItem(0).checkState(0), Qt.CheckState.Checked)
         self.assertFalse(window.cancel_button.isVisibleTo(window))

@@ -2149,6 +2149,7 @@ class MainWindow(QMainWindow):
             if not frames_path.is_file() or frames_path.stat().st_size == 0:
                 raise RuntimeError(tr("The captured session lacks the per-frame data: {path}").format(path=frames_path))
             check_captured_session(manifest, profile)
+            self._pack_session(session_path, log, progress, process_tree_changed)
             log(tr("Session captured: {path}").format(path=session_path))
             return name
 
@@ -2233,7 +2234,7 @@ class MainWindow(QMainWindow):
 
         def operation(
             log: Callable[[str], None],
-            _progress: ProgressCallback,
+            progress: ProgressCallback,
             process_tree_changed: ProcessTreeCallback,
         ) -> str:
             session_path = ROOT / "sessions" / name
@@ -2243,6 +2244,7 @@ class MainWindow(QMainWindow):
             if not manifest_path.is_file():
                 raise RuntimeError(tr("The capture did not create the manifest: {path}").format(path=session_path))
             check_captured_session(json.loads(manifest_path.read_text(encoding="utf-8")), profile)
+            self._pack_session(session_path, log, progress, process_tree_changed)
             return name
 
         self.pending_session = name
@@ -2355,6 +2357,7 @@ class MainWindow(QMainWindow):
             if not manifest_path.is_file():
                 raise RuntimeError(tr("The automatic tour did not create the manifest: {path}").format(path=session_path))
             check_captured_session(json.loads(manifest_path.read_text(encoding="utf-8")), profile)
+            self._pack_session(session_path, log, progress, process_tree_changed)
             levels = tour_levels(session_path)
             log(tr("Automatic tour finished: levels {levels}").format(
                 levels=', '.join(map(str, sorted(levels))) or tr("none")))
@@ -2647,6 +2650,17 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No,
         )
         return answer == QMessageBox.StandardButton.Yes
+
+    @classmethod
+    def _pack_session(
+        cls,
+        session_path: Path,
+        log: Callable[[str], None],
+        progress: ProgressCallback | None,
+        process_tree_changed: ProcessTreeCallback | None,
+    ) -> None:
+        """Compress a new capture (session format v2: a few % of the raw size), in the pysg child process."""
+        cls._run_pysg(["pack-session", str(session_path)], log, progress, process_tree_changed)
 
     @staticmethod
     def _run_pysg(

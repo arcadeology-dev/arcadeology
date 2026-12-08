@@ -7,6 +7,19 @@ from pathlib import Path
 
 import numpy as np
 
+from .session_pack import PackedRows, png_to_argb, read_zlib
+
+
+def _rows(path: Path, size: int):
+    """(rows, size) uint8 rows of a per-frame file: memory-mapped raw .bin, or a packed .sgz (format v2)."""
+    if path.suffix == ".sgz":
+        return PackedRows(path)
+    rows = path.stat().st_size // size
+    if not rows:
+        return np.zeros((0, size), np.uint8)
+    # Memory-mapped, read-only: long sessions are over 1 GB per share, and loading them whole made the machine swap
+    return np.memmap(path, dtype=np.uint8, mode="r", shape=(rows, size))
+
 
 class SparseShareFrames:
     """A per-frame share saved only every `every` frames from frame `phase` (1-based, as in frames.jsonl).
@@ -88,8 +101,13 @@ class Session:
         manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
         frames = [json.loads(l) for l in (path / "frames.jsonl").read_text(encoding="utf-8").splitlines() if l]
         n = manifest["palette_entries"]
-        pal = np.fromfile(path / "palettes.bin", dtype="<u4")
-        palettes = pal.reshape(-1, n) if n else np.zeros((0, 0), np.uint32)
+        palette_file = path / manifest.get("palettes_file", "palettes.bin")
+        if not n:
+            palettes = np.zeros((0, 0), np.uint32)
+        elif palette_file.suffix == ".sgz":
+            palettes = np.asarray(PackedRows(palette_file)).view("<u4").reshape(-1, n)
+        else:
+            palettes = np.fromfile(palette_file, dtype="<u4").reshape(-1, n)
         return cls(path, manifest, frames, palettes)
 
     @property
@@ -99,7 +117,10 @@ class Session:
     def region(self, tag: str) -> np.ndarray:
         for r in self.manifest["regions"]:
             if r["tag"] == tag:
-                return np.fromfile(self.path / r["file"], dtype=np.uint8)
+                file = self.path / r["file"]
+                if file.suffix == ".zlib":
+                    return np.frombuffer(read_zlib(file), dtype=np.uint8)
+                return np.fromfile(file, dtype=np.uint8)
         raise KeyError(tag)
 
     def share_frames(self, tag: str):
@@ -109,20 +130,10 @@ class Session:
         indexed the same way; check share_has_frame() before reading a frame."""
         for s in self.manifest["frame_shares"]:
             if s["tag"] == tag:
-                # Memory-mapped, read-only: long sessions are over 1 GB per share, and loading them whole made
-                # the machine swap when several sessions were processed in a row.
-                path = self.path / s["file"]
-                rows = path.stat().st_size // s["size"]
+                data = _rows(self.path / s["file"], s["size"])
                 if "every" in s:
-                    data = (
-                        np.memmap(path, dtype=np.uint8, mode="r", shape=(rows, s["size"]))
-                        if rows else np.zeros((0, s["size"]), np.uint8)
-                    )
                     return SparseShareFrames(data, int(s["every"]), int(s.get("phase", 1)), self.nframes)
-                n = min(self.nframes, rows)
-                if n == 0:
-                    return np.zeros((0, s["size"]), np.uint8)
-                return np.memmap(path, dtype=np.uint8, mode="r", shape=(n, s["size"]))
+                return data[: self.nframes]
         raise KeyError(tag)
 
     def item_frames(self, tag: str):
@@ -131,12 +142,9 @@ class Session:
         for item in self.manifest.get("frame_items", []):
             if item["tag"] != tag:
                 continue
-            path, size = self.path / item["file"], item["size"]
-            rows = path.stat().st_size // size
-            data = (
-                np.memmap(path, dtype=np.uint8, mode="r", shape=(rows, size))
-                if rows else np.zeros((0, size), np.uint8)
-            )
+            size = item["size"]
+            data = _rows(self.path / item["file"], size)
+            rows = len(data)
             if "index_file" in item:
                 indexes = np.fromfile(self.path / item["index_file"], dtype="<u4")[: self.nframes]
                 if len(indexes) and int(indexes.max()) >= rows:
@@ -152,7 +160,10 @@ class Session:
         for item in self.manifest.get("frame_items", []):
             if item["tag"] == tag:
                 dtype = {1: "<u1", 2: "<u2", 4: "<u4", 8: "<u8"}[item["size"]]
-                return np.fromfile(self.path / item["file"], dtype=dtype)[: self.nframes]
+                path = self.path / item["file"]
+                if path.suffix == ".sgz":
+                    return np.asarray(PackedRows(path)).view(dtype).reshape(-1)[: self.nframes]
+                return np.fromfile(path, dtype=dtype)[: self.nframes]
         raise KeyError(f"item {tag}")
 
     def has_item(self, tag: str) -> bool:
@@ -167,20 +178,14 @@ class Session:
             if share["tag"] == tag:
                 frames = np.asarray(share["frames"], dtype=np.int64)
                 path = self.path / share["file"]
-                expected_size = len(frames) * share["size"]
-                if path.stat().st_size != expected_size:
+                if path.suffix != ".sgz" and path.stat().st_size != len(frames) * share["size"]:
                     raise ValueError(
-                        f"Expected {expected_size} bytes for sampled share {tag}, "
+                        f"Expected {len(frames) * share['size']} bytes for sampled share {tag}, "
                         f"got {path.stat().st_size}"
                     )
-                if not len(frames):
-                    return frames, np.zeros((0, share["size"]), dtype=np.uint8)
-                data = np.memmap(
-                    path,
-                    dtype=np.uint8,
-                    mode="r",
-                    shape=(len(frames), share["size"]),
-                )
+                data = _rows(path, share["size"])
+                if len(data) != len(frames):
+                    raise ValueError(f"Expected {len(frames)} samples for sampled share {tag}, got {len(data)}")
                 return frames, data
         raise KeyError(f"sampled share {tag}")
 
@@ -188,11 +193,7 @@ class Session:
         """Per-frame snapshots of a mapped CPU address-space range, as uint8."""
         for r in self.manifest.get("frame_reads", []):
             if r["tag"] == tag:
-                path = self.path / r["file"]
-                n = min(self.nframes, path.stat().st_size // r["size"])
-                if n == 0:
-                    return np.zeros((0, r["size"]), np.uint8)
-                return np.memmap(path, dtype=np.uint8, mode="r", shape=(n, r["size"]))
+                return _rows(self.path / r["file"], r["size"])[: self.nframes]
         raise KeyError(f"read range {tag}")
 
     def watch(self, start: int, end: int) -> np.ndarray:
@@ -209,5 +210,7 @@ class Session:
         shot = self.frames[frame_index].get("shot")
         if not shot:
             return None
+        if str(shot).endswith(".png"):
+            return png_to_argb(self.path / shot)
         w, h = self.manifest["screen"]["width"], self.manifest["screen"]["height"]
         return np.fromfile(self.path / shot, dtype="<u4").reshape(h, w)

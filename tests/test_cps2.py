@@ -627,6 +627,8 @@ class CapcomCps2Tests(unittest.TestCase):
             self.assertEqual(report["frames"], 5)
             self.assertEqual(report["sampled_frames"], 5)
             self.assertEqual(report["palette_versions"], 3)
+            # --out alone never publishes into the project output (it replaced a game's published sheets)
+            self.assertFalse((root / "output").exists())
             self.assertEqual(report["palette_version_origins_file"], pysg_main.CPS2_PALETTE_ORIGINS)
             origins = pysg_main.load_cps2_palette_origins(output / pysg_main.CPS2_PALETTE_ORIGINS)
             self.assertEqual(len(origins), 3)

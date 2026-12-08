@@ -2107,7 +2107,9 @@ def cmd_cps2(args) -> None:
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    published_sheets = publish_cps2_sheets(
+    # --out alone = a run in a folder of one's choice: it must not replace the sheets published in the project
+    # output (it did, and a test batch deleted a game's published sheets); --output-root still publishes
+    published_sheets = None if args.out and not args.output_root else publish_cps2_sheets(
         output,
         session,
         # ROM pages are diagnostic (raw ROM, shared with the scroll layers): they stay in the work folder only
@@ -2117,7 +2119,7 @@ def cmd_cps2(args) -> None:
     print(tr("CPS-2: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated").format(
         tiles=report['observed_nonempty_elements'], patterns=report['observed_object_patterns'], sheets=len(sheet_files)))
     print(tr("output in {folder}").format(folder=output))
-    if grouped_sheets or variant_sheets:
+    if published_sheets is not None and (grouped_sheets or variant_sheets):
         print(tr("grouped and variant sheets copied to {folder}").format(folder=published_sheets))
 
 
@@ -2232,6 +2234,37 @@ def cmd_neogeo(args) -> None:
     print(tr("Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; "
              "{files} sheets in {folder}").format(objects=report['observed_objects'], scenery=report['scenery_columns'],
                                                  observed=len(observed), nonempty=nonempty, files=len(files), folder=output))
+
+
+def cmd_pack_session(args) -> None:
+    """Compress sessions to format v2 (each packed file is read back and compared before the raw one goes)."""
+    from .progress import ProgressReporter
+    from .session_pack import pack_session
+
+    total_before = total_after = 0
+    for path in args.sessions:
+        reporter = None
+
+        def progress(done: int, total: int, path=path) -> None:
+            nonlocal reporter
+            if reporter is None:
+                reporter = ProgressReporter(total, tr("Compressing {name}: files").format(name=Path(path).name))
+            reporter.advance(done - reporter.done)
+
+        before, after = pack_session(Path(path), progress=progress)
+        total_before += before
+        total_after += after
+        if before:
+            print(tr("{name}: {before} -> {after}").format(
+                name=Path(path).name, before=_megabytes(before), after=_megabytes(after)))
+        else:
+            print(tr("{name}: already compressed").format(name=Path(path).name))
+    if len(args.sessions) > 1 and total_before:
+        print(tr("Total: {before} -> {after}").format(before=_megabytes(total_before), after=_megabytes(total_after)))
+
+
+def _megabytes(size: int) -> str:
+    return f"{size / 1e6:,.1f} MB"
 
 
 def cmd_neogeo_validate(args) -> None:
@@ -2569,6 +2602,9 @@ def main(argv: list[str] | None = None) -> None:
     ngv.add_argument("--limit", type=int, help="at most N screenshots per session")
     ngv.add_argument("--mismatches", help="folder for side-by-side images of the screenshots that differ")
     ngv.set_defaults(func=cmd_neogeo_validate)
+    pack = sub.add_parser("pack-session", help="compress captured sessions (format v2, verified, raw files removed)")
+    pack.add_argument("sessions", nargs="+")
+    pack.set_defaults(func=cmd_pack_session)
     m4 = sub.add_parser("m4", help="gng: sheet da osservazioni + script di animazione estratti dalla ROM")
     m4.add_argument("sessions", nargs="+")
     m4.add_argument("--seeds", default=str(game_data.game_file("gng", "m4_seeds.json")))

@@ -256,9 +256,12 @@ class ProfileDraftTests(unittest.TestCase):
                     self.assertTrue(worker.wait(5000))
                     self.qt_app.processEvents()
 
-                    self.assertEqual(len(commands), 2)
+                    self.assertEqual(len(commands), 3)
                     self.assertIn("-Record", commands[0])
                     self.assertIn("-Playback", commands[1])
+                    # then the replayed session is compressed (session format v2)
+                    self.assertIn("pack-session", commands[2])
+                    commands = commands[:2]
                     for command in commands:
                         self.assertIn("-RomPath", command)
                         self.assertEqual(command[command.index("-RomPath") + 1], str(rom_dir))
