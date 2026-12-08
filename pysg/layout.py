@@ -44,6 +44,7 @@ class Panel:
     swatch: list | None = None           # colori ARGB da mostrare sotto il titolo
     swatch_labels: bool = True
     variable_cells: bool = False
+    hide_empty: bool = False             # empty cells (None) left blank, without grid: variant rows of any length
 
 
 @dataclass
@@ -68,6 +69,9 @@ def _render_variable_panel(p: Panel, scale: int) -> Image.Image:
     cap_h = 12 if has_cap else 0
     metrics = []
     for cell in p.cells:
+        if cell.img is None and p.hide_empty:
+            metrics.append((cell, 0, 0, 0, 0))
+            continue
         if cell.img is None:
             img_w, img_h = p.cell_w * scale, p.cell_h * scale
         else:
@@ -84,7 +88,7 @@ def _render_variable_panel(p: Panel, scale: int) -> Image.Image:
         for start in range(0, len(metrics), p.cols)
     ]
     row_heights = [max((item[2] for item in row), default=0) for row in cell_rows]
-    row_widths = [sum(item[1] + 1 for item in row) for row in cell_rows]
+    row_widths = [sum(item[1] + 1 for item in row if item[1]) for row in cell_rows]
     row_labels = p.row_labels or [""] * rows
     left = max([_text_w(tmp, label, font) for label in row_labels] + [0]) + 10
     title_h = 18 if p.title else 0
@@ -147,7 +151,8 @@ def _render_variable_panel(p: Panel, scale: int) -> Image.Image:
                 draw.rectangle([x, row_y, x + cell_w - 1, row_y + row_h - 1], outline=GRID)
                 if cell.border is not None:
                     draw.rectangle([x, row_y, x + cell_w - 1, row_y + row_h - 1], outline=cell.border)
-            x += cell_w + 1
+            if cell_w:
+                x += cell_w + 1
         row_y += row_h + 1
     return im
 
@@ -201,12 +206,19 @@ def render_panel(p: Panel, scale: int) -> Image.Image:
     for r, s in enumerate(row_labels):
         d.text((4, top + r * pitch_y + (ch - 11) // 2), s, font=font, fill=DIM)
     # griglia
-    for c in range(p.cols + 1):
-        x = left + c * pitch_x
-        d.line([x, top, x, top + rows * pitch_y], fill=GRID)
-    for r in range(rows + 1):
-        y = top + r * pitch_y
-        d.line([left, y, left + p.cols * pitch_x, y], fill=GRID)
+    if p.hide_empty:
+        for i, cell in enumerate(p.cells):
+            if cell.img is not None:
+                r, c = divmod(i, p.cols)
+                x0, y0 = left + c * pitch_x, top + r * pitch_y
+                d.rectangle([x0, y0, x0 + pitch_x, y0 + pitch_y], outline=GRID)
+    else:
+        for c in range(p.cols + 1):
+            x = left + c * pitch_x
+            d.line([x, top, x, top + rows * pitch_y], fill=GRID)
+        for r in range(rows + 1):
+            y = top + r * pitch_y
+            d.line([left, y, left + p.cols * pitch_x, y], fill=GRID)
     # celle
     for i, cell in enumerate(p.cells):
         r, c = divmod(i, p.cols)
@@ -246,6 +258,9 @@ def render_sheet(sheet: Sheet) -> Image.Image:
 
 
 MAX_SHEET_HEIGHT = 32768   # taller sheets are split into pages: many viewers fail or downscale beyond this
+# and no page above this many pixels: Qt refuses to open images over 256 MB (RGBA) and a big page costs as much RAM
+# in the viewer; 48 M pixels = 183 MB. A single row wider than the budget still makes its own page.
+MAX_SHEET_PIXELS = 48_000_000
 
 
 def _row_heights(p: Panel, scale: int) -> list[int]:
@@ -265,28 +280,59 @@ def _row_heights(p: Panel, scale: int) -> list[int]:
     return heights
 
 
-def split_sheet_pages(sheet: Sheet, max_height: int = MAX_SHEET_HEIGHT) -> list[Sheet]:
-    """Split a single-panel sheet into pages no taller than max_height, never breaking a row.
+def _row_widths(p: Panel, scale: int) -> list[int]:
+    """Rendered width of each grid row (cells only, an estimate of the captions: 6 px per character)."""
+    def caption_w(cell) -> int:
+        return 6 * len(cell.caption) + 4 if cell.caption else 0
+
+    rows = [p.cells[start:start + p.cols] for start in range(0, len(p.cells), p.cols)]
+    if not p.variable_cells:
+        pitch = max([p.cell_w * scale] + [caption_w(cell) for cell in p.cells]) + 1
+        return [p.cols * pitch for _ in rows]
+    widths = []
+    for row in rows:
+        width = 0
+        for cell in row:
+            if cell.img is None and p.hide_empty:
+                continue
+            img_w = (cell.img.shape[1] if cell.img is not None else p.cell_w) * scale
+            width += max(img_w, caption_w(cell)) + 1
+        widths.append(width)
+    return widths
+
+
+def split_sheet_pages(sheet: Sheet, max_height: int = MAX_SHEET_HEIGHT,
+                      max_pixels: int = MAX_SHEET_PIXELS) -> list[Sheet]:
+    """Split a single-panel sheet into pages no taller than max_height and no larger than max_pixels, never
+    breaking a row.
 
     Sheets that fit (or have several panels side by side) are returned unchanged as a single page."""
     if len(sheet.panels) != 1:
         return [sheet]
     p = sheet.panels[0]
     heights = _row_heights(p, sheet.scale)
+    widths = _row_widths(p, sheet.scale)
     legend_h = 14 * len(sheet.legend) + (6 if sheet.legend else 0)
     head_h = 14 if (p.col_labels is not None or not p.variable_cells) else 0
     swatch_h = (16 + (10 if p.swatch_labels else 0)) if p.swatch else 0
     overhead = legend_h + (18 if p.title else 0) + swatch_h + head_h + 1
-    budget = max(max_height - overhead, max(heights, default=1))
-    if sum(heights) <= budget:
+    left = 8 * max([len(label) for label in (p.row_labels or [])] + [0]) + 12      # row labels, generously
+    legend_w = 7 * max([len(line) for line in sheet.legend] + [len(p.title)]) + 12
+
+    def fits(width: int, height: int) -> bool:
+        page_w = max(left + width + 1, legend_w)
+        return height <= max_height - overhead and page_w * (height + overhead) <= max_pixels
+
+    if fits(max(widths, default=0), sum(heights)):
         return [sheet]
-    chunks, current, used = [], [], 0
+    chunks, current, used, width = [], [], 0, 0
     for index, height in enumerate(heights):
-        if current and used + height > budget:
+        if current and not fits(max(width, widths[index]), used + height):
             chunks.append(current)
-            current, used = [], 0
+            current, used, width = [], 0, 0
         current.append(index)
         used += height
+        width = max(width, widths[index])
     if current:
         chunks.append(current)
     labels = p.row_labels or [""] * len(heights)
@@ -301,6 +347,7 @@ def split_sheet_pages(sheet: Sheet, max_height: int = MAX_SHEET_HEIGHT) -> list[
             swatch=p.swatch,
             swatch_labels=p.swatch_labels,
             variable_cells=p.variable_cells,
+            hide_empty=p.hide_empty,
         )
         pages.append(Sheet([panel], legend=list(sheet.legend), scale=sheet.scale, gap=sheet.gap))
     return pages

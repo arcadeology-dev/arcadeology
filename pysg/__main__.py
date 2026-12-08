@@ -469,6 +469,7 @@ def cps2_variant_sheet(
                 title=f"{game_label}: observed CPS-2 palette variants per object pattern",
                 row_labels=labels,
                 variable_cells=True,
+                hide_empty=True,
             )
         ],
         legend=[
@@ -1233,7 +1234,7 @@ def cmd_m4(args) -> None:
             vcells.extend(Cell(None) for _ in range(vcols - len(by_code[c])))
         render_sheet(Sheet([Panel(vcells, vcols, 16, 16, title="Sprites used with more than one palette",
                                   col_labels=["main"] + [f"var{i}" for i in range(1, vcols)],
-                                  row_labels=[f"{c:03X}" for c in var_codes])],
+                                  row_labels=[f"{c:03X}" for c in var_codes], hide_empty=True)],
                            legend=["One row per sprite (code on the left); first cell (*) = version shown in the main sheet.",
                                    "Caption 'pal N' = sprite palette N (0-3)."],
                            scale=args.scale)).save(out / "sheet_sprites_variants.png", optimize=True)
@@ -1435,7 +1436,8 @@ def cmd_bublbobl(args) -> None:
                     vcells.append(Cell(im, caption=f"{'*' if start + j == 0 else ''}c{color:X} P{knum[k]}"))
                 vcells.extend(Cell(None) for _ in range(vcols - len(chunk)))
         render_sheet(Sheet([Panel(vcells, vcols, 16, 16, title="Bubble Bobble: observed colour variants per group",
-                                  col_labels=["main"] + [f"var{i}" for i in range(1, vcols)], row_labels=labels)],
+                                  col_labels=["main"] + [f"var{i}" for i in range(1, vcols)], row_labels=labels,
+                                  hide_empty=True)],
                            legend=["One row per group of 4 chars (first code on the left); first cell (*) = version in the main sheet.",
                                    "Caption cN = colour N (char attribute), PN = palette version N (colours change between rounds)."],
                            scale=args.scale)).save(out / "sheet_chars_grouped_variants.png", optimize=True)

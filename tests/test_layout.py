@@ -42,6 +42,36 @@ class SheetPagingTests(unittest.TestCase):
             self.assertTrue(page.panels[0].title.endswith(f"(page {number}/{len(pages)})"))
             self.assertLessEqual(render_sheet(page).size[1], 1500)
 
+    def test_wide_sheet_is_split_by_area_and_every_page_stays_within_it(self):
+        # rows 2000 px wide and 100 px tall: 40 rows fit the height limit but not 1 M pixels
+        cells = [Cell(np.ones((100, 2000), dtype=np.uint32)) for _ in range(40)]
+        sheet = Sheet([Panel(cells, 1, 16, 16, title="wide", row_labels=[f"{r:04X}" for r in range(40)],
+                             variable_cells=True)], legend=["line"], scale=1)
+
+        pages = split_sheet_pages(sheet, max_height=32768, max_pixels=1_000_000)
+
+        self.assertGreater(len(pages), 1)
+        self.assertEqual(sum(len(page.panels[0].cells) for page in pages), 40)
+        for page in pages:
+            image = render_sheet(page)
+            self.assertLessEqual(image.width * image.height, 1_000_000)
+
+    def test_variant_rows_without_empty_cells(self):
+        image = np.full((16, 16), 0xFFFF0000, dtype=np.uint32)
+        for variable in (True, False):
+            cells = [Cell(image), Cell(image), Cell(image), Cell(image), Cell(None), Cell(None)]
+            shown = render_sheet(Sheet([Panel(cells, 3, 16, 16, row_labels=["0", "1"], variable_cells=variable,
+                                              hide_empty=True)], scale=1))
+            padded = render_sheet(Sheet([Panel(cells, 3, 16, 16, row_labels=["0", "1"], variable_cells=variable)],
+                                        scale=1))
+            pixels, before = np.asarray(shown), np.asarray(padded)
+            # second row: one red cell, then nothing (no grid boxes) where the empty cells were
+            row = pixels[pixels.shape[0] - 8]
+            red = (row[:, 0] == 255) & (row[:, 1] == 0) & (row[:, 3] == 255)
+            last_red = int(np.nonzero(red)[0].max())
+            self.assertFalse((row[last_red + 2:, 3] > 0).any(), f"variable={variable}")
+            self.assertTrue((before[before.shape[0] - 8][last_red + 2:, 3] > 0).any())
+
     def test_fixed_grid_panels_are_split_too(self):
         cells = [Cell(np.ones((16, 16), dtype=np.uint32)) for _ in range(64 * 40)]
         panel = Panel(cells, 64, 16, 16, title="ROM", row_labels=[str(row) for row in range(40)])

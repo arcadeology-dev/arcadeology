@@ -113,7 +113,8 @@ def build_sheets(gfxset: np.ndarray, usage: dict, palettes: dict, pen_base: int,
                     vcells.append(Cell(img(c, color, pk), caption=f"{tag}c{color:X} P{pnum[pk]}"))
                 vcells.extend(Cell(None) for _ in range(vcols - len(chunk)))
         var_sheet = Sheet([Panel(vcells, vcols, tw, th, title=f"{name}: observed colour variants",
-                                 col_labels=["main"] + [f"var{i}" for i in range(1, vcols)], row_labels=vlabels)],
+                                 col_labels=["main"] + [f"var{i}" for i in range(1, vcols)], row_labels=vlabels,
+                                 hide_empty=True)],
                           legend=[f"{name}: one row per element (code on the left); first cell (*) = version shown in the main sheet.",
                                   "Caption cN = layer colour N (tile attribute), PN = palette version N (changes between levels/screens)."],
                           scale=scale)

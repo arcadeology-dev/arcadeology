@@ -265,6 +265,7 @@ def build_layer_sheets(
                     title=f"{game_label} {name}: observed colour variants",
                     row_labels=vlabels,
                     col_labels=["main"] + [f"var{i}" for i in range(1, vcols)],
+                    hide_empty=True,
                 )
             ],
             legend=[
