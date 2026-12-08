@@ -631,7 +631,7 @@ class CapcomCps2Tests(unittest.TestCase):
             self.assertEqual(report["observed_object_samples"], 5)
             usage = {
                 entry["palette_id"]: entry["samples"]
-                for entry in report["observed_palette_usage"]["0x00001"]
+                for entry in json.loads((output / pysg_main.CPS2_PALETTE_USAGE).read_text(encoding="utf-8"))["0x00001"]
             }
             self.assertEqual(usage, {0: 2, 1: 2, 2: 1})
             self.assertEqual(report["patterns_with_palette_variants"], 1)

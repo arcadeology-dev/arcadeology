@@ -1,5 +1,6 @@
 import environment  # noqa: F401  (Italian texts, fixture game profiles: see tests/environment.py)
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -103,6 +104,38 @@ class SessionProcessingTests(unittest.TestCase):
             self.assertEqual(result["status"], "partial")
             self.assertEqual(result["session_names"], ["gng_spawn5", "gng_spawn4"])
             self.assertIn("Sprite: 10 osservati", result["summary"])
+
+    def test_legacy_report_is_parsed_once_until_it_changes(self):
+        from unittest.mock import patch
+        from pysg import session_processing
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            output = root / "output"
+            output.mkdir()
+            sessions = [root / name for name in ("gng_a", "gng_b", "gng_c")]
+            for session in sessions:
+                session.mkdir()
+            report = output / "sprites_report.json"
+            report.write_text(json.dumps({
+                "sessioni": [{"sessione": "gng_a"}, {"sessione": "gng_b"}],
+                "conteggi": {"osservato": 10, "statico": 0, "manual": 0, "sconosciuto": 2},
+            }), encoding="utf-8")
+
+            with patch.object(session_processing.json, "loads", wraps=json.loads) as loads:
+                results = [load_graphics_status(session, "m4", output) for session in sessions]
+                self.assertEqual(loads.call_count, 1)
+                self.assertEqual([r["status"] for r in results], ["partial", "partial", "never"])
+
+                report.write_text(json.dumps({
+                    "sessioni": [{"sessione": "gng_c"}],
+                    "conteggi": {"osservato": 11, "statico": 0, "manual": 0, "sconosciuto": 1},
+                }), encoding="utf-8")
+                os.utime(report, ns=(report.stat().st_atime_ns, report.stat().st_mtime_ns + 10**9))
+                result = load_graphics_status(sessions[2], "m4", output)
+                self.assertEqual(loads.call_count, 2)
+                self.assertEqual(result["status"], "partial")
+                self.assertIn("Sprite: 11 osservati", result["summary"])
 
     def test_failed_attempt_keeps_previous_successful_result(self):
         with tempfile.TemporaryDirectory() as temp_dir:

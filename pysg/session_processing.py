@@ -241,6 +241,43 @@ def save_graphics_attempt(
                 temporary_path.unlink()
 
 
+# report path -> ((mtime_ns, size), session names, summary or the error that made it): published reports can be
+# very large (hundreds of MB for a long CPS-2 batch) and the session table asks for them once per session
+_REPORT_DIGESTS: dict[str, tuple[tuple[int, int], list[str], str | Exception]] = {}
+
+
+def _report_digest(report_path: Path, report_name: str) -> tuple[list[str], str | Exception]:
+    stat = report_path.stat()
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    cached = _REPORT_DIGESTS.get(str(report_path))
+    if cached is not None and cached[0] == stamp:
+        return cached[1], cached[2]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not isinstance(report, dict):
+        raise ValueError(tr("Invalid report format: {path}").format(path=report_path))
+    names = report_session_names(report)
+    summary: str | Exception
+    try:
+        summary = summarize_graphics_report(report_name, report)
+    except (ValueError, TypeError, KeyError) as exc:
+        summary = exc
+    _REPORT_DIGESTS[str(report_path)] = (stamp, names, summary)
+    return names, summary
+
+
+def report_sessions(report_path: Path, report_name: str) -> list[str]:
+    """Session names of a published report, parsed once until the file changes."""
+    return _report_digest(report_path, report_name)[0]
+
+
+def report_summary(report_path: Path, report_name: str) -> str:
+    """Summary of a published report, parsed once until the file changes."""
+    summary = _report_digest(report_path, report_name)[1]
+    if isinstance(summary, Exception):
+        raise summary
+    return summary
+
+
 def _legacy_report_result(
     session_path: Path,
     graphics: str,
@@ -256,13 +293,10 @@ def _legacy_report_result(
         report_path = output_dir / report_name
         if not report_path.is_file():
             continue
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-        if not isinstance(report, dict):
-            raise ValueError(tr("Invalid report format: {path}").format(path=report_path))
-        names = report_session_names(report)
+        names = report_sessions(report_path, report_name)
         if session_path.name not in names:
             continue
-        matched_reports.append((report_name, summarize_graphics_report(report_name, report), report_path))
+        matched_reports.append((report_name, report_summary(report_path, report_name), report_path))
         for name in names:
             if name.startswith(("osservazioni salvate:", "saved observations:")):
                 continue

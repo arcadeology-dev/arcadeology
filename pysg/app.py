@@ -421,17 +421,15 @@ def tour_levels(session: Path) -> list[int]:
 
 def published_sheet_sessions(graphics: str, output: Path) -> list[str]:
     """Sessions the sheets currently published in `output` were generated from (from the graphics reports)."""
-    from .session_processing import REPORTS_BY_GRAPHICS, report_session_names
+    from .session_processing import REPORTS_BY_GRAPHICS, report_sessions
 
     names: list[str] = []
     for report_name in REPORTS_BY_GRAPHICS.get(graphics, ()):
         try:
-            report = json.loads((output / report_name).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            report_names = report_sessions(output / report_name, report_name)
+        except (OSError, ValueError, TypeError):
             continue
-        if not isinstance(report, dict):
-            continue
-        for name in report_session_names(report):
+        for name in report_names:
             if name not in names and not name.startswith(("osservazioni salvate:", "saved observations:")):
                 names.append(name)
     return names

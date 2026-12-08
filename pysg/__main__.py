@@ -332,7 +332,8 @@ def save_sheet_pages(sheet, output: Path, name: str) -> list[str]:
     return names
 
 
-CPS2_VARIANT_SHEET = "sheet_sprites_grouped_variants.png"
+CPS2_PALETTE_USAGE = "cps2_palette_usage.json"   # work folder only, never published
+CPS2_VARIANT_SHEET ="sheet_sprites_grouped_variants.png"
 CPS2_VARIANT_COLUMNS = 16
 
 
@@ -2053,13 +2054,8 @@ def cmd_cps2(args) -> None:
             f"0x{code:05X}": sorted(groups)
             for code, groups in sorted(observed_groups.items())
         },
-        "observed_palette_usage": {
-            f"0x{code:05X}": [
-                {"group": group, "palette_id": palette_id, "samples": samples}
-                for (group, palette_id), samples in options.most_common()
-            ]
-            for code, options in sorted(palette_options.items())
-        },
+        # per ROM tile: hundreds of MB for a long batch, so in its own compact file of the work folder
+        "observed_palette_usage_file": CPS2_PALETTE_USAGE,
         "observed_object_patterns": len(pattern_records),
         "observed_object_samples": int(sum(sprite_usage.values())),
         "patterns_with_palette_variants": sum(
@@ -2091,6 +2087,13 @@ def cmd_cps2(args) -> None:
             else "no_valid_palette_samples"
         ),
     }
+    (output / CPS2_PALETTE_USAGE).write_text(json.dumps({
+        f"0x{code:05X}": [
+            {"group": group, "palette_id": palette_id, "samples": samples}
+            for (group, palette_id), samples in options.most_common()
+        ]
+        for code, options in sorted(palette_options.items())
+    }, separators=(",", ":")) + "\n", encoding="utf-8")
     (output / "cps2_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
