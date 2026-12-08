@@ -627,13 +627,17 @@ class CapcomCps2Tests(unittest.TestCase):
             self.assertEqual(report["frames"], 5)
             self.assertEqual(report["sampled_frames"], 5)
             self.assertEqual(report["palette_versions"], 3)
-            self.assertEqual(report["palette_version_origins"]["P2"], {"session": "19xx_second", "palette_id": 1})
+            self.assertEqual(report["palette_version_origins_file"], pysg_main.CPS2_PALETTE_ORIGINS)
+            origins = pysg_main.load_cps2_palette_origins(output / pysg_main.CPS2_PALETTE_ORIGINS)
+            self.assertEqual(len(origins), 3)
+            self.assertEqual(origins[0], {"session": "19xx_first", "palette_id": 0})
+            self.assertEqual(origins[2], {"session": "19xx_second", "palette_id": 1})
+            # per-element tables are not written: the report is a summary
+            for key in ("palette_version_origins", "palette_version_frames", "observed_color_groups",
+                        "observed_palette_usage"):
+                self.assertNotIn(key, report)
+            self.assertFalse(any(output.glob("cps2_palette_usage*")))
             self.assertEqual(report["observed_object_samples"], 5)
-            usage = {
-                entry["palette_id"]: entry["samples"]
-                for entry in json.loads((output / pysg_main.CPS2_PALETTE_USAGE).read_text(encoding="utf-8"))["0x00001"]
-            }
-            self.assertEqual(usage, {0: 2, 1: 2, 2: 1})
             self.assertEqual(report["patterns_with_palette_variants"], 1)
             self.assertEqual(report["observed_object_visual_variants"], 3)
             self.assertTrue((output / pysg_main.CPS2_VARIANT_SHEET).is_file())
@@ -790,7 +794,7 @@ class CapcomCps2Tests(unittest.TestCase):
             self.assertEqual(unfiltered["patterns_with_palette_variants"], 1)
             self.assertEqual(filtered["patterns_with_palette_variants"], 0)
             self.assertEqual(filtered["stable_palette_versions"], ["P0"])
-            self.assertEqual(filtered["palette_version_frames"], {"P0": 4, "P1": 1})
+            self.assertEqual(run(1, "all_stable")["stable_palette_versions"], ["P0", "P1"])   # P1: 1 frame
             self.assertIsNone(unfiltered["stable_palette_versions"])
 
     def test_cps2_command_publishes_under_output_root_and_reports_validation(self):

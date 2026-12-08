@@ -332,7 +332,29 @@ def save_sheet_pages(sheet, output: Path, name: str) -> list[str]:
     return names
 
 
-CPS2_PALETTE_USAGE = "cps2_palette_usage.json"   # work folder only, never published
+CPS2_PALETTE_ORIGINS = "cps2_palette_origins.npz"   # work folder only, never published
+
+
+def save_cps2_palette_origins(path: Path, origins: list[dict]) -> None:
+    """Origins of the batch palettes (PN = index) as compact arrays: session names + session index + local id."""
+    names = list(dict.fromkeys(str(origin["session"]) for origin in origins))
+    index = {name: number for number, name in enumerate(names)}
+    np.savez_compressed(
+        path,
+        sessions=np.array(names, dtype=str),
+        session=np.array([index[str(origin["session"])] for origin in origins], dtype=np.uint16),
+        palette_id=np.array([int(origin["palette_id"]) for origin in origins], dtype=np.uint32),
+    )
+
+
+def load_cps2_palette_origins(path: Path) -> list[dict]:
+    """[{"session": name, "palette_id": local id}] indexed by PN, as saved by save_cps2_palette_origins."""
+    with np.load(path) as data:
+        names = [str(name) for name in data["sessions"]]
+        return [
+            {"session": names[int(session)], "palette_id": int(palette_id)}
+            for session, palette_id in zip(data["session"], data["palette_id"])
+        ]
 CPS2_VARIANT_SHEET ="sheet_sprites_grouped_variants.png"
 CPS2_VARIANT_COLUMNS = 16
 
@@ -2041,21 +2063,14 @@ def cmd_cps2(args) -> None:
         "stable_palette_versions": (
             sorted(f"P{palette_id}" for palette_id in stable_palettes) if stable_palettes is not None else None
         ),
-        "palette_version_frames": {f"P{palette_id}": frames for palette_id, frames in sorted(palette_frames.items())},
-        "palette_version_origins": {
-            f"P{palette_id}": origin for palette_id, origin in enumerate(palette_origins)
-        },
+        # session and local id of every PN (captions of the variant sheets): one entry per palette, tens of
+        # thousands in a long batch, so compact arrays in the work folder (read with load_cps2_palette_origins)
+        "palette_version_origins_file": CPS2_PALETTE_ORIGINS,
         "graphics_region": board.GFX_REGION,
         "graphics_bytes": int(graphics.size),
         "sprite_elements": int(len(decoded)),
         "nonempty_elements": int(nonempty.sum()),
         "observed_nonempty_elements": len(observed_groups),
-        "observed_color_groups": {
-            f"0x{code:05X}": sorted(groups)
-            for code, groups in sorted(observed_groups.items())
-        },
-        # per ROM tile: hundreds of MB for a long batch, so in its own compact file of the work folder
-        "observed_palette_usage_file": CPS2_PALETTE_USAGE,
         "observed_object_patterns": len(pattern_records),
         "observed_object_samples": int(sum(sprite_usage.values())),
         "patterns_with_palette_variants": sum(
@@ -2087,13 +2102,7 @@ def cmd_cps2(args) -> None:
             else "no_valid_palette_samples"
         ),
     }
-    (output / CPS2_PALETTE_USAGE).write_text(json.dumps({
-        f"0x{code:05X}": [
-            {"group": group, "palette_id": palette_id, "samples": samples}
-            for (group, palette_id), samples in options.most_common()
-        ]
-        for code, options in sorted(palette_options.items())
-    }, separators=(",", ":")) + "\n", encoding="utf-8")
+    save_cps2_palette_origins(output / CPS2_PALETTE_ORIGINS, palette_origins)
     (output / "cps2_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
