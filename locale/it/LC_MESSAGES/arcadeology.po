@@ -26,7 +26,7 @@ msgid "2 players (both characters in the sheets)"
 msgstr "2 giocatori (entrambi i personaggi negli sheet)"
 
 msgid "A pose is made of big pieces apart: maybe two objects taken as one."
-msgstr "Una posa è fatta di pezzi grandi staccati: forse due oggetti presi come uno."
+msgstr "Un fotogramma è fatto di pezzi grandi staccati: forse due oggetti presi come uno."
 
 #, python-brace-format
 msgid "A recording or session named {name} already exists."
@@ -229,7 +229,7 @@ msgid "Choice {choice} not available"
 msgstr "Scelta {choice} non disponibile"
 
 msgid "Choose a screenshot where the object is clearly visible and click on it: the app follows it through the stretch and lists its poses."
-msgstr "Scegli una schermata in cui l'oggetto si vede bene e fai clic su di esso: l'app lo segue nel tratto ed elenca le sue pose."
+msgstr "Scegli una schermata in cui l'oggetto si vede bene e fai clic su di esso: l'app lo segue nel tratto ed elenca i suoi fotogrammi."
 
 msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
 msgstr "Scegli il tratto della partita da cui prendere le animazioni: da pochi secondi a qualche minuto, dove sono in scena i personaggi e i nemici che ti interessano (le schermate qui sotto mostrano il primo e l'ultimo frame). La partita viene rigiocata dall'inizio e, dentro il tratto, viene salvato ogni frame; poi le animazioni trovate compaiono nella scheda Animazioni, dove puoi anche crearne di tue."
@@ -241,7 +241,7 @@ msgid "Clear the log"
 msgstr "Svuota il registro"
 
 msgid "Click an object on a screenshot of the stretch: its poses are listed in order with their durations and you choose the ones that make the animation."
-msgstr "Fai clic su un oggetto in una schermata del tratto: le sue pose vengono elencate in ordine con le durate e scegli quelle che formano l'animazione."
+msgstr "Fai clic su un oggetto in una schermata del tratto: i suoi fotogrammi vengono elencati in ordine con le durate e scegli quelli che formano l'animazione."
 
 msgid "Click on the object."
 msgstr "Fai clic sull'oggetto."
@@ -696,7 +696,7 @@ msgid "New animation…"
 msgstr "Nuova animazione…"
 
 msgid "Next pose"
-msgstr "Posa successiva"
+msgstr "Fotogramma successivo"
 
 msgid "No"
 msgstr "No"
@@ -727,11 +727,11 @@ msgid "No object at {x},{y} on frame {frame}"
 msgstr "Nessun oggetto in {x},{y} al frame {frame}"
 
 msgid "No pose chosen"
-msgstr "Nessuna posa scelta"
+msgstr "Nessun fotogramma scelto"
 
 #, python-brace-format
 msgid "No poses found: {path}"
-msgstr "Nessuna posa trovata: {path}"
+msgstr "Nessun fotogramma trovato: {path}"
 
 msgid "No reason for doubt found."
 msgstr "Nessun motivo di dubbio trovato."
@@ -852,13 +852,13 @@ msgstr "Punto {x}, {y}: premi OK per seguire l'oggetto."
 
 #, python-brace-format
 msgid "Pose {i}/{n} · {frames} frames ({ms} ms)"
-msgstr "Posa {i}/{n} · {frames} frame ({ms} ms)"
+msgstr "Fotogramma {i}/{n} · {frames} frame ({ms} ms)"
 
 msgid "Possible fusion"
 msgstr "Possibile fusione"
 
 msgid "Previous pose"
-msgstr "Posa precedente"
+msgstr "Fotogramma precedente"
 
 msgid "Processes the sessions ticked in the table: sprite and background sheets"
 msgstr "Elabora le sessioni spuntate nella tabella: sheet sprite e fondali"
@@ -1063,7 +1063,7 @@ msgid "Shows or hides the lines between the cells. Without the grid the backgrou
 msgstr "Mostra o nasconde le linee fra le celle. Senza griglia le colonne dei fondali si ricongiungono in un'immagine continua; negli sheet degli sprite spariscono solo i riquadri."
 
 msgid "Similar animations (mirrored, from another pose) counted as one."
-msgstr "Animazioni simili (speculari, da un'altra posa) contate come una."
+msgstr "Animazioni simili (speculari, da un altro fotogramma) contate come una."
 
 msgid "Size"
 msgstr "Dimensione"
@@ -1123,7 +1123,7 @@ msgstr "Errore di avvio"
 
 #, python-brace-format
 msgid "Step {n}: pose {pose}, {frames} frames from frame {first}"
-msgstr "Passo {n}: posa {pose}, {frames} frame dal frame {first}"
+msgstr "Passo {n}: fotogramma {pose}, {frames} frame dal frame {first}"
 
 msgid "Stop"
 msgstr "Stop"
@@ -1237,7 +1237,7 @@ msgid "The object is missing for a few frames (blinking, or lost)."
 msgstr "L'oggetto manca per qualche frame (lampeggia, o si perde)."
 
 msgid "The poses share no palette: maybe not the same object."
-msgstr "Le pose non hanno palette in comune: forse non è lo stesso oggetto."
+msgstr "I fotogrammi non hanno palette in comune: forse non è lo stesso oggetto."
 
 #, python-brace-format
 msgid "The replay did not create the manifest: {path}"
@@ -1258,7 +1258,7 @@ msgid "The sheets and audio already generated in the output are not touched."
 msgstr "Gli sheet e l'audio già generati in output non vengono toccati."
 
 msgid "The size jumps between two poses: two objects joined, or one split."
-msgstr "Le dimensioni saltano fra due pose: due oggetti uniti, o uno diviso."
+msgstr "Le dimensioni saltano fra due fotogrammi: due oggetti uniti, o uno diviso."
 
 msgid "Theme"
 msgstr "Tema"
@@ -1704,8 +1704,8 @@ msgstr[1] "{n} animazioni in {folder}"
 #, python-brace-format
 msgid "{n} pose"
 msgid_plural "{n} poses"
-msgstr[0] "{n} posa"
-msgstr[1] "{n} pose"
+msgstr[0] "{n} fotogramma"
+msgstr[1] "{n} fotogrammi"
 
 #, python-brace-format
 msgid "{n} sheets in {folder}"
@@ -1717,7 +1717,7 @@ msgstr "{n} brani in {folder} · durata totale {time}"
 
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
-msgstr "{poses} pose in {runs} passi: {path}"
+msgstr "{poses} fotogrammi in {runs} passi: {path}"
 
 #, python-brace-format
 msgid "{report} does not include the sessions: {names}"
@@ -1789,7 +1789,7 @@ msgstr "{setname}: configurazione audio {family} non possibile: {error}"
 
 #, python-brace-format
 msgid "{steps} steps ({poses} different poses) in time order, each with its duration in frames. Select the steps that make the animation: click, Shift+click for a range, Ctrl+click to add or remove one."
-msgstr "{steps} passi ({poses} pose diverse) in ordine di tempo, ciascuno con la durata in frame. Seleziona i passi che formano l'animazione: clic, Maiusc+clic per un intervallo, Ctrl+clic per aggiungerne o toglierne uno."
+msgstr "{steps} passi ({poses} fotogrammi diversi) in ordine di tempo, ciascuno con la durata in frame. Seleziona i passi che formano l'animazione: clic, Maiusc+clic per un intervallo, Ctrl+clic per aggiungerne o toglierne uno."
 
 #, python-brace-format
 msgid "{steps} steps, {frames} frames"
