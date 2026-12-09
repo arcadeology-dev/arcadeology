@@ -320,3 +320,26 @@ pre {
 .site-footer .legal { flex-basis: 100%; order: 3; font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Animations vignettes (tools/make_site_vignettes.py) */
+.v-range { position: relative; height: 26px; margin: 16px 0 10px; border-radius: 6px; background: #f0ebe4; }
+.v-range::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--a); right: calc(100% - var(--b));
+  background: #ffe0d3; border-left: 4px solid #f2b705; border-right: 4px solid #f2b705; }
+.v-range .ticks { position: absolute; inset: 9px 6px; background: repeating-linear-gradient(90deg, #c9c1b6 0 2px, transparent 2px 18px); opacity: .7; }
+.v-ends { font-size: 13px; color: #4a443d; }
+.v-ends .v-field { padding: 3px 8px; font-variant-numeric: tabular-nums; }
+.v-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.v-previews span { background: #2b2b33; border-radius: 8px; display: flex; justify-content: center; padding: 14px 0; }
+.v-anim { max-width: 330px; }
+.v-stage { background: #2b2b33; border-radius: 10px; display: flex; justify-content: center; padding: 18px 0; }
+.v-strip { display: flex; gap: 6px; margin: 10px 0 4px; }
+.v-strip span { flex: 1; display: flex; justify-content: center; padding: 6px 0; border-radius: 7px; border: 1px solid #e2dbd1; }
+.v-strip span.on { border-color: #ff5a1f; background: #fff3ec; }
+.v-ok-line { margin: 6px 0 0; font-size: 12.5px; color: #0f6e5f; }
+.v-tree { list-style: none; padding: 0; margin: 4px 0 8px; font-size: 13px; }
+.v-tree li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; color: #4a443d; }
+.v-tree li.root { font-weight: 600; color: #1d1b19; }
+.v-tree li.kind { padding-left: 18px; }
+.v-tree li.leaf { padding-left: 40px; }
+.v-tree li.sel { background: #fff3ec; }
+.v-tree .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -20,10 +20,10 @@ Keep both languages in step: every change to one page goes to the other.
 
 ## "The app" section: vignettes
 
-The pages do not show screenshots: the section "The app" / "L'app" has six **vignettes**, the real windows of the
+The pages do not show screenshots: the section "The app" / "L'app" has nine **vignettes**, the real windows of the
 app redrawn in HTML and CSS only (`.vignettes`, `.scene`, `.v-*` in `assets/style.css`), white cards on a soft
 landscape (`sky`, `sunset`, `lagoon`, `dusk`, `rose`, `meadow`): main window (activity bar, game list, game card,
-sessions table, log panel, status bar), progress of a job, Settings, Sprites tab, draft profile, Audio tab. Labels are the app's own texts
+sessions table, log panel, status bar), progress of a job, Settings, Sprites tab, draft profile, Audio tab, Extract animations dialog, session rows, Animations tab (with an original pixel-art robot drawn by the tool). Labels are the app's own texts
 (English source / Italian translation) and the activity bar uses the app's icons (`pysg/icons`). Both pages are
 written by `tools/make_site_vignettes.py` (texts of both languages in one place): after visible changes to the
 interface, edit it and run `.venv\Scripts\python.exe tools\make_site_vignettes.py`. Numbers come from real runs or are

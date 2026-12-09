@@ -6,9 +6,12 @@ taken from games. Run it after visible changes to the interface:
     .venv\Scripts\python.exe tools\make_site_vignettes.py
 """
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from pysg import __version__  # noqa: E402
 DOCS = ROOT / "docs"
 
 SEARCH_ICON = ('<svg viewBox="0 0 16 16" fill="none" stroke="#6b655e" stroke-width="1.6" aria-hidden="true">'
@@ -25,12 +28,12 @@ T = {
         capture="Capture", demo="Demo", game="Game", tour="Automatic tour", extract="Extract",
         gen="Generate sprite sheets", audio_btn="Extract audio",
         tabs=["Sessions", "Sprites", "Audio"], log="Log", frames="12000 frames", side_title="GAMES",
-        activity=["Games (Ctrl+B)", "Sessions", "Sprites", "Audio", "Log (Ctrl+J)", "Settings"],
+        activity=["Games (Ctrl+B)", "Sessions", "Sprites", "Audio", "Animations", "Log (Ctrl+J)", "Settings"],
         log_lines=[r"Scan completed: 17 ROM sets in C:\Games\MAME\roms", "Task completed.", "Duration: 23:14"],
         cols=["Session", "Type", "Frames", "Levels", "Graphics"],
         kind_tour="Automatic tour", kind_demo="Demo", done="Done · 99.94%", notdone="Not processed",
         del_btn="Delete selected sessions…", open_btn="Open session folder",
-        status_idle="17 ROM sets found", version="Arcadeology 0.1.0",
+        status_idle="17 ROM sets found", version=f"Arcadeology {__version__}",
         cap_main="The main window, laid out like VS Code: activity bar, your ROM sets with their status, the game "
                  "card with capture and extraction, the sessions to process and the log panel.",
         p_title="Generate sprite sheets · gigawing", p_phase="Analysis gigawing_tour_isha: frames",
@@ -62,6 +65,31 @@ T = {
                   ("music_003.wav", "Ends", "0:07", False), ("sfx_160.wav", "Effect", "0:02", False)],
         a_output="Audio output: Speakers ▾", a_note="Sample names",
         cap_audio="The Audio tab: music with its loop found and cut, sound effects, a player and the output device.",
+        r_title="Sessions · gigawing", r_cols=["Session", "Size", "Animations"],
+        r_rows=[("gigawing_tour_ruby", "Automatic tour", "65 MB", "amber", "In progress · 42%"),
+                ("gigawing_tour_isha", "Automatic tour", "64 MB", "grey", "Not analysed"),
+                ("gigawing_tour_ruby_stretch_14000-15200", "Animations", "125 MB", "", "Extracted")],
+        cap_rows="The session row shows the extraction in progress. Sessions are stored compressed: a complete "
+                 "automatic tour of Giga Wing takes about 65 MB instead of 2.4 GB.",
+        x_title="Extract animations", x_from="From:", x_to="To:", x_ok="Extract", x_cancel="Cancel",
+        x_summary="Length 1:00 (3,600 frames) · about 250 MB · wait about 1 min 45 s: capture 1 min 10 s (the game "
+                  "is played again up to the end of the stretch), animations 35 s",
+        cap_stretch="Extract animations: pick a stretch of a recorded game or of an automatic tour on its timeline. "
+                    "The app tells the expected wait and how long a stretch the free memory allows.",
+        an_tabs=["Sessions", "Sprites", "Audio", "Animations"], an_only="Only reliable",
+        an_session="mslug_play_stretch_5000-8600",
+        an_kinds=[("Cycles", [("cycle_001 · 4 poses", True), ("cycle_002 · 6 poses", True),
+                              ("cycle_003 · 3 poses", False)]),
+                  ("Actions", [("jump · 5 poses", True)]), ("Part cycles", []), ("One-shot animations", []),
+                  ("My animations", [])],
+        an_reliable="Reliable", an_check="To check", an_buttons=["Identify animation…", "Export GIF…", "Rename…",
+                                                                  "Delete"],
+        an_pose="Pose 2/4 · 6 frames (100 ms)", an_pause="Pause", an_speed="Speed",
+        an_reason="Reliable: no reason for doubt found.",
+        an_alt="Original pixel-art robot walking in four poses (not taken from a game)",
+        cap_animations="The Animations tab: cycles, actions and one-shot animations found in the stretch, each marked "
+                       "reliable or to check, played with the game's own timing. Identify animation follows an object "
+                       "you click; GIF export, rename and delete. The robot is original art.",
     ),
     "it": dict(
         tag="In breve", h2="L'applicazione",
@@ -74,12 +102,12 @@ T = {
         capture="Cattura", demo="Demo", game="Partita", tour="Giro automatico", extract="Estrai",
         gen="Genera sprite sheet", audio_btn="Estrai audio",
         tabs=["Sessioni", "Sprite", "Audio"], log="Registro", frames="12000 frame", side_title="GIOCHI",
-        activity=["Giochi (Ctrl+B)", "Sessioni", "Sprite", "Audio", "Registro (Ctrl+J)", "Impostazioni"],
+        activity=["Giochi (Ctrl+B)", "Sessioni", "Sprite", "Audio", "Animazioni", "Registro (Ctrl+J)", "Impostazioni"],
         log_lines=[r"Scansione completata: 17 set ROM in C:\Games\MAME\roms", "Attività completata.", "Durata: 23:14"],
         cols=["Sessione", "Tipo", "Frame", "Livelli", "Grafica"],
         kind_tour="Giro automatico", kind_demo="Demo", done="Fatto · 99,94%", notdone="Non elaborata",
         del_btn="Elimina sessioni selezionate…", open_btn="Apri cartella sessione",
-        status_idle="17 set ROM trovati", version="Arcadeology 0.1.0",
+        status_idle="17 set ROM trovati", version=f"Arcadeology {__version__}",
         cap_main="La finestra principale, disposta come VS Code: barra delle attività, i tuoi set ROM con il loro "
                  "stato, la scheda del gioco con cattura ed estrazione, le sessioni da elaborare e il pannello del "
                  "registro.",
@@ -114,6 +142,33 @@ T = {
         a_output="Uscita audio: Altoparlanti ▾", a_note="Nomi di esempio",
         cap_audio="La scheda Audio: musiche con il giro trovato e tagliato, effetti sonori, un lettore e il "
                   "dispositivo di uscita.",
+        r_title="Sessioni · gigawing", r_cols=["Sessione", "Dimensione", "Animazioni"],
+        r_rows=[("gigawing_tour_ruby", "Giro automatico", "65 MB", "amber", "In corso · 42%"),
+                ("gigawing_tour_isha", "Giro automatico", "64 MB", "grey", "Non analizzato"),
+                ("gigawing_tour_ruby_stretch_14000-15200", "Animazioni", "125 MB", "", "Estratte")],
+        cap_rows="La riga della sessione mostra l'estrazione in corso. Le sessioni sono salvate compresse: un giro "
+                 "automatico completo di Giga Wing occupa circa 65 MB invece di 2,4 GB.",
+        x_title="Estrai animazioni", x_from="Da:", x_to="A:", x_ok="Estrai", x_cancel="Annulla",
+        x_summary="Durata 1:00 (3.600 frame) · circa 250 MB · attesa circa 1 min 45 s: cattura 1 min 10 s (il gioco "
+                  "viene rigiocato fino alla fine del tratto), animazioni 35 s",
+        cap_stretch="Estrai animazioni: scegli un tratto di una partita registrata o di un giro automatico sulla sua "
+                    "linea del tempo. L'app indica l'attesa prevista e quanto può essere lungo il tratto con la "
+                    "memoria libera.",
+        an_tabs=["Sessioni", "Sprite", "Audio", "Animazioni"], an_only="Solo affidabili",
+        an_session="mslug_play_stretch_5000-8600",
+        an_kinds=[("Cicli", [("cycle_001 · 4 fotogrammi", True), ("cycle_002 · 6 fotogrammi", True),
+                             ("cycle_003 · 3 fotogrammi", False)]),
+                  ("Azioni", [("jump · 5 fotogrammi", True)]), ("Cicli delle parti", []),
+                  ("Animazioni singole", []), ("Le mie animazioni", [])],
+        an_reliable="Affidabile", an_check="Da verificare",
+        an_buttons=["Identifica animazione…", "Esporta GIF…", "Rinomina…", "Elimina"],
+        an_pose="Fotogramma 2/4 · 6 frame (100 ms)", an_pause="Pausa", an_speed="Velocità",
+        an_reason="Affidabile: nessun motivo di dubbio trovato.",
+        an_alt="Robot originale in pixel art che cammina in quattro pose (non preso da un gioco)",
+        cap_animations="La scheda Animazioni: cicli, azioni e animazioni singole trovati nel tratto, ognuno segnato "
+                       "come affidabile o da verificare, riprodotti con i tempi del gioco. Identifica animazione segue "
+                       "un oggetto su cui fai clic; esportazione GIF, rinomina ed eliminazione. Il robot è un disegno "
+                       "originale.",
     ),
 }
 
@@ -125,6 +180,25 @@ SESSIONS = [("gigawing_tour_sinnosuke", 121840), ("gigawing_tour_ruby", 124310),
 LEVELS = ["level1", "level2", "level3", "level4", "level5", "level6", "level7", "tutorial", "attract"]
 
 
+# Original pixel art for the Animations vignette: a small robot walking in four poses (drawn for this site).
+ROBOT_COLORS = {"k": "#1d1b19", "o": "#ff5a1f", "w": "#f6f1ea", "g": "#8b847b", "t": "#2fb39a"}
+ROBOT_TOP = ["....kkkk....", "...kooook...", "...kowwok...", "...kowtok...", "...kooook...", "....kkkk....",
+             "..kkggggkk..", ".kgoggggogk.", ".kgoggggogk.", "..kkggggkk..", "...kggggk..."]
+ROBOT_LEGS = [["...kk..kk...", "...kk..kk...", "..kkk..kkk.."],
+              ["...kk...kk..", "..kk....kk..", "..kkk...kkk."],
+              ["....kkkk....", "....kkkk....", "...kkkkkk..."],
+              ["..kk...kk...", "..kk....kk..", ".kkk....kkk."]]
+
+
+def robot_svg(pose, size, label=""):
+    rows = ROBOT_TOP + ROBOT_LEGS[pose]
+    rects = "".join(f'<rect x="{x}" y="{y}" width="1" height="1" fill="{ROBOT_COLORS[c]}"/>'
+                    for y, row in enumerate(rows) for x, c in enumerate(row) if c != ".")
+    aria = f'role="img" aria-label="{label}"' if label else 'aria-hidden="true"'
+    return (f'<svg viewBox="0 0 12 14" width="{size}" height="{size * 14 // 12}" shape-rendering="crispEdges" '
+            f'{aria}>{rects}</svg>')
+
+
 ICONS = ROOT / "pysg" / "icons"
 
 
@@ -134,7 +208,7 @@ def icon(name):
 
 
 def activity_bar(t, on, toggles):
-    keys = ["games", "sessions", "sprites", "audio", "log", "settings"]
+    keys = ["games", "sessions", "sprites", "audio", "animations", "log", "settings"]
     items = []
     for key, label in zip(keys, t["activity"]):
         cls = " on" if key == on else (" lit" if key in toggles else "")
@@ -176,6 +250,19 @@ def section(lang, prefix):
         f'<li{" class=\"playing\"" if playing else ""}><span class="grow"><b>{"▶ " if playing else ""}{name}</b>'
         f'<small>{kind}</small></span><span class="side">{length}</span></li>'
         for name, kind, length, playing in t["a_tracks"])
+    an_tabs = "".join(f'<span{" class=\"on\"" if i == 3 else ""}>{tab}</span>' for i, tab in enumerate(t["an_tabs"]))
+    an_tree = f'<li class="root">▾ {t["an_session"]}</li>'
+    for kind, entries in t["an_kinds"]:
+        an_tree += f'<li class="kind">{"▾" if entries else "▸"} {kind}</li>'
+        for i, (name, good) in enumerate(entries):
+            pill = (f'<span class="v-pill">{t["an_reliable"]}</span>' if good
+                    else f'<span class="v-pill amber">{t["an_check"]}</span>')
+            sel = " sel" if kind == t["an_kinds"][0][0] and i == 0 else ""
+            an_tree += f'<li class="leaf{sel}"><span class="grow">{name}</span>{pill}</li>'
+    session_rows = "".join(
+        f'<li><span class="grow"><b>{name}</b><small>{kind} · {size}</small></span>'
+        f'<span class="v-pill {pill}">{status}</span></li>' for name, kind, size, pill, status in t["r_rows"])
+    an_buttons = "".join(f'<span class="v-btn sm">{label}</span>' for label in t["an_buttons"])
     path = lambda folder: f"C:\\Games\\{folder}"
     form = "".join(
         f'<span>{label}</span><span class="v-field">{value}</span><span class="v-btn sm">{t["s_browse"]}</span>'
@@ -299,6 +386,50 @@ def section(lang, prefix):
           </div>
         </div>
         <figcaption>{t["cap_audio"]}</figcaption>
+      </figure>
+      <figure>
+        <div class="scene lagoon">
+          <div class="v-card narrow">
+            <div class="v-row"><span class="v-title">{t["x_title"]}</span></div>
+            <div class="v-range" style="--a:58%;--b:74%"><span class="ticks"></span></div>
+            <div class="v-row v-ends"><span>{t["x_from"]} <span class="v-field">1:23.33</span></span><span>{t["x_to"]} <span class="v-field">2:23.33</span></span></div>
+            <div class="v-previews"><span>{robot_svg(0, 36)}</span><span>{robot_svg(2, 36)}</span></div>
+            <p class="v-sub">{t["x_summary"]}</p>
+            <div class="v-actions"><span class="v-btn sm dark">{t["x_ok"]}</span><span class="v-btn sm">{t["x_cancel"]}</span></div>
+          </div>
+        </div>
+        <figcaption>{t["cap_stretch"]}</figcaption>
+      </figure>
+      <figure>
+        <div class="scene sunset">
+          <div class="v-card narrow">
+            <div class="v-row"><span class="v-title">{t["r_title"]}</span></div>
+            <ul class="v-list v-tracks">{session_rows}</ul>
+          </div>
+        </div>
+        <figcaption>{t["cap_rows"]}</figcaption>
+      </figure>
+      <figure class="wide">
+        <div class="scene dusk">
+          <div class="v-split">
+            <div class="left">
+              <div class="v-pop v-anim">
+                <div class="v-stage">{robot_svg(1, 120, t["an_alt"])}</div>
+                <div class="v-strip">{"".join(f'<span{" class=\"on\"" if i == 1 else ""}>{robot_svg(i, 30)}</span>' for i in range(4))}</div>
+                <div class="v-sub">{t["an_pose"]}</div>
+                <div class="v-tools"><span class="v-btn sm">{t["an_pause"]}</span><span class="v-btn sm">◀</span><span class="v-btn sm">▶</span><span>{t["an_speed"]}</span><span class="v-seg"><span class="on">100%</span><span>50%</span><span>25%</span></span></div>
+                <p class="v-ok-line">{t["an_reason"]}</p>
+              </div>
+            </div>
+            <div class="right">
+              <div class="v-tabs">{an_tabs}</div>
+              <div class="v-tools"><span class="v-mini-toggle">{t["an_only"]}</span></div>
+              <ul class="v-tree">{an_tree}</ul>
+              <div class="v-actions">{an_buttons}</div>
+            </div>
+          </div>
+        </div>
+        <figcaption>{t["cap_animations"]}</figcaption>
       </figure>
     </div>
   </div>

@@ -7,6 +7,39 @@ All notable changes to Arcadeology are listed here, newest first. The format fol
 The version number lives in `pysg/__init__.py`: the app shows it in the title bar and the release package is named
 after it.
 
+## [0.2.0] - 2026-12-09
+
+Character animations.
+
+### Added
+
+- **Extract animations** (Neo Geo and CPS-2): choose a stretch of a recorded game or of an automatic tour on a
+  timeline with two handles over the game's screenshots, with timecodes at the real refresh rate; the stretch is
+  played again and saved frame by frame (a tour is checked against its saved video or object RAM). The dialog shows
+  the expected wait (capture and analysis) and the longest stretch the free memory allows; one minute is proposed.
+  Cancelling deletes the partial stretch and its animations.
+- **Animations** tab and activity bar view: cycles, actions, part cycles and one-shot animations found in the
+  stretch, each marked *Reliable* or *To check* with the reasons for doubt, played with the game's own timing
+  (pause, pose by pose, speed, zoom). "Only reliable" hides the doubtful ones. Animations that only repeat the poses
+  of a richer one, also mirrored, are dropped.
+- **Identify animation…**: click an object on a screenshot of the stretch, keep the steps you want and name the
+  animation (APNG, strip and JSON). **Export GIF…**, **Rename…** and **Delete** (to the Recycle Bin).
+- Sessions table: Animations column; the session animations are being taken from shows "In progress · NN%".
+- Automatic tour for two players (Metal Slug), so the second character is captured too.
+- Disk space check before and during captures: a capture stops cleanly when less than 2 GB would be left.
+- Metal Slug 2 as a Neo Geo draft: the palette is read from the bus when the driver does not expose it.
+
+### Changed
+
+- Sessions are stored compressed after each capture and read back as they are (format v2, `pysg pack-session` for
+  older sessions): a complete automatic tour takes tens of megabytes instead of gigabytes.
+- CPS-2 reports are short summaries: switching to a game with big reports takes a fraction of a second.
+- Sheets are split into pages by area as well as by height; variant rows have no empty cells.
+
+### Fixed
+
+- Sparse captures with phase 0 saved the wrong first frame.
+
 ## [0.1.0] - 2026-12-06
 
 First public edition.
@@ -46,4 +79,5 @@ First public edition.
 - Interface in English and Italian (gettext).
 - Website [arcadeology.dev](https://arcadeology.dev).
 
+[0.2.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.0
 [0.1.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.1.0

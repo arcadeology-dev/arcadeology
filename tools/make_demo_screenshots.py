@@ -39,11 +39,11 @@ DRAFTS = [
 ]
 # demo sessions of the selected game: (name, kind of capture, frames, size in bytes, levels reached)
 SESSIONS = [
-    ("gigawing_tour_sinnosuke", 121_600, 1_180_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
-    ("gigawing_tour_ruby", 118_900, 1_150_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
-    ("gigawing_tour_isha", 124_300, 1_210_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
-    ("gigawing_tour_stuck", 129_850, 1_260_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
-    ("gigawing_capture_20261130_211355", 12_000, 196_000_000, []),
+    ("gigawing_tour_sinnosuke", 121_600, 66_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
+    ("gigawing_tour_ruby", 118_900, 65_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
+    ("gigawing_tour_isha", 124_300, 64_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
+    ("gigawing_tour_stuck", 129_850, 68_000_000, [8, 1, 2, 3, 4, 5, 6, 7]),
+    ("gigawing_capture_20261130_211355", 12_000, 9_000_000, []),
 ]
 
 
