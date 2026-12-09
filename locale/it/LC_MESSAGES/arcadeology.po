@@ -35,6 +35,10 @@ msgstr "Un fotogramma è fatto di pezzi grandi staccati: forse due oggetti presi
 msgid "A recording or session named {name} already exists."
 msgstr "Esiste già una registrazione o sessione con nome {name}."
 
+#, python-brace-format
+msgid "A stretch whose animations are not in the output folder (never analysed there, or deleted). \"{button}\" takes a new stretch of the same game."
+msgstr "Un tratto le cui animazioni non sono nella cartella di output (mai analizzate lì, o eliminate). \"{button}\" cattura un nuovo tratto della stessa partita."
+
 msgid "About Arcadeology"
 msgstr "Informazioni su Arcadeology"
 
@@ -758,6 +762,9 @@ msgstr "Nessuno sheet pubblicato per questo gioco (usa \"{button}\")."
 #, python-brace-format
 msgid "No valid track in: {path}"
 msgstr "Nessuna traccia valida in: {path}"
+
+msgid "Not analysed"
+msgstr "Non analizzato"
 
 #, python-brace-format
 msgid "Not enough disk space on {drive}: free {free}, this job needs about {needed} and {reserve} must stay free."

@@ -109,6 +109,11 @@ def session_folder(session, output_root: Path) -> Path:
     return Path(output_root) / str(session.manifest.get("setname")) / "animations" / session.path.name
 
 
+def session_folder_for(output_root: Path, setname: str, session_name: str) -> Path:
+    """`session_folder` from names, without loading the session."""
+    return Path(output_root) / setname / "animations" / session_name
+
+
 def screen_size(session) -> tuple[int, int] | None:
     screen = session.manifest.get("screen") or {}
     return (int(screen["width"]), int(screen["height"])) if screen.get("width") else None

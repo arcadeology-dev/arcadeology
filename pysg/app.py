@@ -1701,6 +1701,14 @@ class MainWindow(QMainWindow):
         if not stretch_available(self._effective_profile(self.selected_game)):
             return "", ""
         if "_stretch_" in path.name:
+            from .animation_studio import load_proposals, session_folder_for
+
+            output = self.output_path.text().strip()
+            folder = session_folder_for(Path(output), self.selected_game or "", path.name) if output else None
+            if folder is None or load_proposals(folder) is None:
+                return tr("Not analysed"), tr("A stretch whose animations are not in the output folder (never "
+                                              "analysed there, or deleted). \"{button}\" takes a new stretch of the "
+                                              "same game.").format(button=tr("Extract animations…"))
             return tr("Extracted"), tr("Its animations are in the Animations tab; \"{button}\" takes another "
                                        "stretch of the same game.").format(button=tr("Extract animations…"))
         plan, reason = self._stretch_plan(path)
