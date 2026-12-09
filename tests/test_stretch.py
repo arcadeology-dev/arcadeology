@@ -155,3 +155,58 @@ class StretchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StretchEstimateTests(unittest.TestCase):
+    def test_wait_and_memory_limit_of_a_stretch(self):
+        from pysg import stretch_view as sv
+
+        capture, analysis = sv.stretch_seconds("cps2", 14000, 15199, 60.0)
+        self.assertEqual(analysis, 40)                       # 1,200 frames at 30 a second
+        self.assertEqual(capture, int(15199 / 60 / 4.5 + sv.START_SECONDS))
+        self.assertLess(sv.stretch_seconds("neogeo", 1, 1200, 60.0)[1], analysis)
+        self.assertIsNone(sv.max_stretch_frames(None))
+        self.assertEqual(sv.max_stretch_frames(500_000_000), 0)
+        self.assertEqual(sv.max_stretch_frames(3_600_000_000), 2_200_000_000 // sv.ANALYSIS_BYTES_PER_FRAME)
+        self.assertEqual(sv.duration_text(45), "45 s")
+        self.assertEqual(sv.duration_text(750), "12 min 30 s")
+        self.assertEqual(sv.duration_text(3900), "1 h 05 min")
+
+    def test_the_dialog_refuses_a_stretch_too_long_for_the_memory(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from PySide6.QtWidgets import QApplication
+
+        from pysg.stretch_view import StretchDialog
+
+        QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder:
+            session = Path(folder)
+            (session / "manifest.json").write_text(json.dumps({"family": "cps2", "screen": {"refresh": 60.0}}))
+            (session / "frames.jsonl").write_text("")
+            dialog = StretchDialog(session, 100_000, 100_000, available_memory=2_000_000_000)
+            self.assertEqual(dialog.stretch(), (100_000 - 3600, 100_000))   # one minute at the end
+            self.assertTrue(dialog.ok_button.isEnabled())
+            dialog.first.setValue(1)                                         # the whole game
+            self.assertFalse(dialog.ok_button.isEnabled())
+
+    def test_a_cancelled_job_removes_only_what_is_inside_its_folder(self):
+        import tempfile
+        from pathlib import Path
+
+        from pysg.app import remove_partial
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "sessions"
+            partial = root / "game_stretch_1-100"
+            partial.mkdir(parents=True)
+            (partial / "share.bin").write_bytes(b"x")
+            outside = Path(folder) / "keep"
+            outside.mkdir()
+            self.assertFalse(remove_partial(root, outside))
+            self.assertFalse(remove_partial(root, root))
+            self.assertTrue(remove_partial(root, partial))
+            self.assertFalse(partial.exists())
+            self.assertTrue(outside.exists() and root.exists())

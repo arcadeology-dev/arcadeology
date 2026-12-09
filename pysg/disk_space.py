@@ -35,6 +35,27 @@ RECORDING_FRAMES = 60_000         # a recorded game, replayed and captured: ~17 
 AUDIO_DEFAULT_BYTES = 3 * GIB     # sound test without a track list yet (made by the automatic setup)
 
 
+def available_memory() -> int | None:
+    """Physical memory free now (bytes), None where it cannot be read (outside Windows)."""
+    import sys
+
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                    ("available", ctypes.c_ulonglong), ("total_page", ctypes.c_ulonglong),
+                    ("available_page", ctypes.c_ulonglong), ("total_virtual", ctypes.c_ulonglong),
+                    ("available_virtual", ctypes.c_ulonglong), ("available_extended", ctypes.c_ulonglong)]
+
+    status = MemoryStatus()
+    status.length = ctypes.sizeof(MemoryStatus)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return int(status.available)
+
+
 def free_bytes(path: Path) -> int:
     """Free bytes on the drive of `path` (the nearest folder that exists)."""
     path = Path(path).resolve()

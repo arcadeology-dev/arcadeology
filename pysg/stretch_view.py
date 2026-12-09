@@ -58,8 +58,14 @@ def nearest_shot(shots: list[int], frame: int) -> int | None:
     return min(shots, key=lambda shot: abs(shot - frame)) if shots else None
 
 
-REPLAY_SPEED = 7          # a game played again headless runs about 7 times faster than real time (mslug, 2026-12)
-BOOT_FRAMES = 600         # MAME start and the work after the capture, in frames of waiting
+# Times and memory of a stretch, measured 2026-12-09 (mslug2 4,873 frames, Giga Wing 1,201 frames, 19xx 601 frames)
+CAPTURE_SPEED = {"neogeo": 7.0, "cps2": 4.5}      # times real time: the game played again headless, dense capture
+ANALYSIS_FPS = {"neogeo": 135.0, "cps2": 30.0}    # frames a second: objects, animations found, pictures written
+START_SECONDS = 15                                 # MAME start, packing the session
+ANALYSIS_BYTES_PER_FRAME = 110_000                 # memory of the analysis (objects of every frame kept)
+ANALYSIS_BASE_BYTES = 400_000_000                  # graphics, session, Python
+MEMORY_MARGIN = 1_000_000_000                      # left to Windows and the app
+DEFAULT_SECONDS = 60                               # stretch first proposed
 
 
 FAMILY_REFRESH = {"neogeo": 59.185606, "cps2": 59.637405}   # Hz, for sessions captured before "refresh"
@@ -71,19 +77,58 @@ def seconds_text(frames: int, rate: float = FPS) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
+def _manifest(session: Path | None) -> dict:
+    try:
+        return json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def manifest_family(manifest: dict) -> str | None:
+    family = manifest.get("family")
+    if family is None and any(share.get("tag") == ":objram1" for share in manifest.get("frame_shares", [])):
+        family = "cps2"                     # CPS-2 sessions captured before the plugin wrote the family
+    return family
+
+
+def session_family(session: Path | None) -> str | None:
+    return manifest_family(_manifest(session))
+
+
 def session_refresh(session: Path | None) -> float:
     """The screen's refresh rate (Hz) the session was captured at: from its manifest, or its hardware family."""
-    try:
-        manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
+    manifest = _manifest(session)
+    if not manifest:
         return float(FPS)
     refresh = (manifest.get("screen") or {}).get("refresh")
     if isinstance(refresh, (int, float)) and refresh > 0:
         return float(refresh)
-    family = manifest.get("family")
-    if family is None and any(share.get("tag") == ":objram1" for share in manifest.get("frame_shares", [])):
-        family = "cps2"                     # CPS-2 sessions captured before the plugin wrote the family
-    return FAMILY_REFRESH.get(str(family), float(FPS))
+    return FAMILY_REFRESH.get(str(manifest_family(manifest)), float(FPS))
+
+
+def stretch_seconds(family: str | None, first: int, last: int, rate: float) -> tuple[int, int]:
+    """Expected seconds of (capture, analysis) of the stretch first..last: the game is played again from the start."""
+    capture = last / rate / CAPTURE_SPEED.get(str(family), CAPTURE_SPEED["cps2"]) + START_SECONDS
+    analysis = (last - first + 1) / ANALYSIS_FPS.get(str(family), ANALYSIS_FPS["cps2"])
+    return int(capture), int(analysis)
+
+
+def max_stretch_frames(available: int | None) -> int | None:
+    """The longest stretch the analysis can hold in the memory free now; None when it is not known."""
+    if available is None:
+        return None
+    return max(0, (available - MEMORY_MARGIN - ANALYSIS_BASE_BYTES) // ANALYSIS_BYTES_PER_FRAME)
+
+
+def duration_text(seconds: int) -> str:
+    """1 h 05 min, 12 min 30 s, 45 s."""
+    hours, rest = divmod(max(0, int(seconds)), 3600)
+    minutes, seconds = divmod(rest, 60)
+    if hours:
+        return tr("{h} h {m:02d} min").format(h=hours, m=minutes)
+    if minutes:
+        return tr("{m} min {s:02d} s").format(m=minutes, s=seconds)
+    return tr("{s} s").format(s=seconds)
 
 
 def timecode(frame: int, rate: float) -> str:
@@ -290,7 +335,7 @@ class StretchDialog(QDialog):
     """First and last frame of the stretch to capture densely; `bytes_per_frame` gives the size estimate."""
 
     def __init__(self, session: Path, frames: int, bytes_per_frame: int, parent=None, first: int = 0,
-                 length: int = 1800):
+                 length: int | None = None, available_memory: int | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("Extract animations"))
         self.session, self.bytes_per_frame = session, bytes_per_frame
@@ -304,6 +349,12 @@ class StretchDialog(QDialog):
         intro.setWordWrap(True)
         layout.addWidget(intro)
         self.rate = session_refresh(session)
+        self.family = session_family(session)
+        self.max_frames = max_stretch_frames(available_memory)
+        if length is None:
+            length = int(DEFAULT_SECONDS * self.rate)
+            if self.max_frames:
+                length = min(length, self.max_frames)
         self.first = TimecodeBox(self.rate)
         self.last = TimecodeBox(self.rate)
         for box in (self.first, self.last):
@@ -366,16 +417,24 @@ class StretchDialog(QDialog):
         self._preview(self.first_preview, first)
         self._preview(self.last_preview, last)
         length = last - first + 1
-        valid = length > 1
-        self.ok_button.setEnabled(valid)
-        if not valid:
+        if length <= 1:
+            self.ok_button.setEnabled(False)
             self.summary.setText(tr("The last frame must come after the first."))
             return
-        self.summary.setText(tr("Length {time} ({frames} frames) · about {size} MB · wait about {wait} (the game "
-                                "is played again up to the end of the stretch)").format(
+        capture, analysis = stretch_seconds(self.family, first, last, self.rate)
+        text = tr("Length {time} ({frames} frames) · about {size} MB · wait about {wait}: capture {capture} (the game "
+                  "is played again up to the end of the stretch), animations {analysis}").format(
             frames=length, time=seconds_text(length, self.rate),
-            size=max(1, length * self.bytes_per_frame // 1_000_000),
-            wait=seconds_text(int(last / REPLAY_SPEED) + BOOT_FRAMES, self.rate)))
+            size=max(1, length * self.bytes_per_frame // 1_000_000), wait=duration_text(capture + analysis),
+            capture=duration_text(capture), analysis=duration_text(analysis))
+        too_long = self.max_frames is not None and length > self.max_frames
+        self.ok_button.setEnabled(not too_long)
+        if too_long:
+            text += "\n" + tr("Too long for the memory free now: at most {time} ({frames} frames). Choose a shorter "
+                              "stretch (a boss, a kind of enemy) or close other programs.").format(
+                time=seconds_text(self.max_frames, self.rate), frames=self.max_frames)
+        self.summary.setStyleSheet("color: #e5484d;" if too_long else "")
+        self.summary.setText(text)
 
     def stretch(self) -> tuple[int, int]:
         return self.first.value(), self.last.value()

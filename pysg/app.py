@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -239,6 +240,28 @@ def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
     merged = merge_profile(hardware["app_profile"], profile)
     merged.setdefault("hardware_profile", hardware["id"])
     return resolve_tour_template(merged, hardware)
+
+
+def remove_partial(root: Path, path: Path, log: Callable[[str], None] | None = None, attempts: int = 10) -> bool:
+    """Deletes a folder a cancelled job left half made, only inside `root` (MAME may hold its files a moment after
+    being closed: a few tries). True if it is gone."""
+    try:
+        path, root = Path(path).resolve(), Path(root).resolve()
+    except OSError:
+        return False
+    if path == root or root not in path.parents:
+        return False
+    for attempt in range(attempts):
+        if not path.exists():
+            if log and attempt:
+                log(tr("Deleted: {path}").format(path=path))
+            return True
+        shutil.rmtree(path, ignore_errors=True)
+        if path.exists():
+            time.sleep(0.3)
+    if log:
+        log(tr("Could not delete {path}: delete it by hand.").format(path=path))
+    return not path.exists()
 
 
 def stretch_available(profile: dict | None) -> bool:
@@ -2494,6 +2517,8 @@ class MainWindow(QMainWindow):
         answer = QMessageBox.question(
             self,
             tr("Cancel task"),
+            tr("Stop the running task? MAME will be closed and the files made so far will be deleted.")
+            if getattr(self, "_job_cleanup", None) else
             tr("Stop the running task? MAME will be closed and the partial session will stay in the table."),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
@@ -2683,7 +2708,8 @@ class MainWindow(QMainWindow):
         from .stretch_view import StretchDialog
 
         per_frame = disk_space.capture_bytes(profile, 1000, share_every=1, shot_every=0) // 1000
-        dialog = StretchDialog(source, session_frame_count(source), per_frame, self)
+        dialog = StretchDialog(source, session_frame_count(source), per_frame, self,
+                               available_memory=disk_space.available_memory())
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         first, last = dialog.stretch()
@@ -2739,7 +2765,14 @@ class MainWindow(QMainWindow):
             return name
 
         self.pending_session = name
-        self._start_job(tr("Animations from {session}").format(session=source.name), operation, result_view="animations")
+        animations = Path(output) / game / "animations" / name
+
+        def cleanup() -> None:              # cancelled: nothing half made stays behind
+            remove_partial(ROOT / "sessions", session, self._log)
+            remove_partial(Path(output), animations, self._log)
+
+        self._start_job(tr("Animations from {session}").format(session=source.name), operation, result_view="animations",
+                        on_cancel=cleanup)
 
     def new_animation(self, session_name: str) -> None:
         """Guided animation: a click on an object of the stretch, its poses followed in the child process
@@ -2971,10 +3004,13 @@ class MainWindow(QMainWindow):
         operation: Operation,
         cancellable: bool = True,
         result_view: str | None = None,
+        on_cancel: Callable[[], None] | None = None,
     ) -> None:
-        """result_view: the result tab shown when the job completes (e.g. "sprites" after the sheets)."""
+        """result_view: the result tab shown when the job completes (e.g. "sprites" after the sheets); on_cancel: run
+        after a cancelled job has stopped (its processes closed), to remove what it left half made."""
         if self.worker is not None:
             return
+        self._job_cleanup = on_cancel
         self._job_result_view = result_view
         self._save_settings()
         self._job_title = title
@@ -3112,6 +3148,9 @@ class MainWindow(QMainWindow):
     def _job_finished(self) -> None:
         self.stop_preview()
         worker = self.worker
+        cleanup, self._job_cleanup = getattr(self, "_job_cleanup", None), None
+        if worker is not None and worker.cancel_requested.is_set() and cleanup is not None:
+            cleanup()
         if worker is not None and worker.cancel_requested.is_set() and not self._close_requested:
             self._log(tr("Task cancelled."))
             set_status_state(self.statusBar(), "")

@@ -273,6 +273,10 @@ msgstr "Per configurare l'audio {family} serve la cartella di BridgeM1 (con m1.x
 msgid "Continue"
 msgstr "Continua"
 
+#, python-brace-format
+msgid "Could not delete {path}: delete it by hand."
+msgstr "Impossibile eliminare {path}: eliminalo a mano."
+
 msgid "Create draft profile"
 msgstr "Crea profilo bozza"
 
@@ -299,6 +303,10 @@ msgstr "Elimina sessioni selezionate…"
 
 msgid "Delete sessions"
 msgstr "Elimina sessioni"
+
+#, python-brace-format
+msgid "Deleted: {path}"
+msgstr "Eliminato: {path}"
 
 msgid "Demo"
 msgstr "Demo"
@@ -583,8 +591,8 @@ msgid "Length of the demo capture (about 60 frames per second of play)"
 msgstr "Durata della cattura demo (circa 60 frame al secondo di gioco)"
 
 #, python-brace-format
-msgid "Length {time} ({frames} frames) · about {size} MB · wait about {wait} (the game is played again up to the end of the stretch)"
-msgstr "Durata {time} ({frames} frame) · circa {size} MB · attesa circa {wait} (la partita viene rigiocata fino alla fine del tratto)"
+msgid "Length {time} ({frames} frames) · about {size} MB · wait about {wait}: capture {capture} (the game is played again up to the end of the stretch), animations {analysis}"
+msgstr "Durata {time} ({frames} frame) · circa {size} MB · attesa circa {wait}: cattura {capture} (la partita viene rigiocata fino alla fine del tratto), animazioni {analysis}"
 
 #, python-brace-format
 msgid "Level {level}"
@@ -1128,6 +1136,9 @@ msgstr "Passo {n}: fotogramma {pose}, {frames} frame dal frame {first}"
 msgid "Stop"
 msgstr "Stop"
 
+msgid "Stop the running task? MAME will be closed and the files made so far will be deleted."
+msgstr "Fermare l'attività in corso? MAME verrà chiuso e i file prodotti finora verranno eliminati."
+
 msgid "Stop the running task? MAME will be closed and the partial session will stay in the table."
 msgstr "Interrompere l'attività in corso? MAME verrà chiuso e la sessione parziale resterà nella tabella."
 
@@ -1288,6 +1299,10 @@ msgstr "Da verificare"
 
 msgid "To:"
 msgstr "A:"
+
+#, python-brace-format
+msgid "Too long for the memory free now: at most {time} ({frames} frames). Choose a shorter stretch (a boss, a kind of enemy) or close other programs."
+msgstr "Troppo lungo per la memoria libera ora: al massimo {time} ({frames} frame). Scegli un tratto più breve (un boss, un tipo di nemico) o chiudi altri programmi."
 
 #, python-brace-format
 msgid "Total: {before} -> {after}"
@@ -1678,8 +1693,16 @@ msgid "{game}: no folder in local/ or games/"
 msgstr "{game}: nessuna cartella in local/ o games/"
 
 #, python-brace-format
+msgid "{h} h {m:02d} min"
+msgstr "{h} h {m:02d} min"
+
+#, python-brace-format
 msgid "{key} statistics missing in {report}"
 msgstr "Statistiche {key} mancanti in {report}"
+
+#, python-brace-format
+msgid "{m} min {s:02d} s"
+msgstr "{m} min {s:02d} s"
 
 #, python-brace-format
 msgid "{name}: already compressed"
@@ -1802,6 +1825,10 @@ msgstr "{steps} passi ({poses} fotogrammi diversi) in ordine di tempo, ciascuno 
 #, python-brace-format
 msgid "{steps} steps, {frames} frames"
 msgstr "{steps} passi, {frames} frame"
+
+#, python-brace-format
+msgid "{s} s"
+msgstr "{s} s"
 
 #, python-brace-format
 msgid ""
