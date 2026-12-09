@@ -1724,6 +1724,10 @@ msgid "{report} does not include the sessions: {names}"
 msgstr "{report} non include le sessioni: {names}"
 
 #, python-brace-format
+msgid "{session}: CPS-2 data missing {items}; capture with the updated plugin"
+msgstr "{session}: mancano i dati CPS-2 {items}; ricattura con il plugin aggiornato"
+
+#, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr "{session}: mancano i dati Neo Geo {items}; cattura con il plugin aggiornato"
 
@@ -1734,6 +1738,10 @@ msgstr "{session}: scena Neo Geo {percent}% su {shots} schermate"
 #, python-brace-format
 msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
 msgstr "{session}: le animazioni richiedono la VRAM di ogni frame (cattura con -ShareEvery 1)"
+
+#, python-brace-format
+msgid "{session}: animations need the object RAM of every frame (capture with -ShareEvery 1)"
+msgstr "{session}: le animazioni richiedono l'Object RAM di ogni frame (cattura con -ShareEvery 1)"
 
 #, python-brace-format
 msgid "{session}: the session contains no object RAM frames"

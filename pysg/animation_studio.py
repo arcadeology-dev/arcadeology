@@ -10,7 +10,7 @@ Output of a session, all in <root>/<set>/animations/<session>/:
     proposals/   (replaced at each run) <kind>/NNN.png, sheet_<kind>.png, report.json
     tracks/<frame>_<x>_<y>/   pose_NNN.png, track.json
     custom/      <name>.png (animated), <name>_strip.png, <name>.json
-Only Neo Geo sessions for now (the objects come from `neogeo_animations.NeoGeoObjects`).
+Neo Geo and CPS-2 sessions (the objects come from `neogeo_animations` / `cps2_animations`).
 """
 from __future__ import annotations
 
@@ -34,23 +34,29 @@ DEFAULT_FPS = 60.0
 REPLAY_MAX_DIFFERING = 0.1     # share of compared frames allowed to differ (a few transient bytes were seen)
 
 
-def replay_differences(original: Path, copy: Path, tag: str = "videoram") -> tuple[int, list[int], int | None]:
+def replay_differences(original: Path, copy: Path) -> tuple[int, list[int], int | None]:
     """Compares a session played again (a stretch of an automatic tour) with the original on the frames both
-    saved: their video RAM. Returns how many frames were compared, the frame indexes that differ and the last frame
-    index compared."""
+    saved: their sprites (Neo Geo video RAM, CPS-2 object RAM). Returns how many frames were compared, the frame
+    indexes that differ and the last frame index compared."""
+    from .boards import capcom_cps2 as cps2
     from .session import Session, share_has_frame
 
     first = Session.load(original)
     second = Session.load(copy)
-    if not (first.has_item(tag) and second.has_item(tag)):
+    pairs = []
+    for tag in cps2.OBJECT_RAM_SHARES:
+        if first.has_share(tag) and second.has_share(tag):
+            pairs.append((first.share_frames(tag), second.share_frames(tag)))
+    if not pairs and first.has_item("videoram") and second.has_item("videoram"):
+        pairs.append((first.item_frames("videoram"), second.item_frames("videoram")))
+    if not pairs:
         return 0, [], None
-    a, b = first.item_frames(tag), second.item_frames(tag)
     compared, differing, last = 0, [], None
-    for index in range(min(len(a), len(b))):
-        if share_has_frame(a, index) and share_has_frame(b, index):
+    for index in range(min(min(len(a), len(b)) for a, b in pairs)):
+        if all(share_has_frame(a, index) and share_has_frame(b, index) for a, b in pairs):
             compared += 1
             last = index
-            if not np.array_equal(np.asarray(a[index]), np.asarray(b[index])):
+            if any(not np.array_equal(np.asarray(a[index]), np.asarray(b[index])) for a, b in pairs):
                 differing.append(index)
     return compared, differing, last
 
@@ -64,9 +70,19 @@ def same_game(compared: int, differing: list[int], last_compared: int | None) ->
 
 
 def require_dense(session) -> None:
-    """Animations need the sprites of every frame: a stretch captured with -ShareEvery 1, Neo Geo."""
+    """Animations need the sprites of every frame: a stretch captured with -ShareEvery 1 (Neo Geo or CPS-2)."""
+    from . import cps2_animations as cps2a
     from .boards import snk_neogeo as ng
 
+    if cps2a.is_cps2_session(session):
+        missing = cps2a.missing_data(session)
+        if missing:
+            raise SystemExit(tr("{session}: CPS-2 data missing {items}; capture with the updated plugin").format(
+                session=session.path, items=', '.join(missing)))
+        if not cps2a.dense(session):
+            raise SystemExit(tr("{session}: animations need the object RAM of every frame (capture with "
+                                "-ShareEvery 1)").format(session=session.path))
+        return
     missing = [tag for tag in ng.SESSION_ITEMS if not session.has_item(tag)]
     if missing:
         raise SystemExit(tr("{session}: Neo Geo data missing {items}; capture with the updated plugin").format(
@@ -75,6 +91,18 @@ def require_dense(session) -> None:
     if video.get("every", 1) != 1:
         raise SystemExit(tr("{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)")
                          .format(session=session.path))
+
+
+def session_objects(session):
+    """The objects of a dense session (checked), for its hardware family."""
+    require_dense(session)
+    from . import cps2_animations as cps2a
+
+    if cps2a.is_cps2_session(session):
+        return cps2a.Cps2Objects(session)
+    from .neogeo_animations import NeoGeoObjects
+
+    return NeoGeoObjects(session)
 
 
 def session_folder(session, output_root: Path) -> Path:
@@ -132,10 +160,7 @@ def find_proposals(session, output_root: Path, scale: int = 2, fps: float = DEFA
                    min_count: int = 1) -> dict[str, int]:
     """The animations found automatically in a dense session, written to <session folder>/proposals (replaced).
     Returns how many of each kind."""
-    from .neogeo_animations import NeoGeoObjects
-
-    require_dense(session)
-    objects = NeoGeoObjects(session)
+    objects = session_objects(session)
     label = tr("Animations · {session}: frames").format(session=session.path.name)
     results = anim.collect(objects.collect(label=label), screen_size(session))
     found: dict[str, dict] = {kind: {} for kind in KINDS}
@@ -232,15 +257,13 @@ def track_poses(session, frame: int, x: int, y: int, output_root: Path) -> Path:
     """Follow the object under (x, y) on `frame` (frame number as in the screenshots, from 1) and write its poses:
     <session folder>/tracks/<frame>_<x>_<y>/pose_NNN.png (one per distinct picture, unscaled) and track.json with
     the runs [{pose, frames, first}] in time order. Returns the track.json path."""
-    from .neogeo_animations import NeoGeoObjects
-
-    require_dense(session)
-    objects = NeoGeoObjects(session)
+    objects = session_objects(session)
     label = tr("Animations · {session}: frames").format(session=session.path.name)
     frames = objects.collect(label=label)
-    # screenshot of frame N = sprites of frame index N - 1 (index = N - 1 is frame N; the plugin shows the VRAM
-    # read at the end of the frame before)
-    index = frame - 2
+    # frame N is index N - 1; its screenshot shows the sprites of `shot_lag` frames before (Neo Geo: the VRAM read
+    # at the end of the frame before; CPS-2: the object RAM of two frames before)
+    shown = 1 + objects.shot_lag
+    index = frame - shown
     track = anim.picked_track(frames, index, x, y)
     if not track:
         raise SystemExit(tr("No object at {x},{y} on frame {frame}").format(x=x, y=y, frame=frame))
@@ -262,7 +285,7 @@ def track_poses(session, frame: int, x: int, y: int, output_root: Path) -> Path:
             Image.fromarray(argb_to_rgba(image), "RGBA").save(folder / name)
             pose_list.append({"file": name, "width": int(image.shape[1]), "height": int(image.shape[0])})
         box = items[first]
-        runs.append({"pose": poses[key], "frames": count, "first": first + 2, "x": box.x, "y": box.y,
+        runs.append({"pose": poses[key], "frames": count, "first": first + shown, "x": box.x, "y": box.y,
                      "w": box.w, "h": box.h})
     data = {"setname": session.manifest.get("setname"), "session": session.path.name, "frame": frame, "x": x, "y": y,
             "screen": screen_size(session), "poses": pose_list, "runs": runs}

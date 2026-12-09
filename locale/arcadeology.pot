@@ -52,7 +52,7 @@ msgid "grouped and variant sheets copied to {folder}"
 msgstr ""
 
 #: pysg/__main__.py:2158
-#: pysg/animation_studio.py:72
+#: pysg/animation_studio.py:88
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr ""
@@ -231,26 +231,36 @@ msgstr ""
 msgid "Validation {session}: screenshots"
 msgstr ""
 
-#: pysg/animation_studio.py:139
-#: pysg/animation_studio.py:239
+#: pysg/animation_studio.py:164
+#: pysg/animation_studio.py:261
 #, python-brace-format
 msgid "Animations · {session}: frames"
 msgstr ""
 
-#: pysg/animation_studio.py:246
+#: pysg/animation_studio.py:269
 #, python-brace-format
 msgid "No object at {x},{y} on frame {frame}"
 msgstr ""
 
-#: pysg/animation_studio.py:296
+#: pysg/animation_studio.py:319
 msgid "No pose chosen"
 msgstr ""
 
-#: pysg/animation_studio.py:338
+#: pysg/animation_studio.py:361
 msgid "No frames to save"
 msgstr ""
 
-#: pysg/animation_studio.py:76
+#: pysg/animation_studio.py:80
+#, python-brace-format
+msgid "{session}: CPS-2 data missing {items}; capture with the updated plugin"
+msgstr ""
+
+#: pysg/animation_studio.py:83
+#, python-brace-format
+msgid "{session}: animations need the object RAM of every frame (capture with -ShareEvery 1)"
+msgstr ""
+
+#: pysg/animation_studio.py:92
 #, python-brace-format
 msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
 msgstr ""
@@ -488,7 +498,7 @@ msgid "Similar animations (mirrored, from another pose) counted as one."
 msgstr ""
 
 #: pysg/animation_view.py:476
-#: pysg/stretch_view.py:348
+#: pysg/stretch_view.py:351
 msgid "(no screenshot)"
 msgstr ""
 
@@ -676,7 +686,7 @@ msgid "Waiting for the first picture…"
 msgstr ""
 
 #: pysg/app.py:1345
-#: pysg/stretch_view.py:114
+#: pysg/stretch_view.py:117
 #, python-brace-format
 msgid "Frame {frame}"
 msgstr ""
@@ -1360,7 +1370,7 @@ msgstr ""
 #: pysg/app.py:2690
 #: pysg/app.py:2681
 #: pysg/app.py:2702
-#: pysg/stretch_view.py:292
+#: pysg/stretch_view.py:295
 msgid "Extract animations"
 msgstr ""
 
@@ -1835,7 +1845,7 @@ msgid "Length of the demo capture (about 60 frames per second of play)"
 msgstr ""
 
 #: pysg/app.py:979
-#: pysg/stretch_view.py:337
+#: pysg/stretch_view.py:340
 msgid "Extract"
 msgstr ""
 
@@ -2436,32 +2446,32 @@ msgstr ""
 msgid "effects: {scanned} codes scanned, {sounding} make a sound, {unique} unique; {groups}"
 msgstr ""
 
-#: pysg/stretch_view.py:164
+#: pysg/stretch_view.py:167
 msgid "Drag the yellow handles to choose the first and the last frame, the inside to move the whole stretch."
 msgstr ""
 
-#: pysg/stretch_view.py:296
+#: pysg/stretch_view.py:299
 msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
 msgstr ""
 
-#: pysg/stretch_view.py:317
+#: pysg/stretch_view.py:320
 msgid "From:"
 msgstr ""
 
-#: pysg/stretch_view.py:320
+#: pysg/stretch_view.py:323
 msgid "To:"
 msgstr ""
 
-#: pysg/stretch_view.py:351
+#: pysg/stretch_view.py:354
 #, python-brace-format
 msgid "Screenshot at {time} (frame {frame})"
 msgstr ""
 
-#: pysg/stretch_view.py:369
+#: pysg/stretch_view.py:372
 msgid "The last frame must come after the first."
 msgstr ""
 
-#: pysg/stretch_view.py:371
+#: pysg/stretch_view.py:374
 #, python-brace-format
 msgid "Length {time} ({frames} frames) · about {size} MB · wait about {wait} (the game is played again up to the end of the stretch)"
 msgstr ""

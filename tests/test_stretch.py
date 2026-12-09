@@ -8,7 +8,7 @@ class StretchTests(unittest.TestCase):
         from pysg import app
 
         self.assertTrue(app.stretch_available({"graphics": "neogeo"}))
-        self.assertFalse(app.stretch_available({"graphics": "cps2"}))
+        self.assertTrue(app.stretch_available({"graphics": "cps2"}))
         self.assertFalse(app.stretch_available(None))
 
     def test_a_stretch_comes_from_its_recorded_game(self):
@@ -81,8 +81,15 @@ class StretchTests(unittest.TestCase):
 
         def fake(frames):
             loaded = mock.Mock()
+            loaded.has_share.return_value = False
             loaded.has_item.return_value = True
             loaded.item_frames.return_value = Frames(frames)
+            return loaded
+
+        def fake_cps2(bank1, bank2):
+            loaded = mock.Mock()
+            loaded.has_share.return_value = True
+            loaded.share_frames.side_effect = lambda tag: Frames(bank1 if tag == ":objram1" else bank2)
             return loaded
 
         same, other = np.zeros(4, dtype=np.uint8), np.ones(4, dtype=np.uint8)
@@ -94,6 +101,9 @@ class StretchTests(unittest.TestCase):
                 return animation_studio.replay_differences(Path("a"), Path("b"))
 
         self.assertEqual(compare(original, copy), (3, [2], 5))
+        # CPS-2: both object RAM banks compared
+        self.assertEqual(compare(fake_cps2([same, same, same], [same, same, same]),
+                                 fake_cps2([same, same, same], [same, other, same])), (3, [1], 2))
 
     def test_same_game_when_the_frames_match_up_to_the_end(self):
         from pysg.animation_studio import same_game

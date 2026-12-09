@@ -80,7 +80,10 @@ def session_refresh(session: Path | None) -> float:
     refresh = (manifest.get("screen") or {}).get("refresh")
     if isinstance(refresh, (int, float)) and refresh > 0:
         return float(refresh)
-    return FAMILY_REFRESH.get(str(manifest.get("family")), float(FPS))
+    family = manifest.get("family")
+    if family is None and any(share.get("tag") == ":objram1" for share in manifest.get("frame_shares", [])):
+        family = "cps2"                     # CPS-2 sessions captured before the plugin wrote the family
+    return FAMILY_REFRESH.get(str(family), float(FPS))
 
 
 def timecode(frame: int, rate: float) -> str:

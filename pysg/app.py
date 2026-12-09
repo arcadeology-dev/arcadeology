@@ -242,8 +242,8 @@ def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
 
 
 def stretch_available(profile: dict | None) -> bool:
-    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo only)."""
-    return bool(profile) and profile.get("graphics") == "neogeo"
+    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo, CPS-2)."""
+    return bool(profile) and profile.get("graphics") in ("neogeo", "cps2")
 
 
 def stretch_origin(session: Path) -> Path:

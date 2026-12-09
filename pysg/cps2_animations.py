@@ -1,0 +1,183 @@
+"""CPS-2: the objects of every frame of a dense capture (object RAM saved at every frame) as `animations.Item`s.
+
+Same interface as `neogeo_animations.NeoGeoObjects`. A CPS-2 object RAM entry is a block of 16x16 tiles with one
+colour group; a character is drawn with several entries (body, wings, shadow...). An entity is the union of the
+entries that share a colour group and whose boxes touch, or that have the same box (layers); its parts are its entries, each with its place relative
+to the entity's feet. The object RAM of a frame is drawn two frames later (`SPRITE_LAG_FRAMES`, validated at 100%
+on 19xx and Giga Wing): the palette of a pose is the one of the frame it is shown on.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from . import render
+from .animations import Item
+from .boards import capcom_cps2 as cps2
+from .progress import ProgressReporter
+
+TOUCH_GAP = 2              # pixels between two entries of one entity
+WRAP = 0x400               # sprite coordinates are 10 bits
+SHOT_LAG = cps2.SPRITE_LAG_FRAMES
+
+SESSION_SHARES = (*cps2.OBJECT_RAM_SHARES, ":output")
+
+
+def is_cps2_session(session) -> bool:
+    return all(session.has_share(tag) for tag in cps2.OBJECT_RAM_SHARES)
+
+
+def missing_data(session) -> list[str]:
+    """What a CPS-2 session lacks for animations (empty = nothing)."""
+    missing = [tag for tag in SESSION_SHARES if not session.has_share(tag)]
+    try:
+        session.watch(*cps2.OBJECT_RAM_BANK_WATCH)
+    except KeyError:
+        missing.append("object RAM bank")
+    return missing
+
+
+def dense(session) -> bool:
+    """The object RAM saved at every frame (a stretch captured with -ShareEvery 1)."""
+    shares = {share["tag"]: share for share in session.manifest.get("frame_shares", [])}
+    return all(shares.get(tag, {}).get("every", 1) == 1 for tag in cps2.OBJECT_RAM_SHARES)
+
+
+class Cps2Objects:
+    """Objects of a dense CPS-2 session, frame by frame; `layouts[pattern]` renders a pattern."""
+
+    shot_lag = SHOT_LAG     # a screenshot of frame index i shows the objects of index i - shot_lag
+
+    def __init__(self, session):
+        self.session = session
+        self.tiles = cps2.decode(session.region(cps2.GFX_REGION), cps2.SPRITE_LAYOUT)
+        self._empty: dict[int, bool] = {}
+        self.object_rams = [session.share_frames(tag) for tag in cps2.OBJECT_RAM_SHARES]
+        self.output = session.share_frames(":output")
+        self.bank = session.watch(*cps2.OBJECT_RAM_BANK_WATCH)
+        screen = session.manifest["screen"]
+        self.width, self.height = int(screen["width"]), int(screen["height"])
+        self.layouts: list[tuple] = []
+        self._ids: dict[tuple, int] = {}
+
+    def _bank_ram(self, index: int):
+        if index >= len(self.bank):
+            return None
+        from .session import share_has_frame
+
+        ram = self.object_rams[cps2.decode_object_ram_bank(self.bank[index])]
+        return ram if index < len(ram) and share_has_frame(ram, index) else None
+
+    def indexes(self) -> list[int]:
+        count = min(self.session.nframes, len(self.bank), len(self.output))
+        return [index for index in range(count) if self._bank_ram(index) is not None]
+
+    def pattern(self, layout: tuple) -> int:
+        pattern = self._ids.get(layout)
+        if pattern is None:
+            pattern = self._ids[layout] = len(self.layouts)
+            self.layouts.append(layout)
+        return pattern
+
+    def empty(self, code: int) -> bool:
+        code %= len(self.tiles)
+        value = self._empty.get(code)
+        if value is None:
+            value = self._empty[code] = bool((self.tiles[code] == cps2.TRANSPARENT).all())
+        return value
+
+    def entries(self, index: int) -> list[tuple[int, bool, bool, tuple]]:
+        """The visible entries of frame `index`, in object RAM order (later ones on top): (colour group, flip x,
+        flip y, ((code, x, y), ...)) with signed screen coordinates; empty and off-screen tiles left out."""
+        ram = self._bank_ram(index)
+        if ram is None:
+            return []
+        # MAME reads the output registers (sprite offsets) when the frame is drawn: one frame after the object RAM
+        registers = self.output[min(index + 1, len(self.output) - 1)]
+        result = []
+        for sprite in cps2.iter_sprite_objects(np.asarray(ram[index]), np.asarray(registers)):
+            tiles = []
+            for code, x, y in cps2.sprite_tile_positions(sprite):
+                x = x - WRAP if x >= WRAP // 2 else x
+                y = y - WRAP if y >= WRAP // 2 else y
+                if -16 < x < self.width and -16 < y < self.height and not self.empty(code):
+                    tiles.append((code % len(self.tiles), x, y))
+            if tiles:
+                result.append((sprite.color_group, sprite.flip_x, sprite.flip_y, tuple(tiles)))
+        return result
+
+    def collect(self, first: int = 0, last: int | None = None, label: str = "") -> list[tuple[int, list[Item]]]:
+        indexes = [index for index in self.indexes() if index >= first and (last is None or index <= last)]
+        progress = ProgressReporter(len(indexes), label)
+        result = []
+        for index in indexes:
+            progress.advance()
+            entries = self.entries(index)
+            result.append((index, [self._item(group) for group in entities(entries)]))
+        return result
+
+    def _layout(self, group: list, x0: int, y0: int) -> tuple:
+        return tuple((color, flip_x, flip_y, tuple((code, x - x0, y - y0) for code, x, y in tiles))
+                     for color, flip_x, flip_y, tiles in group)
+
+    def _item(self, group: list) -> Item:
+        x0, y0, x1, y1 = box(group)
+        parts = []
+        for entry in sorted(group, key=lambda e: box([e])[0]):
+            left, top, right, bottom = box([entry])
+            parts.append((self.pattern(self._layout([entry], left, top)), (left + right - x0 - x1) // 2, bottom - y1))
+        return Item(self.pattern(self._layout(group, x0, y0)), x0, y0, x1 - x0, y1 - y0,
+                    frozenset(entry[0] for entry in group), tuple(parts))
+
+    def palette(self, index: int) -> np.ndarray:
+        frames = self.session.frames
+        frame = frames[min(index + self.shot_lag, len(frames) - 1)]
+        return self.session.palettes[int(frame["pal"])]
+
+    def render(self, pattern: int, index: int) -> np.ndarray:
+        """(h, w) ARGB of a pattern with the palette of the frame it is shown on."""
+        layout = self.layouts[pattern]
+        palette = self.palette(index)
+        width = max(x + 16 for _, _, _, tiles in layout for _, x, _ in tiles)
+        height = max(y + 16 for _, _, _, tiles in layout for _, _, y in tiles)
+        image = np.zeros((height, width), np.uint32)
+        for color, flip_x, flip_y, tiles in layout:
+            pens = palette[color * cps2.COLOR_GRANULARITY:(color + 1) * cps2.COLOR_GRANULARITY]
+            for code, x, y in tiles:
+                render.blit(image, self.tiles[code], x, y, pens, cps2.TRANSPARENT, flip_x, flip_y)
+        return image
+
+
+def box(group: list) -> tuple[int, int, int, int]:
+    """(left, top, right, bottom) of entries."""
+    xs = [x for entry in group for _, x, _ in entry[3]]
+    ys = [y for entry in group for _, _, y in entry[3]]
+    return min(xs), min(ys), max(xs) + 16, max(ys) + 16
+
+
+def _touch(a: tuple, b: tuple) -> bool:
+    return (a[0] - TOUCH_GAP <= b[2] and b[0] - TOUCH_GAP <= a[2]
+            and a[1] - TOUCH_GAP <= b[3] and b[1] - TOUCH_GAP <= a[3])
+
+
+def entities(entries: list) -> list[list]:
+    """Entries with the same colour group whose boxes touch, or with the same box, joined (union-find), in object
+    RAM order."""
+    parent = list(range(len(entries)))
+    boxes = [box([entry]) for entry in entries]
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i, a in enumerate(entries):
+        for j in range(i + 1, len(entries)):
+            # same colour group and touching, or the same box (one sprite drawn in layers of two colour groups:
+            # Giga Wing's planes)
+            if (a[0] == entries[j][0] and _touch(boxes[i], boxes[j])) or boxes[i] == boxes[j]:
+                parent[find(i)] = find(j)
+    groups: dict[int, list] = {}
+    for i, entry in enumerate(entries):
+        groups.setdefault(find(i), []).append(entry)
+    return list(groups.values())

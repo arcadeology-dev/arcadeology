@@ -233,3 +233,17 @@ class GifTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Cps2EntityTests(unittest.TestCase):
+    def test_entries_join_by_colour_group_or_same_box(self):
+        from pysg.cps2_animations import box, entities
+
+        body = (3, False, False, ((10, 0, 0), (11, 16, 0)))
+        wing = (3, False, False, ((12, 33, 0),))            # same group, touching
+        layer = (4, False, False, ((20, 0, 0), (21, 16, 0)))   # other group, same box as the body
+        bullet = (4, False, False, ((30, 40, 0),))          # other group, touching the wing only
+        far = (3, False, False, ((40, 200, 100),))
+        groups = entities([body, wing, layer, bullet, far])
+        self.assertEqual(sorted(len(group) for group in groups), [1, 1, 3])
+        self.assertEqual(box([body]), (0, 0, 32, 16))

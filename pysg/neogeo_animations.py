@@ -25,6 +25,8 @@ PART_Y_SLACK = 2           # pixels a piece may stick out of the part it joins
 class NeoGeoObjects:
     """Objects of a dense session, frame by frame; `layouts[pattern]` renders a pattern."""
 
+    shot_lag = 1            # a screenshot of frame index i shows the VRAM of index i - 1
+
     def __init__(self, session):
         self.session = session
         self.graphics = ng.NeoGeoGraphics.from_regions(session.region)
