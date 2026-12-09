@@ -407,6 +407,7 @@ BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Animations"),
                    N_("Graphics")]
 ANIMATIONS_COLUMN = 6
+BUSY_COLOR = "#e0a800"          # the Animations cell of the session a job is working on
 SESSION_KINDS = (("_stretch_", N_("Animations")), ("_tour", N_("Automatic tour")), ("_play_", N_("Game")),
                  ("_capture_", N_("Demo")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
@@ -820,6 +821,9 @@ class MainWindow(QMainWindow):
         self.selected_game: str | None = None
         self.pending_session: str | None = None
         self.active_graphics_sessions: set[Path] = set()
+        self.active_animation_source: Path | None = None   # session a stretch is being taken from
+        self.active_animation_stretch: tuple[int, int] | None = None
+        self.active_animation_progress = ""
         self._close_requested = False
         self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(1040, 700)
@@ -1693,6 +1697,14 @@ class MainWindow(QMainWindow):
             item.setText(ANIMATIONS_COLUMN, text)
             if reason:
                 item.setToolTip(ANIMATIONS_COLUMN, reason)
+            busy = self.active_animation_source is not None and path == self.active_animation_source
+            font = item.font(ANIMATIONS_COLUMN)
+            font.setBold(busy)
+            item.setFont(ANIMATIONS_COLUMN, font)
+            if busy:
+                item.setForeground(ANIMATIONS_COLUMN, QColor(BUSY_COLOR))
+            else:
+                item.setData(ANIMATIONS_COLUMN, Qt.ItemDataRole.ForegroundRole, None)
         finally:
             self.sessions.blockSignals(blocked)
 
@@ -1700,6 +1712,13 @@ class MainWindow(QMainWindow):
         """(Animations column text, its tooltip): whether animations can be extracted from the session."""
         if not stretch_available(self._effective_profile(self.selected_game)):
             return "", ""
+        if self.active_animation_source is not None and path == self.active_animation_source:
+            first, last = self.active_animation_stretch or (0, 0)
+            text = tr("In progress")
+            if self.active_animation_progress:
+                text += f" · {self.active_animation_progress}"
+            return text, tr("Animations are being extracted from frames {first}-{last} of this session.").format(
+                first=first, last=last)
         if "_stretch_" in path.name:
             from .animation_studio import load_proposals, session_folder_for
 
@@ -2773,6 +2792,8 @@ class MainWindow(QMainWindow):
             return name
 
         self.pending_session = name
+        self.active_animation_source, self.active_animation_stretch = source, (first, last)
+        self.active_animation_progress = ""
         animations = Path(output) / game / "animations" / name
 
         def cleanup() -> None:              # cancelled: nothing half made stays behind
@@ -2789,13 +2810,13 @@ class MainWindow(QMainWindow):
             return
         session = ROOT / "sessions" / session_name
         if not (session / "manifest.json").is_file():
-            QMessageBox.warning(self, tr("New animation"),
+            QMessageBox.warning(self, tr("Identify animation"),
                                 tr("The session {name} is not in the sessions folder.").format(name=session_name))
             return
         try:
             output = self._output_directory()
         except ValueError as exc:
-            QMessageBox.warning(self, tr("New animation"), str(exc))
+            QMessageBox.warning(self, tr("Identify animation"), str(exc))
             return
         from .animation_view import PickObjectDialog
 
@@ -2816,14 +2837,14 @@ class MainWindow(QMainWindow):
                             "--output-root", str(output)], log, progress, process_tree_changed)
             return {"kind": "animation_track", "track": str(track)}
 
-        self._start_job(tr("New animation from {session}").format(session=session_name), operation,
+        self._start_job(tr("Identify animation in {session}").format(session=session_name), operation,
                         result_view="animations")
 
     def _open_track_dialog(self, track: Path) -> None:
         from .animation_view import TrackDialog
 
         if not track.is_file():
-            QMessageBox.warning(self, tr("New animation"), tr("No poses found: {path}").format(path=track))
+            QMessageBox.warning(self, tr("Identify animation"), tr("No poses found: {path}").format(path=track))
             return
         dialog = TrackDialog(track, self)
         if dialog.exec() == QDialog.DialogCode.Accepted and dialog.written:
@@ -3060,7 +3081,18 @@ class MainWindow(QMainWindow):
             self._phase_done = completed
             self.progress.setRange(0, total)
             self.progress.setValue(completed)
+        if self.active_animation_source is not None:
+            shown = f"{100 * completed // total}%" if total > 0 else ""
+            if shown != self.active_animation_progress:
+                self.active_animation_progress = shown
+                self._update_animation_row()
         self._update_job_status()
+
+    def _update_animation_row(self) -> None:
+        """The row of the session animations are being taken from: "In progress · NN%" in the Animations column."""
+        for item in self._session_items():
+            if Path(item.data(0, Qt.ItemDataRole.UserRole)) == self.active_animation_source:
+                self._update_session_item(item, self.active_animation_source)
 
     @staticmethod
     def _format_duration(seconds: float) -> str:
@@ -3155,6 +3187,12 @@ class MainWindow(QMainWindow):
 
     def _job_finished(self) -> None:
         self.stop_preview()
+        if self.active_animation_source is not None:
+            source, self.active_animation_source = self.active_animation_source, None
+            self.active_animation_stretch, self.active_animation_progress = None, ""
+            for item in self._session_items():
+                if Path(item.data(0, Qt.ItemDataRole.UserRole)) == source:
+                    self._update_session_item(item, source)
         worker = self.worker
         cleanup, self._job_cleanup = getattr(self, "_job_cleanup", None), None
         if worker is not None and worker.cancel_requested.is_set() and cleanup is not None:

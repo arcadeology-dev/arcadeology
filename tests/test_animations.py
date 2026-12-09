@@ -295,3 +295,63 @@ class StreamingTests(unittest.TestCase):
         track = anim.picked_track(source(), 10, 160, 20)
         self.assertEqual(track[0][1].palettes, frozenset((3,)))
         self.assertLess(read[-1], 60)
+
+
+class ProposalCleanupTests(unittest.TestCase):
+    @staticmethod
+    def pose(value, width=3, mirror=False):
+        image = np.zeros((4, width), np.uint32)
+        image[1:3, :] = 0xFF000000 | value
+        image[1, 0] = 0xFF00FF00          # not symmetric: a mirrored pose differs
+        return image[:, ::-1] if mirror else image
+
+    def entry(self, values, mirror=False):
+        return {"images": [self.pose(v, mirror=mirror) for v in values], "flags": set(), "count": 1}
+
+    def test_animations_inside_richer_ones_are_dropped_across_kinds(self):
+        from pysg import animation_studio as studio
+
+        found = {kind: {} for kind in studio.KINDS}
+        found["cycles"]["spin"] = self.entry([1, 2, 3, 4])
+        found["one_shots"]["spin_end"] = self.entry([3, 4, 1, 2])          # same pictures, another order
+        found["part_cycles"]["half"] = self.entry([2, 3], mirror=True)     # mirrored, inside the spin
+        found["actions"]["other"] = self.entry([5, 6, 7, 8])
+        studio.drop_contained(found)
+        self.assertEqual({kind: sorted(entries) for kind, entries in found.items() if entries},
+                         {"cycles": ["spin"], "actions": ["other"]})
+        self.assertIn(anim.FLAG_MERGED, found["cycles"]["spin"]["flags"])
+        self.assertNotIn(anim.FLAG_MERGED, found["actions"]["other"]["flags"])
+
+    def test_rename_and_delete(self):
+        import json
+
+        from pysg import animation_studio as studio
+
+        with TemporaryDirectory() as folder:
+            session = Path(folder) / "game_stretch_1-10"
+            custom = session / studio.CUSTOM
+            custom.mkdir(parents=True)
+            for suffix in (".png", "_strip.png"):
+                (custom / f"walk{suffix}").write_bytes(b"x")
+            (custom / "walk.json").write_text(json.dumps({"name": "walk"}))
+            renamed = studio.rename_animation(custom / "walk.png", "Ruby flying")
+            self.assertEqual(renamed.name, "Ruby_flying.png")
+            self.assertEqual(sorted(p.name for p in custom.iterdir()),
+                             ["Ruby_flying.json", "Ruby_flying.png", "Ruby_flying_strip.png"])
+            self.assertEqual(json.loads((custom / "Ruby_flying.json").read_text())["name"], "Ruby_flying")
+            (custom / "run.png").write_bytes(b"x")
+            with self.assertRaises(ValueError):
+                studio.rename_animation(custom / "run.png", "Ruby flying")
+            studio.delete_animation(renamed)
+            self.assertEqual([p.name for p in custom.iterdir()], ["run.png"])
+
+            proposals = session / studio.PROPOSALS
+            (proposals / "cycles").mkdir(parents=True)
+            (proposals / "cycles" / "001.png").write_bytes(b"x")
+            (proposals / "cycles" / "002.png").write_bytes(b"x")
+            report = {"cycles": [{"file": "cycles/001.png"}, {"file": "cycles/002.png"}]}
+            (proposals / studio.REPORT_FILE).write_text(json.dumps(report))
+            studio.rename_animation(proposals / "cycles" / "002.png", "Propeller")
+            studio.delete_animation(proposals / "cycles" / "001.png")
+            self.assertEqual(studio.load_proposals(session)["cycles"], [{"file": "cycles/002.png", "name": "Propeller"}])
+            self.assertFalse((proposals / "cycles" / "001.png").exists())

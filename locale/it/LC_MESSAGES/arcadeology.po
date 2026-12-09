@@ -50,6 +50,10 @@ msgid "Alternative BIOS check failed: {error}"
 msgstr "Controllo BIOS alternativi non riuscito: {error}"
 
 #, python-brace-format
+msgid "An animation named {name} exists."
+msgstr "Esiste già un'animazione chiamata {name}."
+
+#, python-brace-format
 msgid "An animation named {name} exists: replace it?"
 msgstr "Esiste già un'animazione di nome {name}: sostituirla?"
 
@@ -74,6 +78,10 @@ msgstr "Animazione salvata: {path}"
 
 msgid "Animations"
 msgstr "Animazioni"
+
+#, python-brace-format
+msgid "Animations are being extracted from frames {first}-{last} of this session."
+msgstr "Estrazione delle animazioni in corso dai frame {first}-{last} di questa sessione."
 
 #, python-brace-format
 msgid "Animations can be extracted: select the session and press \"{button}\"."
@@ -305,6 +313,12 @@ msgstr ""
 "Frecce = movimento · Ctrl sinistro = pulsante 1 · Alt sinistro = pulsante 2\n"
 "5 = inserisci moneta · 1 = Start."
 
+msgid "Delete"
+msgstr "Elimina"
+
+msgid "Delete animation"
+msgstr "Elimina animazione"
+
 msgid "Delete selected sessions…"
 msgstr "Elimina sessioni selezionate…"
 
@@ -467,6 +481,9 @@ msgstr "Genera sheet {family} (sperimentale)"
 msgid "Give the animation a name."
 msgstr "Dai un nome all'animazione."
 
+msgid "Gives the shown animation a name"
+msgstr "Dà un nome all'animazione mostrata"
+
 msgid "Graphics"
 msgstr "Grafica"
 
@@ -515,11 +532,24 @@ msgstr "Nasconde le proposte con un motivo di dubbio"
 msgid "I have read these terms and I accept them"
 msgstr "Ho letto queste condizioni e le accetto"
 
+msgid "Identify animation"
+msgstr "Identifica animazione"
+
+#, python-brace-format
+msgid "Identify animation in {session}"
+msgstr "Identifica animazione in {session}"
+
+msgid "Identify animation…"
+msgstr "Identifica animazione…"
+
 msgid "If the keys do not match, open the menu with Tab and check \"Input (this Machine)\"."
 msgstr "Se i tasti non corrispondono, apri il menu con Tab e controlla \"Input (this Machine)\"."
 
 msgid "If the space runs out the capture stops by itself and keeps what it saved. Start anyway?"
 msgstr "Se lo spazio finisce la cattura si ferma da sola e conserva quanto salvato. Avviare comunque?"
+
+msgid "In progress"
+msgstr "In corso"
 
 msgid "Interface language"
 msgstr "Lingua dell'interfaccia"
@@ -671,6 +701,13 @@ msgstr "Creata da te."
 msgid "Maybe incomplete"
 msgstr "Forse incompleta"
 
+#, python-brace-format
+msgid "Move the animation {name} to the Recycle Bin?"
+msgstr "Spostare l'animazione {name} nel Cestino?"
+
+msgid "Moves the shown animation to the Recycle Bin"
+msgstr "Sposta l'animazione mostrata nel Cestino"
+
 msgid "My animations"
 msgstr "Le mie animazioni"
 
@@ -689,6 +726,9 @@ msgstr ""
 msgid "Name shown for {setname}:"
 msgstr "Nome visualizzato per {setname}:"
 
+msgid "Name:"
+msgstr "Nome:"
+
 msgid "Names the selected track (kept in the next extractions too); also with a double click"
 msgstr "Dà un nome al brano selezionato (resta anche nelle prossime estrazioni); anche con doppio clic"
 
@@ -699,16 +739,6 @@ msgstr "Neo Geo: {count} oggetti parziali assorbiti da oggetti più grandi"
 #, python-brace-format
 msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; {files} sheets in {folder}"
 msgstr "Neo Geo: {objects} oggetti, {scenery} colonne di fondale, tile ROM visti {observed}/{nonempty}; {files} sheet in {folder}"
-
-msgid "New animation"
-msgstr "Nuova animazione"
-
-#, python-brace-format
-msgid "New animation from {session}"
-msgstr "Nuova animazione da {session}"
-
-msgid "New animation…"
-msgstr "Nuova animazione…"
 
 msgid "Next pose"
 msgstr "Fotogramma successivo"
@@ -930,6 +960,9 @@ msgstr "Affidabile"
 
 msgid "Reliable: no reason for doubt found."
 msgstr "Affidabile: nessun motivo di dubbio trovato."
+
+msgid "Rename animation"
+msgstr "Rinomina animazione"
 
 msgid "Rename track"
 msgstr "Rinomina brano"
@@ -1361,6 +1394,9 @@ msgstr "predefinito di Windows"
 msgid "Windows language"
 msgstr "Lingua di Windows"
 
+msgid "Write a name."
+msgstr "Scrivi un nome."
+
 msgid "Yes"
 msgstr "Sì"
 
@@ -1713,6 +1749,10 @@ msgstr "Statistiche {key} mancanti in {report}"
 #, python-brace-format
 msgid "{m} min {s:02d} s"
 msgstr "{m} min {s:02d} s"
+
+#, python-brace-format
+msgid "{name} is not in the report of the proposals."
+msgstr "{name} non è nel report delle proposte."
 
 #, python-brace-format
 msgid "{name}: already compressed"

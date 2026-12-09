@@ -17,7 +17,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPainter, QPa
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSlider, QSplitter,
-    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QHeaderView, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from . import animation_studio as studio
@@ -84,7 +84,7 @@ def animation_sessions(animations_dir: Path | None) -> list[dict]:
             for entry in report.get(kind) or []:
                 path = folder / studio.PROPOSALS / str(entry.get("file", ""))
                 if isinstance(entry, dict) and path.is_file():
-                    entries.append(dict(entry, path=path, title=Path(entry["file"]).stem,
+                    entries.append(dict(entry, path=path, title=entry.get("name") or Path(entry["file"]).stem,
                                         fps=report.get("fps", studio.DEFAULT_FPS)))
             if entries:
                 kinds[kind] = entries
@@ -263,7 +263,7 @@ class AnimationPanel(QWidget):
         self.reliable_only.setToolTip(tr("Hides the proposals with a reason for doubt"))
         self.reliable_only.toggled.connect(lambda *_: self._apply_filter())
         top.addWidget(self.reliable_only)
-        self.new_button = QPushButton(tr("New animation…"))
+        self.new_button = QPushButton(tr("Identify animation…"))
         self.new_button.setToolTip(tr("Click an object on a screenshot of the stretch: its poses are listed in order "
                                       "with their durations and you choose the ones that make the animation."))
         self.new_button.clicked.connect(self._new_animation)
@@ -275,6 +275,10 @@ class AnimationPanel(QWidget):
         self.tree.setColumnCount(2)
         self.tree.setHeaderHidden(True)
         self.tree.setMinimumWidth(260)
+        # the names take the width of the panel (dragging the divider shows more), the label keeps its own
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.tree.currentItemChanged.connect(lambda *_: self.show_selected())
         splitter.addWidget(self.tree)
         viewer = QWidget()
@@ -291,6 +295,14 @@ class AnimationPanel(QWidget):
         self.gif_button.clicked.connect(self.export_gif)
         self.gif_button.setEnabled(False)
         self.player.tools.addWidget(self.gif_button)
+        self.rename_button = QPushButton(tr("Rename…"))
+        self.rename_button.setToolTip(tr("Gives the shown animation a name"))
+        self.rename_button.clicked.connect(self.rename_selected)
+        self.player.tools.addWidget(self.rename_button)
+        self.delete_button = QPushButton(tr("Delete"))
+        self.delete_button.setToolTip(tr("Moves the shown animation to the Recycle Bin"))
+        self.delete_button.clicked.connect(self.delete_selected)
+        self.player.tools.addWidget(self.delete_button)
         viewer_layout.addWidget(self.player, 1)
         self.reasons = QLabel("")
         self.reasons.setWordWrap(True)
@@ -306,14 +318,20 @@ class AnimationPanel(QWidget):
         self.new_button.setEnabled(False)
         self.open_button.setEnabled(False)
         self.gif_button.setEnabled(False)
+        self.rename_button.setEnabled(False)
+        self.delete_button.setEnabled(False)
+        self.animations_dir: Path | None = None
 
     def load(self, animations_dir: Path | None, select: Path | None = None) -> None:
+        self.animations_dir = Path(animations_dir) if animations_dir else None
         self.tree.clear()
         self.player.clear()
         self.reasons.setText("")
         self.current_file = None
         self.current_data = None
         self.gif_button.setEnabled(False)
+        self.rename_button.setEnabled(False)
+        self.delete_button.setEnabled(False)
         self.sessions = animation_sessions(animations_dir)
         if not self.sessions:
             self.info.setText(tr("No animation for this game: select a recorded game or an automatic tour in the "
@@ -328,6 +346,7 @@ class AnimationPanel(QWidget):
         for number, session in enumerate(self.sessions):
             session_item = QTreeWidgetItem(self.tree, [session["session"], ""])
             session_item.setData(0, FOLDER_ROLE, str(session["folder"]))
+            session_item.setToolTip(0, session["session"])
             session_item.setExpanded(number == 0)
             for kind, entries in session["kinds"].items():
                 kind_item = QTreeWidgetItem(session_item, [f"{tr(KIND_TITLES[kind])} ({len(entries)})", ""])
@@ -394,7 +413,8 @@ class AnimationPanel(QWidget):
         self.open_button.setEnabled(self.folder is not None)
         data = item.data(0, ITEM_ROLE)
         self.current_data = data or None
-        self.gif_button.setEnabled(bool(data))
+        for button in (self.gif_button, self.rename_button, self.delete_button):
+            button.setEnabled(bool(data))
         if not data:
             self.current_file = None
             self.reasons.setText("")
@@ -433,6 +453,49 @@ class AnimationPanel(QWidget):
             QMessageBox.warning(self, tr("Export GIF"), str(exc))
             return
         self.reasons.setText(tr("GIF saved: {path}").format(path=written))
+
+    def rename_selected(self) -> None:
+        item = self.tree.currentItem()
+        if self.current_file is None or item is None:
+            return
+        from PySide6.QtWidgets import QInputDialog
+
+        current = item.text(0).rsplit(" · ", 1)[0]
+        name, ok = QInputDialog.getText(self, tr("Rename animation"), tr("Name:"), text=current)
+        if not ok or not name.strip() or name.strip() == current:
+            return
+        try:
+            renamed = studio.rename_animation(self.current_file, name)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Rename animation"), str(exc))
+            return
+        self.load(self.animations_dir, select=renamed)
+
+    def delete_selected(self) -> None:
+        item = self.tree.currentItem()
+        if self.current_file is None or item is None:
+            return
+        name = item.text(0).rsplit(" · ", 1)[0]
+        answer = QMessageBox.question(
+            self, tr("Delete animation"),
+            tr("Move the animation {name} to the Recycle Bin?").format(name=name),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        from PySide6.QtCore import QFile
+
+        def to_trash(file: Path) -> None:
+            if not QFile.moveToTrash(str(file)):
+                file.unlink()
+
+        following = self.tree.itemBelow(item) or self.tree.itemAbove(item)
+        data = following.data(0, ITEM_ROLE) if following is not None else None
+        try:
+            studio.delete_animation(self.current_file, to_trash)
+        except OSError as exc:
+            QMessageBox.warning(self, tr("Delete animation"), str(exc))
+            return
+        self.load(self.animations_dir, select=Path(data["path"]) if data else None)
 
     def open_folder(self) -> None:
         """Explorer on the folder with the shown animation's file selected (the session folder otherwise)."""
@@ -494,7 +557,7 @@ class PickObjectDialog(QDialog):
 
     def __init__(self, session: Path, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("New animation"))
+        self.setWindowTitle(tr("Identify animation"))
         self.session = session
         self.shots = shot_frames(session)
         self.point: tuple[int, int] | None = None
@@ -555,7 +618,7 @@ class TrackDialog(QDialog):
 
     def __init__(self, track_file: Path, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("New animation"))
+        self.setWindowTitle(tr("Identify animation"))
         self.resize(980, 700)
         self.track_file = Path(track_file)
         self.data = studio.load_track(self.track_file)
@@ -649,13 +712,13 @@ class TrackDialog(QDialog):
             return
         target = self.track_file.parent.parent.parent / studio.CUSTOM / f"{studio.safe_name(name)}.png"
         if target.exists() and QMessageBox.question(
-                self, tr("New animation"), tr("An animation named {name} exists: replace it?").format(
+                self, tr("Identify animation"), tr("An animation named {name} exists: replace it?").format(
                     name=target.stem), QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         try:
             self.written = studio.export_animation(self.track_file, steps, name)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, tr("New animation"), str(exc))
+            QMessageBox.warning(self, tr("Identify animation"), str(exc))
             return
         self.accept()

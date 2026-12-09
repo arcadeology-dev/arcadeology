@@ -201,6 +201,7 @@ def find_proposals(session, output_root: Path, scale: int = 2, fps: float = DEFA
                                 "flags": flags}
     for kind in KINDS:
         found[kind] = merge_near_duplicates(found[kind], cycle=kind in ("cycles", "part_cycles"))
+    drop_contained(found)
     output = session_folder(session, output_root) / PROPOSALS
     if output.is_dir():
         shutil.rmtree(output)
@@ -232,6 +233,32 @@ def find_proposals(session, output_root: Path, scale: int = 2, fps: float = DEFA
                         fps, scale)
     (output / REPORT_FILE).write_text(json.dumps(report, indent=2), encoding="utf-8")
     return counts
+
+
+def pose_key(image: np.ndarray) -> str:
+    """Fingerprint of a pose whatever its margins and side: the same picture facing left or right is one pose."""
+    pose = anim.trimmed(image)
+    keys = [hashlib.sha1(str(view.shape).encode() + np.ascontiguousarray(view).tobytes()).hexdigest()
+            for view in (pose, pose[:, ::-1])]
+    return min(keys)
+
+
+def drop_contained(found: dict[str, dict]) -> None:
+    """Across all kinds, an animation whose pictures are all in another one shows nothing new: a spinning object
+    is a cycle and, when it vanishes, a one-shot of the same poses; a part cycle can repeat the poses of a whole
+    cycle in another order. The richest one (most distinct pictures; then cycles, actions, part cycles, one-shots)
+    stays, marked FLAG_MERGED; the others are left out (pictures compared by fingerprint, mirrored ones too)."""
+    entries = [(kind, key, frozenset(pose_key(image) for image in entry["images"]))
+               for kind in KINDS for key, entry in found[kind].items()]
+    entries.sort(key=lambda item: (-len(item[2]), KINDS.index(item[0])))
+    kept: list[tuple[str, str, frozenset]] = []
+    for kind, key, poses in entries:
+        owner = next((other for other in kept if poses <= other[2]), None)
+        if owner is None:
+            kept.append((kind, key, poses))
+            continue
+        found[owner[0]][owner[1]]["flags"].add(anim.FLAG_MERGED)
+        del found[kind][key]
 
 
 def merge_near_duplicates(entries: dict, cycle: bool) -> dict:
@@ -390,3 +417,77 @@ def save_gif(path: Path, frames: list[np.ndarray], durations: list[int], fps: fl
     images[0].save(path, save_all=True, append_images=images[1:], duration=gif_delays(durations, fps), loop=0,
                    transparency=255, disposal=2, optimize=False)
     return path
+
+
+# ------------------------------------------------------------------------------------------------ rename and delete
+def _proposal_entry(report: dict, relative: str) -> dict | None:
+    return next((entry for kind in KINDS for entry in report.get(kind) or [] if entry.get("file") == relative), None)
+
+
+def rename_animation(path: Path, name: str) -> Path:
+    """Gives an animation a new name. One of the user's (custom/<name>.png): its files and its JSON are renamed
+    (refused if the name is taken). A proposal: the name is kept in the report, its file keeps its number.
+    Returns the animation's path afterwards."""
+    path = Path(path)
+    name = name.strip()
+    if not name:
+        raise ValueError(tr("Write a name."))
+    if path.parent.name == CUSTOM:
+        stem = safe_name(name)
+        if stem == path.stem:
+            return path
+        if (path.parent / f"{stem}.png").exists() or (path.parent / f"{stem}.json").exists():
+            raise ValueError(tr("An animation named {name} exists.").format(name=stem))
+        info_path = path.with_suffix(".json")
+        info = json.loads(info_path.read_text(encoding="utf-8")) if info_path.is_file() else {}
+        info["name"] = stem
+        for suffix in (".png", "_strip.png", ".gif"):
+            source = path.parent / f"{path.stem}{suffix}"
+            if source.is_file():
+                source.rename(path.parent / f"{stem}{suffix}")
+        (path.parent / f"{stem}.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+        if info_path.is_file():
+            info_path.unlink()
+        return path.parent / f"{stem}.png"
+    report = load_proposals(_session_of(path))
+    entry = _proposal_entry(report or {}, _relative(path))
+    if entry is None:
+        raise ValueError(tr("{name} is not in the report of the proposals.").format(name=path.name))
+    entry["name"] = name
+    _save_report(_session_of(path), report)
+    return path
+
+
+def delete_animation(path: Path, remove=None) -> None:
+    """Deletes an animation: one of the user's (its files) or a proposal (its file, and its line in the report).
+    `remove(path)` deletes one file (the app moves it to the Recycle Bin); unlink by default."""
+    path = Path(path)
+    remove = remove or (lambda file: file.unlink())
+    if path.parent.name == CUSTOM:
+        for suffix in (".png", "_strip.png", ".json", ".gif"):
+            file = path.parent / f"{path.stem}{suffix}"
+            if file.is_file():
+                remove(file)
+        return
+    folder = _session_of(path)
+    report = load_proposals(folder)
+    relative = _relative(path)
+    if report is not None:
+        for kind in KINDS:
+            report[kind] = [entry for entry in report.get(kind) or [] if entry.get("file") != relative]
+        _save_report(folder, report)
+    if path.is_file():
+        remove(path)
+
+
+def _session_of(path: Path) -> Path:
+    """The session folder of a proposal (<session>/proposals/<kind>/NNN.png)."""
+    return Path(path).parent.parent.parent
+
+
+def _relative(path: Path) -> str:
+    return f"{Path(path).parent.name}/{Path(path).name}"
+
+
+def _save_report(folder: Path, report: dict) -> None:
+    (Path(folder) / PROPOSALS / REPORT_FILE).write_text(json.dumps(report, indent=2), encoding="utf-8")
