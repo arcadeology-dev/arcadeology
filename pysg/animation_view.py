@@ -307,8 +307,8 @@ class AnimationPanel(QWidget):
         self.current_file = None
         self.sessions = animation_sessions(animations_dir)
         if not self.sessions:
-            self.info.setText(tr("No animation for this game: capture a stretch of a recorded game "
-                                 "(\"{button}\" under the sessions).").format(button=tr("Capture a stretch…")))
+            self.info.setText(tr("No animation for this game: select a recorded game or an automatic tour in the "
+                                 "Sessions tab and press \"{button}\".").format(button=tr("Extract animations…")))
             self.new_button.setEnabled(False)
             self.open_button.setEnabled(False)
             return

@@ -56,6 +56,10 @@ def nearest_shot(shots: list[int], frame: int) -> int | None:
     return min(shots, key=lambda shot: abs(shot - frame)) if shots else None
 
 
+REPLAY_SPEED = 7          # a game played again headless runs about 7 times faster than real time (mslug, 2026-12)
+BOOT_FRAMES = 600         # MAME start and the work after the capture, in frames of waiting
+
+
 def seconds_text(frames: int) -> str:
     seconds = frames // FPS
     return f"{seconds // 60}:{seconds % 60:02d}"
@@ -67,13 +71,15 @@ class StretchDialog(QDialog):
     def __init__(self, session: Path, frames: int, bytes_per_frame: int, parent=None, first: int = 0,
                  length: int = 1800):
         super().__init__(parent)
-        self.setWindowTitle(tr("Capture a stretch"))
+        self.setWindowTitle(tr("Extract animations"))
         self.session, self.bytes_per_frame = session, bytes_per_frame
         self.shots = shot_frames(session)
         layout = QVBoxLayout(self)
         intro = QLabel(tr(
-            "The recorded game is replayed and, between the two frames, the video memory is saved at every frame: "
-            "enough for the animations of everything on screen."))
+            "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where "
+            "the characters and enemies you want are on screen (the screenshots below show the first and the last "
+            "frame). The game is played again from the start and, inside the stretch, every frame is saved; then "
+            "the animations found appear in the Animations tab, where you can also make your own."))
         intro.setWordWrap(True)
         layout.addWidget(intro)
         form = QFormLayout()
@@ -103,6 +109,7 @@ class StretchDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         self.ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.ok_button.setText(tr("Extract"))
         layout.addWidget(buttons)
         self.first.valueChanged.connect(self._update)
         self.last.valueChanged.connect(self._update)
@@ -127,8 +134,10 @@ class StretchDialog(QDialog):
         if not valid:
             self.summary.setText(tr("The last frame must come after the first."))
             return
-        self.summary.setText(tr("{frames} frames ({time}), about {size} MB").format(
-            frames=length, time=seconds_text(length), size=max(1, length * self.bytes_per_frame // 1_000_000)))
+        self.summary.setText(tr("{frames} frames ({time}), about {size} MB; wait about {wait} (the game is played "
+                                "again up to the end of the stretch)").format(
+            frames=length, time=seconds_text(length), size=max(1, length * self.bytes_per_frame // 1_000_000),
+            wait=seconds_text(int(last / REPLAY_SPEED) + BOOT_FRAMES)))
 
     def stretch(self) -> tuple[int, int]:
         return self.first.value(), self.last.value()

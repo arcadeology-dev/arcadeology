@@ -69,6 +69,17 @@ msgid "Animations"
 msgstr "Animazioni"
 
 #, python-brace-format
+msgid "Animations can be extracted: select the session and press \"{button}\"."
+msgstr "Si possono estrarre le animazioni: seleziona la sessione e premi \"{button}\"."
+
+#, python-brace-format
+msgid "Animations from {session}"
+msgstr "Animazioni da {session}"
+
+msgid "Animations of the characters and enemies of the selected recorded game or automatic tour: you choose a stretch of it, which is played again saving every frame (Animations tab)."
+msgstr "Animazioni dei personaggi e dei nemici della partita registrata o del giro automatico selezionato: ne scegli un tratto, che viene rigiocato salvando ogni frame (scheda Animazioni)."
+
+#, python-brace-format
 msgid "Animations · {session}: frames"
 msgstr "Animazioni · {session}: frame"
 
@@ -191,12 +202,6 @@ msgstr "Impossibile interrompere i processi MAME: {error}"
 msgid "Capture"
 msgstr "Cattura"
 
-msgid "Capture a stretch"
-msgstr "Cattura un tratto"
-
-msgid "Capture a stretch…"
-msgstr "Cattura un tratto…"
-
 msgid "Capture and sheets available with the family parameters (experimental): the scene validation in the summary tells whether they also hold for this game."
 msgstr "Cattura e sheet disponibili con i parametri della famiglia (sperimentale): la validazione della scena nel riepilogo dice se valgono anche per questo gioco."
 
@@ -225,6 +230,9 @@ msgstr "Scelta {choice} non disponibile"
 
 msgid "Choose a screenshot where the object is clearly visible and click on it: the app follows it through the stretch and lists its poses."
 msgstr "Scegli una schermata in cui l'oggetto si vede bene e fai clic su di esso: l'app lo segue nel tratto ed elenca le sue pose."
+
+msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
+msgstr "Scegli il tratto della partita da cui prendere le animazioni: da pochi secondi a qualche minuto, dove sono in scena i personaggi e i nemici che ti interessano (le schermate qui sotto mostrano il primo e l'ultimo frame). La partita viene rigiocata dall'inizio e, dentro il tratto, viene salvato ogni frame; poi le animazioni trovate compaiono nella scheda Animazioni, dove puoi anche crearne di tue."
 
 msgid "Chosen in the game"
 msgstr "Scelta nel gioco"
@@ -362,8 +370,17 @@ msgstr "Generazione grafica {family} sperimentale di {setname}"
 msgid "Extract"
 msgstr "Estrai"
 
+msgid "Extract animations"
+msgstr "Estrai animazioni"
+
+msgid "Extract animations…"
+msgstr "Estrai animazioni…"
+
 msgid "Extract audio"
 msgstr "Estrai audio"
+
+msgid "Extracted"
+msgstr "Estratte"
 
 #, python-brace-format
 msgid "Family recognised from the driver: {name}. Capture and sheets available with the family parameters (experimental)."
@@ -518,6 +535,10 @@ msgstr "Inizia o finisce con il tratto: può essere tagliata."
 msgid "It touches the edge of the screen: part of it may be hidden."
 msgstr "Tocca il bordo dello schermo: una parte può essere nascosta."
 
+#, python-brace-format
+msgid "Its animations are in the Animations tab; \"{button}\" takes another stretch of the same game."
+msgstr "Le sue animazioni sono nella scheda Animazioni; \"{button}\" ne prende un altro tratto della stessa partita."
+
 msgid "Joined to similar ones"
 msgstr "Unita a simili"
 
@@ -654,9 +675,12 @@ msgstr "Nuova animazione…"
 msgid "Next pose"
 msgstr "Posa successiva"
 
+msgid "No"
+msgstr "No"
+
 #, python-brace-format
-msgid "No animation for this game: capture a stretch of a recorded game (\"{button}\" under the sessions)."
-msgstr "Nessuna animazione per questo gioco: cattura un tratto di una partita registrata (\"{button}\" sotto le sessioni)."
+msgid "No animation for this game: select a recorded game or an automatic tour in the Sessions tab and press \"{button}\"."
+msgstr "Nessuna animazione per questo gioco: seleziona una partita registrata o un giro automatico nella scheda Sessioni e premi \"{button}\"."
 
 #, python-brace-format
 msgid "No audio extracted for this game (use \"{button}\")."
@@ -795,9 +819,6 @@ msgstr "Giocatori:"
 #, python-brace-format
 msgid "Playing: {track} · output: {device}"
 msgstr "In riproduzione: {track} · uscita: {device}"
-
-msgid "Plays the selected recorded game or automatic tour again and saves every frame of a stretch: its animations (Animations tab)."
-msgstr "Rigioca la partita registrata o il giro automatico selezionato e salva ogni frame di un tratto: le sue animazioni (scheda Animazioni)."
 
 #, python-brace-format
 msgid "Point {x}, {y}: press OK to follow the object."
@@ -1091,10 +1112,6 @@ msgstr "Interruzione attività in corso…"
 msgid "Stretch"
 msgstr "Tratto"
 
-#, python-brace-format
-msgid "Stretch of {session}"
-msgstr "Tratto di {session}"
-
 msgid "Supported"
 msgstr "Supportato"
 
@@ -1196,9 +1213,6 @@ msgstr "L'oggetto manca per qualche frame (lampeggia, o si perde)."
 msgid "The poses share no palette: maybe not the same object."
 msgstr "Le pose non hanno palette in comune: forse non è lo stesso oggetto."
 
-msgid "The recorded game is replayed and, between the two frames, the video memory is saved at every frame: enough for the animations of everything on screen."
-msgstr "La partita registrata viene rigiocata e, fra i due frame, la memoria video viene salvata a ogni frame: basta per le animazioni di tutto ciò che è sullo schermo."
-
 #, python-brace-format
 msgid "The replay did not create the manifest: {path}"
 msgstr "Il replay non ha creato il manifesto: {path}"
@@ -1295,6 +1309,9 @@ msgstr "predefinito di Windows"
 
 msgid "Windows language"
 msgstr "Lingua di Windows"
+
+msgid "Yes"
+msgstr "Sì"
 
 msgid "You accepted these terms."
 msgstr "Hai accettato queste condizioni."
@@ -1634,8 +1651,8 @@ msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr "{folder}: {errors} errori, {warnings} avvisi"
 
 #, python-brace-format
-msgid "{frames} frames ({time}), about {size} MB"
-msgstr "{frames} frame ({time}), circa {size} MB"
+msgid "{frames} frames ({time}), about {size} MB; wait about {wait} (the game is played again up to the end of the stretch)"
+msgstr "{frames} frame ({time}), circa {size} MB; attesa circa {wait} (la partita viene rigiocata fino alla fine del tratto)"
 
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"

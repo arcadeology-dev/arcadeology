@@ -381,7 +381,9 @@ GRAPHICS_LABELS = {"cps2": "CPS-2", "neogeo": "Neo Geo"}
 SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
-SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
+SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Animations"),
+                   N_("Graphics")]
+ANIMATIONS_COLUMN = 6
 SESSION_KINDS = (("_stretch_", N_("Stretch")), ("_tour", N_("Automatic tour")), ("_play_", N_("Game")),
                  ("_capture_", N_("Demo")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
@@ -538,8 +540,8 @@ def tour_environment(profile: dict | None, plane: int | None, base: dict[str, st
     return env
 
 
-STRETCH_TOOLTIP = N_("Plays the selected recorded game or automatic tour again and saves every frame of a "
-                    "stretch: its animations (Animations tab).")
+STRETCH_TOOLTIP = N_("Animations of the characters and enemies of the selected recorded game or automatic "
+                    "tour: you choose a stretch of it, which is played again saving every frame (Animations tab).")
 TOUR_SETTINGS_FILE = "tour.json"        # {"choice": index or null, "players": 1|2}, written by every new tour
 TOUR_NAME_RE = re.compile(r"_tour_(2p_)?(.+?)(?:_\d{8}_\d{6})?$")
 TOUR_PLAYERS_RE = re.compile(r"players ([\d,]+)")
@@ -1043,7 +1045,7 @@ class MainWindow(QMainWindow):
         self.open_session_button.clicked.connect(self.open_selected_session)
         self.open_output_button = QPushButton(tr("Open output folder"))
         self.open_output_button.clicked.connect(self.open_output)
-        self.stretch_button = QPushButton(tr("Capture a stretch…"))
+        self.stretch_button = QPushButton(tr("Extract animations…"))
         self.stretch_button.setToolTip(tr(STRETCH_TOOLTIP))
         self.stretch_button.clicked.connect(self.capture_stretch)
         session_buttons.addWidget(self.delete_session_button)
@@ -1507,6 +1509,8 @@ class MainWindow(QMainWindow):
 
     def _fill_sessions(self, select_name: str | None) -> None:
         self.sessions.clear()
+        self.sessions.setColumnHidden(ANIMATIONS_COLUMN,
+                                      not stretch_available(self._effective_profile(self.selected_game)))
         if not self.selected_game:
             return
         found = []
@@ -1662,8 +1666,25 @@ class MainWindow(QMainWindow):
             item.setText(graphics_column, label)
             for column in range(len(SESSION_COLUMNS)):
                 item.setToolTip(column, tooltip)
+            text, reason = self._session_animation_status(path)
+            item.setText(ANIMATIONS_COLUMN, text)
+            if reason:
+                item.setToolTip(ANIMATIONS_COLUMN, reason)
         finally:
             self.sessions.blockSignals(blocked)
+
+    def _session_animation_status(self, path: Path) -> tuple[str, str]:
+        """(Animations column text, its tooltip): whether animations can be extracted from the session."""
+        if not stretch_available(self._effective_profile(self.selected_game)):
+            return "", ""
+        if "_stretch_" in path.name:
+            return tr("Extracted"), tr("Its animations are in the Animations tab; \"{button}\" takes another "
+                                       "stretch of the same game.").format(button=tr("Extract animations…"))
+        plan, reason = self._stretch_plan(path)
+        if plan is None:
+            return tr("No"), reason
+        return tr("Yes"), tr("Animations can be extracted: select the session and press \"{button}\".").format(
+            button=tr("Extract animations…"))
 
     def _session_graphics_status(self, path: Path) -> tuple[str, str]:
         """(Grafica column text, row tooltip) of a session."""
@@ -2452,7 +2473,7 @@ class MainWindow(QMainWindow):
             if not manifest_path.is_file():
                 raise RuntimeError(tr("The automatic tour did not create the manifest: {path}").format(path=session_path))
             check_captured_session(json.loads(manifest_path.read_text(encoding="utf-8")), profile)
-            # how to play the same tour again (Capture a stretch of it)
+            # how to play the same tour again (Extract animations from a stretch of it)
             (session_path / TOUR_SETTINGS_FILE).write_text(
                 json.dumps({"choice": plane, "players": players}), encoding="utf-8")
             self._pack_session(session_path, log, progress, process_tree_changed)
@@ -2657,7 +2678,7 @@ class MainWindow(QMainWindow):
             mame = self._mame_directory()
             output = self._output_directory()
         except ValueError as exc:
-            QMessageBox.warning(self, tr("Capture a stretch"), str(exc))
+            QMessageBox.warning(self, tr("Extract animations"), str(exc))
             return
         from .stretch_view import StretchDialog
 
@@ -2666,7 +2687,7 @@ class MainWindow(QMainWindow):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         first, last = dialog.stretch()
-        if not self._confirm_disk_space(tr("Capture a stretch"), (last - first + 1) * per_frame):
+        if not self._confirm_disk_space(tr("Extract animations"), (last - first + 1) * per_frame):
             return
         name = f"{source.name}_stretch_{first}-{last}"
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(APP_DIR / "capture.ps1"),
@@ -2678,7 +2699,7 @@ class MainWindow(QMainWindow):
             try:
                 env = tour_environment(profile, plan["choice"], players=plan["players"])
             except ValueError as exc:
-                QMessageBox.warning(self, tr("Capture a stretch"), str(exc))
+                QMessageBox.warning(self, tr("Extract animations"), str(exc))
                 return
             command += ["-Frames", "0", "-Script", str(APP_DIR / "mame_probe" / "shmup_tour.lua")]
         else:
@@ -2718,7 +2739,7 @@ class MainWindow(QMainWindow):
             return name
 
         self.pending_session = name
-        self._start_job(tr("Stretch of {session}").format(session=source.name), operation, result_view="animations")
+        self._start_job(tr("Animations from {session}").format(session=source.name), operation, result_view="animations")
 
     def new_animation(self, session_name: str) -> None:
         """Guided animation: a click on an object of the stretch, its poses followed in the child process
