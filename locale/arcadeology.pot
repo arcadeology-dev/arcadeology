@@ -246,6 +246,10 @@ msgstr ""
 msgid "No pose chosen"
 msgstr ""
 
+#: pysg/animation_studio.py:338
+msgid "No frames to save"
+msgstr ""
+
 #: pysg/animation_studio.py:76
 #, python-brace-format
 msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
@@ -317,6 +321,14 @@ msgstr ""
 msgid "Opens the folder of the animation with its file selected"
 msgstr ""
 
+#: pysg/animation_view.py:288
+msgid "Export GIF…"
+msgstr ""
+
+#: pysg/animation_view.py:289
+msgid "Saves the shown animation as an animated GIF with the game's timing and a transparent background (to share it or use it in other programs)."
+msgstr ""
+
 #: pysg/animation_view.py:29
 msgid "My animations"
 msgstr ""
@@ -329,33 +341,26 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
-#: pysg/animation_view.py:310
+#: pysg/animation_view.py:319
 #, python-brace-format
 msgid "No animation for this game: select a recorded game or an automatic tour in the Sessions tab and press \"{button}\"."
 msgstr ""
 
-#: pysg/animation_view.py:311
+#: pysg/animation_view.py:32
+msgid "Part cycles"
+msgstr ""
+
+#: pysg/animation_view.py:320
 #: pysg/app.py:1048
 #: pysg/app.py:1687
 #: pysg/app.py:1682
 msgid "Extract animations…"
 msgstr ""
 
-#: pysg/animation_view.py:316
+#: pysg/animation_view.py:325
 #, python-brace-format
 msgid "{n} animation in {folder}"
 msgid_plural "{n} animations in {folder}"
-msgstr[0] ""
-msgstr[1] ""
-
-#: pysg/animation_view.py:32
-msgid "Part cycles"
-msgstr ""
-
-#: pysg/animation_view.py:328
-#, python-brace-format
-msgid "{n} pose"
-msgid_plural "{n} poses"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -363,15 +368,22 @@ msgstr[1] ""
 msgid "One-shot animations"
 msgstr ""
 
-#: pysg/animation_view.py:350
+#: pysg/animation_view.py:337
+#, python-brace-format
+msgid "{n} pose"
+msgid_plural "{n} poses"
+msgstr[0] ""
+msgstr[1] ""
+
+#: pysg/animation_view.py:359
 msgid "Reliable"
 msgstr ""
 
-#: pysg/animation_view.py:350
+#: pysg/animation_view.py:359
 msgid "To check"
 msgstr ""
 
-#: pysg/animation_view.py:352
+#: pysg/animation_view.py:361
 msgid "No reason for doubt found."
 msgstr ""
 
@@ -399,12 +411,6 @@ msgstr ""
 msgid "The poses share no palette: maybe not the same object."
 msgstr ""
 
-#: pysg/animation_view.py:395
-#: pysg/results_view.py:526
-#, python-brace-format
-msgid "Cannot open {name}"
-msgstr ""
-
 #: pysg/animation_view.py:40
 msgid "The object is missing for a few frames (blinking, or lost)."
 msgstr ""
@@ -413,12 +419,10 @@ msgstr ""
 msgid "Tracking interrupted"
 msgstr ""
 
-#: pysg/animation_view.py:400
-msgid "Made by you."
-msgstr ""
-
-#: pysg/animation_view.py:404
-msgid "Reliable: no reason for doubt found."
+#: pysg/animation_view.py:406
+#: pysg/results_view.py:526
+#, python-brace-format
+msgid "Cannot open {name}"
 msgstr ""
 
 #: pysg/animation_view.py:41
@@ -429,12 +433,29 @@ msgstr ""
 msgid "Seen repeating only twice: it may be a coincidence."
 msgstr ""
 
+#: pysg/animation_view.py:411
+msgid "Made by you."
+msgstr ""
+
+#: pysg/animation_view.py:415
+msgid "Reliable: no reason for doubt found."
+msgstr ""
+
 #: pysg/animation_view.py:42
 msgid "Seen once"
 msgstr ""
 
 #: pysg/animation_view.py:42
 msgid "Seen only once in the stretch."
+msgstr ""
+
+#: pysg/animation_view.py:424
+#: pysg/animation_view.py:433
+msgid "Export GIF"
+msgstr ""
+
+#: pysg/animation_view.py:425
+msgid "GIF images (*.gif)"
 msgstr ""
 
 #: pysg/animation_view.py:43
@@ -445,17 +466,17 @@ msgstr ""
 msgid "Maybe incomplete"
 msgstr ""
 
+#: pysg/animation_view.py:435
+#, python-brace-format
+msgid "GIF saved: {path}"
+msgstr ""
+
 #: pysg/animation_view.py:44
 msgid "It touches the edge of the screen: part of it may be hidden."
 msgstr ""
 
 #: pysg/animation_view.py:44
 msgid "Leaves the screen"
-msgstr ""
-
-#: pysg/animation_view.py:445
-#: pysg/stretch_view.py:348
-msgid "(no screenshot)"
 msgstr ""
 
 #: pysg/animation_view.py:45
@@ -466,71 +487,76 @@ msgstr ""
 msgid "Similar animations (mirrored, from another pose) counted as one."
 msgstr ""
 
-#: pysg/animation_view.py:466
-#: pysg/animation_view.py:527
-#: pysg/animation_view.py:621
-#: pysg/animation_view.py:628
+#: pysg/animation_view.py:476
+#: pysg/stretch_view.py:348
+msgid "(no screenshot)"
+msgstr ""
+
+#: pysg/animation_view.py:497
+#: pysg/animation_view.py:558
+#: pysg/animation_view.py:652
+#: pysg/animation_view.py:659
 #: pysg/app.py:2751
 #: pysg/app.py:2785
 #: pysg/app.py:2757
 msgid "New animation"
 msgstr ""
 
-#: pysg/animation_view.py:471
+#: pysg/animation_view.py:502
 msgid "Choose a screenshot where the object is clearly visible and click on it: the app follows it through the stretch and lists its poses."
 msgstr ""
 
-#: pysg/animation_view.py:485
+#: pysg/animation_view.py:516
 msgid "Click on the object."
 msgstr ""
 
-#: pysg/animation_view.py:504
+#: pysg/animation_view.py:535
 #, python-brace-format
 msgid "frame {frame}"
 msgstr ""
 
-#: pysg/animation_view.py:510
+#: pysg/animation_view.py:541
 #, python-brace-format
 msgid "Point {x}, {y}: press OK to follow the object."
 msgstr ""
 
-#: pysg/animation_view.py:538
+#: pysg/animation_view.py:569
 #, python-brace-format
 msgid "{steps} steps ({poses} different poses) in time order, each with its duration in frames. Select the steps that make the animation: click, Shift+click for a range, Ctrl+click to add or remove one."
 msgstr ""
 
-#: pysg/animation_view.py:559
+#: pysg/animation_view.py:590
 #, python-brace-format
 msgid "Step {n}: pose {pose}, {frames} frames from frame {first}"
 msgstr ""
 
-#: pysg/animation_view.py:570
+#: pysg/animation_view.py:601
 msgid "Name"
 msgstr ""
 
-#: pysg/animation_view.py:572
+#: pysg/animation_view.py:603
 msgid "e.g. run, jump, death"
 msgstr ""
 
-#: pysg/animation_view.py:585
+#: pysg/animation_view.py:616
 msgid "Generate"
 msgstr ""
 
-#: pysg/animation_view.py:602
-#: pysg/animation_view.py:611
+#: pysg/animation_view.py:633
+#: pysg/animation_view.py:642
 msgid "Select the steps of the animation."
 msgstr ""
 
-#: pysg/animation_view.py:604
+#: pysg/animation_view.py:635
 #, python-brace-format
 msgid "{steps} steps, {frames} frames"
 msgstr ""
 
-#: pysg/animation_view.py:612
+#: pysg/animation_view.py:643
 msgid "Give the animation a name."
 msgstr ""
 
-#: pysg/animation_view.py:621
+#: pysg/animation_view.py:652
 #, python-brace-format
 msgid "An animation named {name} exists: replace it?"
 msgstr ""

@@ -285,6 +285,12 @@ class AnimationPanel(QWidget):
         self.open_button.setToolTip(tr("Opens the folder of the animation with its file selected"))
         self.open_button.clicked.connect(self.open_folder)
         self.player.tools.addWidget(self.open_button)
+        self.gif_button = QPushButton(tr("Export GIF…"))
+        self.gif_button.setToolTip(tr("Saves the shown animation as an animated GIF with the game's timing and a "
+                                      "transparent background (to share it or use it in other programs)."))
+        self.gif_button.clicked.connect(self.export_gif)
+        self.gif_button.setEnabled(False)
+        self.player.tools.addWidget(self.gif_button)
         viewer_layout.addWidget(self.player, 1)
         self.reasons = QLabel("")
         self.reasons.setWordWrap(True)
@@ -299,12 +305,15 @@ class AnimationPanel(QWidget):
         self.sessions: list[dict] = []
         self.new_button.setEnabled(False)
         self.open_button.setEnabled(False)
+        self.gif_button.setEnabled(False)
 
     def load(self, animations_dir: Path | None, select: Path | None = None) -> None:
         self.tree.clear()
         self.player.clear()
         self.reasons.setText("")
         self.current_file = None
+        self.current_data = None
+        self.gif_button.setEnabled(False)
         self.sessions = animation_sessions(animations_dir)
         if not self.sessions:
             self.info.setText(tr("No animation for this game: select a recorded game or an automatic tour in the "
@@ -384,6 +393,8 @@ class AnimationPanel(QWidget):
         self.folder = Path(folder) if folder else None
         self.open_button.setEnabled(self.folder is not None)
         data = item.data(0, ITEM_ROLE)
+        self.current_data = data or None
+        self.gif_button.setEnabled(bool(data))
         if not data:
             self.current_file = None
             self.reasons.setText("")
@@ -402,6 +413,26 @@ class AnimationPanel(QWidget):
             self.reasons.setText(flags_text(data["flags"]))
         else:
             self.reasons.setText(tr("Reliable: no reason for doubt found."))
+
+    def export_gif(self) -> None:
+        """The shown animation as an animated GIF, where the user chooses (next to the animation by default)."""
+        data = getattr(self, "current_data", None)
+        if not data or self.current_file is None:
+            return
+        from PySide6.QtWidgets import QFileDialog
+
+        target, _ = QFileDialog.getSaveFileName(self, tr("Export GIF"), str(self.current_file.with_suffix(".gif")),
+                                                tr("GIF images (*.gif)"))
+        if not target:
+            return
+        try:
+            frames = load_animation_frames(self.current_file)
+            durations = list(data["durations"]) or [1] * len(frames)
+            written = studio.save_gif(Path(target), frames, durations[:len(frames)], data["fps"])
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Export GIF"), str(exc))
+            return
+        self.reasons.setText(tr("GIF saved: {path}").format(path=written))
 
     def open_folder(self) -> None:
         """Explorer on the folder with the shown animation's file selected (the session folder otherwise)."""

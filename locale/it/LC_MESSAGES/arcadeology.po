@@ -370,6 +370,12 @@ msgstr "Sperimentale"
 msgid "Experimental {family} graphics generation of {setname}"
 msgstr "Generazione grafica {family} sperimentale di {setname}"
 
+msgid "Export GIF"
+msgstr "Esporta GIF"
+
+msgid "Export GIF…"
+msgstr "Esporta GIF…"
+
 msgid "Extract"
 msgstr "Estrai"
 
@@ -413,6 +419,13 @@ msgstr "Frame"
 
 msgid "From:"
 msgstr "Da:"
+
+msgid "GIF images (*.gif)"
+msgstr "Immagini GIF (*.gif)"
+
+#, python-brace-format
+msgid "GIF saved: {path}"
+msgstr "GIF salvata: {path}"
 
 msgid "Game"
 msgstr "Partita"
@@ -703,6 +716,9 @@ msgstr "Nessun dettaglio fornito da MAME."
 msgid "No draft found for the set {setname}."
 msgstr "Bozza non trovata per il set {setname}."
 
+msgid "No frames to save"
+msgstr "Nessun fotogramma da salvare"
+
 msgid "No matching standard hardware profile."
 msgstr "Nessun profilo hardware standard corrispondente."
 
@@ -928,6 +944,9 @@ msgstr "Stessa partita del giro automatico: {count} frame confrontati"
 
 msgid "Save the game as a draft after checking its ROMs with MAME"
 msgstr "Salva il gioco come bozza dopo aver verificato le ROM con MAME"
+
+msgid "Saves the shown animation as an animated GIF with the game's timing and a transparent background (to share it or use it in other programs)."
+msgstr "Salva l'animazione mostrata come GIF animata, con i tempi del gioco e lo sfondo trasparente (per condividerla o usarla in altri programmi)."
 
 msgid "Saving the analysis"
 msgstr "Salvataggio analisi"

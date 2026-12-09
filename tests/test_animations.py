@@ -194,5 +194,42 @@ class ApngTests(unittest.TestCase):
                 self.assertEqual(image.convert("RGBA").getpixel((0, 0))[3], 0)
 
 
+
+class GifTests(unittest.TestCase):
+    def test_gif_delays_keep_the_real_length(self):
+        from pysg.animation_studio import gif_delays
+
+        self.assertEqual(gif_delays([6, 6, 6], 60), [100, 100, 100])
+        delays = gif_delays([5] * 12, 59.185606)               # 84.48 ms each: 80 or 90, the total kept
+        self.assertTrue(set(delays) <= {80, 90})
+        self.assertAlmostEqual(sum(delays), 60 * 1000 / 59.185606, delta=10)
+        self.assertEqual(gif_delays([1, 1], 60), [20, 20])       # browsers slow down shorter delays
+
+    def test_gif_keeps_colours_and_transparency(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        import numpy as np
+        from PIL import Image
+
+        from pysg.animation_studio import save_gif
+
+        frames = []
+        for colour in ((255, 0, 0), (0, 128, 255)):
+            frame = np.zeros((8, 6, 4), dtype=np.uint8)
+            frame[2:6, 1:5] = (*colour, 255)
+            frames.append(frame)
+        with TemporaryDirectory() as folder:
+            path = save_gif(Path(folder) / "a.gif", frames, [3, 9], 60)
+            with Image.open(path) as image:
+                self.assertEqual(image.n_frames, 2)
+                for index, frame in enumerate(frames):
+                    image.seek(index)
+                    back = np.asarray(image.convert("RGBA"))
+                    self.assertTrue(np.array_equal(back[..., 3] > 0, frame[..., 3] > 0))
+                    self.assertTrue(np.array_equal(back[back[..., 3] > 0][:, :3], frame[frame[..., 3] > 0][:, :3]))
+                image.seek(1)
+                self.assertEqual(image.info.get("duration"), 150)
+
 if __name__ == "__main__":
     unittest.main()

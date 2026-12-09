@@ -311,3 +311,51 @@ def export_animation(track_file: Path, runs: list[int], name: str, scale: int = 
             "track": str(track_file.parent.name)}
     (output / f"{name}.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     return [animated, strip, output / f"{name}.json"]
+
+
+GIF_TICK_MS = 10        # GIF delays are in hundredths of a second
+GIF_MIN_MS = 20         # browsers show shorter delays as 100 ms
+
+
+def gif_delays(durations: list[int], fps: float) -> list[int]:
+    """Delays (ms) of the GIF frames for durations in game frames: rounded to the GIF's 10 ms steps carrying the
+    error over, so the whole animation keeps its real length (at least 20 ms a frame)."""
+    delays, wanted, given = [], 0.0, 0
+    for frames in durations:
+        wanted += frames * 1000.0 / fps
+        delay = max(GIF_MIN_MS, int(round((wanted - given) / GIF_TICK_MS)) * GIF_TICK_MS)
+        delays.append(delay)
+        given += delay
+    return delays
+
+
+def save_gif(path: Path, frames: list[np.ndarray], durations: list[int], fps: float = DEFAULT_FPS) -> Path:
+    """An animated GIF of RGBA frames (same size) with the game's timing: one palette for all frames (sprites use
+    few colours), transparent where the frames are, looping."""
+    from PIL import Image
+
+    if not frames:
+        raise ValueError(tr("No frames to save"))
+    alpha = [frame[..., 3] >= 128 for frame in frames]
+    opaque = np.concatenate([frame[..., :3][mask] for frame, mask in zip(frames, alpha)] or [np.zeros((1, 3))])
+    if not len(opaque):
+        opaque = np.zeros((1, 3), dtype=np.uint8)
+    strip = Image.fromarray(opaque.reshape(1, -1, 3).astype(np.uint8), "RGB")
+    palette_image = strip.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    palette = (palette_image.getpalette() or [])[:255 * 3]
+    palette += [0] * (256 * 3 - len(palette))
+    palette_image.putpalette(palette)
+    images = []
+    for frame, mask in zip(frames, alpha):
+        indexed = Image.fromarray(np.ascontiguousarray(frame[..., :3]), "RGB").quantize(
+            palette=palette_image, dither=Image.Dither.NONE)
+        pixels = np.asarray(indexed).copy()
+        pixels[~mask] = 255
+        image = Image.fromarray(pixels, "P")
+        image.putpalette(palette)
+        images.append(image)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    images[0].save(path, save_all=True, append_images=images[1:], duration=gif_delays(durations, fps), loop=0,
+                   transparency=255, disposal=2, optimize=False)
+    return path
