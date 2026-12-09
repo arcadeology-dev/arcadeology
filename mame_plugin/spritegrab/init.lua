@@ -6,6 +6,7 @@
 --   SG_FRAMES      esce dopo N frame (0 = mai, default 0)
 --   (file SG_OUT/stop_request: uscita pulita, controllato ogni 60 frame)
 --   SG_SHOT_EVERY  salva lo schermo ogni N frame (0 = mai, default 300)
+--   SG_SHOT_FROM   no screenshots before this frame (stretch of a replayed game)
 --   SG_SHARES      share da salvare ogni frame, separati da virgola (default: dalla tabella BOARDS)
 --   SG_SAMPLE_EVERY / SG_SAMPLE_PHASE  campiona le share sparse configurate per il gioco
 --   SG_SAMPLE_WINDOWS intervalli inclusivi di frame da campionare, es. "100-105,200-205"
@@ -239,6 +240,7 @@ local function start()
     max_frames = tonumber(os.getenv("SG_FRAMES") or "0"),
     stop_file = out .. "/stop_request",   -- created by the app (e.g. disk almost full): clean exit
     shot_every = tonumber(os.getenv("SG_SHOT_EVERY") or "300"),
+    shot_from = tonumber(os.getenv("SG_SHOT_FROM") or "0") or 0,   -- no screenshots before this frame
     sample_every = tonumber(os.getenv("SG_SAMPLE_EVERY") or "0"),
     sample_phase = tonumber(os.getenv("SG_SAMPLE_PHASE") or "0"),
     sample_windows = parse_sample_windows(os.getenv("SG_SAMPLE_WINDOWS")),
@@ -407,7 +409,7 @@ local function on_frame()
   end
 
   local shot = "null"
-  if st.shot_every > 0 and n % st.shot_every == 0 and st.screen then
+  if st.shot_every > 0 and n % st.shot_every == 0 and n >= st.shot_from and st.screen then
     local rel = string.format("shots/%06d.argb", n)
     local pixels = st.screen:pixels()
     local expected = st.screen.width * st.screen.height * 4

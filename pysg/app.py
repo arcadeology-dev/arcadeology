@@ -241,6 +241,25 @@ def with_family(profile: dict, hardware_profiles: list[dict]) -> dict:
     return resolve_tour_template(merged, hardware)
 
 
+def stretch_available(profile: dict | None) -> bool:
+    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo only)."""
+    return bool(profile) and profile.get("graphics") == "neogeo"
+
+
+def stretch_origin(session: Path) -> Path:
+    """The recorded game session a stretch was cut from (<game>_stretch_<first>-<last>); the session itself
+    otherwise."""
+    name, marker, _ = session.name.partition("_stretch_")
+    return session.with_name(name) if marker else session
+
+
+def session_frame_count(session: Path) -> int:
+    try:
+        return int(json.loads((session / "manifest.json").read_text(encoding="utf-8")).get("frames", 0))
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
 def tour_available(profile: dict | None) -> bool:
     """The automatic tour needs the game's level address (the family template only gives the inputs)."""
     tour = (profile or {}).get("auto_tour")
@@ -363,7 +382,8 @@ SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Graphics")]
-SESSION_KINDS = (("_tour", N_("Automatic tour")), ("_play_", N_("Game")), ("_capture_", N_("Demo")))
+SESSION_KINDS = (("_stretch_", N_("Stretch")), ("_tour", N_("Automatic tour")), ("_play_", N_("Game")),
+                 ("_capture_", N_("Demo")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
 GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
 GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "unsupported": "#9e9e9e"}
@@ -796,6 +816,7 @@ class MainWindow(QMainWindow):
         self.activity_bar.add("sessions", tr("Sessions"))
         self.activity_bar.add("sprites", tr("Sprites"))
         self.activity_bar.add("audio", tr("Audio"))
+        self.activity_bar.add("animations", tr("Animations"))
         self.activity_bar.add("log", tr("Log (Ctrl+J shows or hides the panel)"), kind="toggle")
         self.activity_bar.add_stretch()
         self.settings_button = self.activity_bar.add("settings", tr("Settings…"), kind="action")
@@ -967,12 +988,18 @@ class MainWindow(QMainWindow):
         self.open_session_button.clicked.connect(self.open_selected_session)
         self.open_output_button = QPushButton(tr("Open output folder"))
         self.open_output_button.clicked.connect(self.open_output)
+        self.stretch_button = QPushButton(tr("Capture a stretch…"))
+        self.stretch_button.setToolTip(tr("Replays the selected recorded game and saves every frame of a stretch: "
+                                          "its animations (Animations tab)."))
+        self.stretch_button.clicked.connect(self.capture_stretch)
         session_buttons.addWidget(self.delete_session_button)
         session_buttons.addWidget(self.open_session_button)
+        session_buttons.addWidget(self.stretch_button)
         session_buttons.addStretch(1)
         session_buttons.addWidget(self.open_output_button)
         session_layout.addLayout(session_buttons)
 
+        from .animation_view import AnimationPanel
         from .results_view import AudioPanel, SpritePanel
 
         self.result_tabs = QTabWidget()
@@ -981,9 +1008,13 @@ class MainWindow(QMainWindow):
         self.result_tabs.addTab(self.sprite_panel, tr("Sprites"))
         self.audio_panel = AudioPanel()
         self.result_tabs.addTab(self.audio_panel, tr("Audio"))
+        self.animation_panel = AnimationPanel()
+        self.animation_panel.new_animation_requested.connect(self.new_animation)
+        self.result_tabs.addTab(self.animation_panel, tr("Animations"))
         self._results_loaded_for: dict[int, tuple] = {}
         self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
-        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel}
+        self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel,
+                              "animations": self.animation_panel}
         self.result_tabs.currentChanged.connect(lambda *_: self._result_view_changed())
 
         # bottom panel: the log, as the Output panel of VS Code (opens by itself when a task fails)
@@ -1381,7 +1412,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "result_tabs"):
             return
         panel = self.result_tabs.currentWidget()
-        if panel not in (self.audio_panel, self.sprite_panel):
+        if panel not in (self.audio_panel, self.sprite_panel, self.animation_panel):
             return
         value = self.output_path.text().strip()
         root = Path(value) if value else ROOT / "output"
@@ -1395,6 +1426,10 @@ class MainWindow(QMainWindow):
                 root / game / "audio" if game else None,
                 game_data.find_game_file(game, game_data.TRACKS_FILE) if game else None,
             )
+        elif panel is self.animation_panel:
+            self.animation_panel.load(root / game / "animations" if game else None,
+                                      select=getattr(self, "_animation_to_select", None))
+            self._animation_to_select = None
         else:
             self.sprite_panel.load(root / game / "sprites" if game else None)
 
@@ -1756,6 +1791,10 @@ class MainWindow(QMainWindow):
         has_selection = bool(self.sessions.selectedItems())
         self.delete_session_button.setEnabled(has_selection and not busy)
         self.open_session_button.setEnabled(has_selection)
+        selected = self._selected_session_paths()
+        single = selected[0] if len(selected) == 1 else None
+        self.stretch_button.setVisible(stretch_available(profile))
+        self.stretch_button.setEnabled(not busy and single is not None and self._stretch_source(single) is not None)
         self.scan_button.setEnabled(not busy)
         self.settings_button.setEnabled(not busy)
         self.cancel_button.setVisible(busy and getattr(self, "_job_cancellable", True))
@@ -2519,6 +2558,116 @@ class MainWindow(QMainWindow):
         picked, accepted = QInputDialog.getItem(self, title, tr("Players:"), labels, 0, False)
         return labels.index(picked) + 1 if accepted else None
 
+    def _stretch_source(self, session: Path) -> Path | None:
+        """The .inp of a recorded game session (its own, or the one a stretch was cut from; MAME inp folder) when
+        the selected game's family can capture stretches, else None."""
+        if not stretch_available(self._effective_profile(self.selected_game)):
+            return None
+        recording = Path(self.mame_path.text().strip()) / "inp" / f"{stretch_origin(session).name}.inp"
+        return recording if recording.is_file() else None
+
+    def capture_stretch(self) -> None:
+        """Dense capture (sprites of every frame) of a stretch of the selected recorded game, then the animations
+        found in it (Animations tab)."""
+        selected = self._selected_session_paths()
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        if len(selected) != 1 or not game or self.worker is not None:
+            return
+        source = stretch_origin(selected[0])            # a stretch selected: its recorded game
+        if self._stretch_source(source) is None:
+            return
+        try:
+            mame = self._mame_directory()
+            output = self._output_directory()
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Capture a stretch"), str(exc))
+            return
+        from .stretch_view import StretchDialog
+
+        per_frame = disk_space.capture_bytes(profile, 1000, share_every=1, shot_every=0) // 1000
+        dialog = StretchDialog(source, session_frame_count(source), per_frame, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        first, last = dialog.stretch()
+        if not self._confirm_disk_space(tr("Capture a stretch"), (last - first + 1) * per_frame):
+            return
+        name = f"{source.name}_stretch_{first}-{last}"
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(APP_DIR / "capture.ps1"),
+                   "-Game", game, "-Mame", str(mame), "-Playback", source.name, "-Name", name, "-Force",
+                   "-ShareEvery", "1", "-SharePhase", str(first), "-Until", str(last),
+                   "-ShotEvery", "30", "-ShotFrom", str(first)]
+        rom_path = self.rom_path.text().strip()
+        if rom_path:
+            command += ["-RomPath", rom_path]
+        session = ROOT / "sessions" / name
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> str:
+            progress(0, 0, tr("Replay of the game up to frame {frame}").format(frame=last))
+            run_process(command, ROOT, log, process_tree_changed=process_tree_changed, disk_path=ROOT / "sessions")
+            if not (session / "manifest.json").is_file():
+                raise RuntimeError(tr("The capture did not complete: {path}").format(path=session))
+            self._pack_session(session, log, progress, process_tree_changed)
+            self._run_pysg(["animations", str(session), "--output-root", str(output)], log, progress,
+                           process_tree_changed)
+            return name
+
+        self.pending_session = name
+        self._start_job(tr("Stretch of {session}").format(session=source.name), operation, result_view="animations")
+
+    def new_animation(self, session_name: str) -> None:
+        """Guided animation: a click on an object of the stretch, its poses followed in the child process
+        (pysg animation-track), then the dialog to choose the steps (opened when the job completes)."""
+        if self.worker is not None:
+            return
+        session = ROOT / "sessions" / session_name
+        if not (session / "manifest.json").is_file():
+            QMessageBox.warning(self, tr("New animation"),
+                                tr("The session {name} is not in the sessions folder.").format(name=session_name))
+            return
+        try:
+            output = self._output_directory()
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("New animation"), str(exc))
+            return
+        from .animation_view import PickObjectDialog
+
+        dialog = PickObjectDialog(session, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.selection() is None:
+            return
+        frame, x, y = dialog.selection()
+        setname = json.loads((session / "manifest.json").read_text(encoding="utf-8")).get("setname", "")
+        track = output / str(setname) / "animations" / session_name / "tracks" / f"{frame}_{x}_{y}" / "track.json"
+
+        def operation(
+            log: Callable[[str], None],
+            progress: ProgressCallback,
+            process_tree_changed: ProcessTreeCallback,
+        ) -> dict:
+            progress(0, 0, tr("Following the object"))
+            self._run_pysg(["animation-track", str(session), "--frame", str(frame), "--x", str(x), "--y", str(y),
+                            "--output-root", str(output)], log, progress, process_tree_changed)
+            return {"kind": "animation_track", "track": str(track)}
+
+        self._start_job(tr("New animation from {session}").format(session=session_name), operation,
+                        result_view="animations")
+
+    def _open_track_dialog(self, track: Path) -> None:
+        from .animation_view import TrackDialog
+
+        if not track.is_file():
+            QMessageBox.warning(self, tr("New animation"), tr("No poses found: {path}").format(path=track))
+            return
+        dialog = TrackDialog(track, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.written:
+            self._log(tr("Animation saved: {path}").format(path=dialog.written[0]))
+            self._animation_to_select = dialog.written[0]
+            self._refresh_results(force=True)
+
     def extract_audio(self) -> None:
         game = self.selected_game
         profile = self._effective_profile(game)
@@ -2816,6 +2965,8 @@ class MainWindow(QMainWindow):
                     self.profile_drafts = updated_drafts
                     self._log(tr("Hardware analysis saved for {setname}.").format(setname=game))
         self.active_graphics_sessions.clear()
+        if isinstance(result, dict) and result.get("kind") == "animation_track":
+            self._open_track_dialog(Path(result["track"]))
         if isinstance(result, str):
             self._populate_sessions(select_name=result)
         elif self.pending_session:

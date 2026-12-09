@@ -2285,6 +2285,47 @@ def cmd_neogeo_validate(args) -> None:
         (session.path / "neogeo_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
+def cmd_animations(args) -> None:
+    """Animations found automatically in dense captures, with their reasons for doubt (pysg/animation_studio.py)."""
+    import time
+
+    from . import animation_studio as studio
+
+    started = time.time()
+    root = Path(args.output_root or ROOT / "output")
+    for path in args.sessions:
+        current = Session.load(path)
+        counts = studio.find_proposals(current, root, args.scale, args.fps, args.max, args.min_count)
+        print(tr("{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in "
+                 "{folder}").format(session=current.path.name, cycles=counts["cycles"], actions=counts["actions"],
+                                    parts=counts["part_cycles"], shots=counts["one_shots"],
+                                    folder=studio.session_folder(current, root) / studio.PROPOSALS), flush=True)
+    print(tr("Duration: {seconds:.0f} s").format(seconds=time.time() - started))
+
+
+def cmd_animation_track(args) -> None:
+    """The poses of the object clicked on a frame of a dense capture, in time order (track.json)."""
+    from . import animation_studio as studio
+
+    path = studio.track_poses(Session.load(args.session), args.frame, args.x, args.y,
+                              Path(args.output_root or ROOT / "output"))
+    data = studio.load_track(path)
+    print(tr("{poses} poses in {runs} steps: {path}").format(poses=len(data["poses"]), runs=len(data["runs"]),
+                                                             path=path))
+
+
+def cmd_animation_export(args) -> None:
+    """An animation made of chosen steps of a track: animated PNG, strip and JSON."""
+    from . import animation_studio as studio
+
+    runs = []
+    for part in args.steps.split(","):
+        first, _, last = part.partition("-")
+        runs += list(range(int(first), int(last or first) + 1))
+    for path in studio.export_animation(Path(args.track), runs, args.name, args.scale, args.fps):
+        print(path)
+
+
 def cmd_find_game_flag(args) -> None:
     """Find a RAM byte telling attract mode from game in progress (see pysg/game_flag.py)."""
     import subprocess as sp
@@ -2590,6 +2631,29 @@ def main(argv: list[str] | None = None) -> None:
                          "player loses quickly)")
     gf.add_argument("--show", type=int, default=12, help="candidates to print")
     gf.set_defaults(func=cmd_find_game_flag)
+    an = sub.add_parser("animations", help="animations found in dense captures (VRAM at every frame), with their "
+                        "reasons for doubt; output in <root>/<set>/animations/<session>/proposals")
+    an.add_argument("sessions", nargs="+")
+    an.add_argument("--output-root", help="output folder (default: output)")
+    an.add_argument("--scale", type=int, default=2)
+    an.add_argument("--fps", type=float, default=60.0, help="frames per second of the game (durations)")
+    an.add_argument("--max", type=int, default=200, help="at most N animations per kind and session")
+    an.add_argument("--min-count", type=int, default=1, help="animations seen fewer times are left out")
+    an.set_defaults(func=cmd_animations)
+    at = sub.add_parser("animation-track", help="poses of the object at x,y on a frame of a dense capture")
+    at.add_argument("session")
+    at.add_argument("--frame", type=int, required=True, help="frame number of the screenshot (from 1)")
+    at.add_argument("--x", type=int, required=True, help="screen pixel")
+    at.add_argument("--y", type=int, required=True, help="screen pixel")
+    at.add_argument("--output-root", help="output folder (default: output)")
+    at.set_defaults(func=cmd_animation_track)
+    ae = sub.add_parser("animation-export", help="animated PNG, strip and JSON from chosen steps of a track")
+    ae.add_argument("track", help="track.json written by animation-track")
+    ae.add_argument("--steps", required=True, help="steps (runs) in order, e.g. 0-5,8")
+    ae.add_argument("--name", required=True)
+    ae.add_argument("--scale", type=int, default=2)
+    ae.add_argument("--fps", type=float, default=60.0)
+    ae.set_defaults(func=cmd_animation_export)
     ngs = sub.add_parser("neogeo", help="Neo Geo: sheets of observed objects and scenery columns")
     ngs.add_argument("sessions", nargs="+")
     ngs.add_argument("--output-root", help="output folder (sheets in <root>\\<set>\\sprites)")

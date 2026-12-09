@@ -180,10 +180,10 @@ class MainWindowLayoutTests(unittest.TestCase):
     def test_activity_bar_switches_views_and_hides_the_panels(self):
         window = self._window()
         bar = window.activity_bar
-        self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "log", "settings"])
+        self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "animations", "log", "settings"])
         self.assertIs(window.settings_button, bar.buttons["settings"])
         self.assertEqual([window.result_tabs.tabText(i) for i in range(window.result_tabs.count())],
-                         ["Sessioni", "Sprite", "Audio"])               # the log is in the bottom panel
+                         ["Sessioni", "Sprite", "Audio", "Animazioni"])               # the log is in the bottom panel
         bar.buttons["sprites"].click()
         self.assertIs(window.result_tabs.currentWidget(), window.sprite_panel)
         window.result_tabs.setCurrentWidget(window.audio_panel)       # tabs and bar stay in step both ways
