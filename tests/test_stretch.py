@@ -103,5 +103,23 @@ class StretchTests(unittest.TestCase):
         self.assertFalse(same_game(100, [480, 500], 500))   # diverged: still different at the end
         self.assertFalse(same_game(100, list(range(0, 60, 5)), 500))   # too many differences
 
+    def test_the_timeline_keeps_a_valid_stretch(self):
+        from PySide6.QtWidgets import QApplication
+
+        from pysg.stretch_view import RangeSlider
+
+        QApplication.instance() or QApplication([])
+        timeline = RangeSlider()
+        timeline.setRange(1, 1000)
+        moves = []
+        timeline.rangeChanged.connect(lambda first, last: moves.append((first, last)))
+        timeline.setValues(100, 400, emit=True)
+        self.assertEqual(timeline.values(), (100, 400))
+        timeline.setValues(500, 300, emit=True)          # the last frame always after the first
+        self.assertEqual(timeline.values(), (500, 501))
+        timeline.setValues(-50, 5000)                     # clamped to the game
+        self.assertEqual(timeline.values(), (1, 1000))
+        self.assertEqual(moves, [(100, 400), (500, 501)])
+
 if __name__ == "__main__":
     unittest.main()

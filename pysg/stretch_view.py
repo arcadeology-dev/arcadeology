@@ -6,10 +6,10 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout,
+    QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from .i18n import tr
@@ -65,6 +65,150 @@ def seconds_text(frames: int) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
+class RangeSlider(QWidget):
+    """Timeline with two handles for the first and the last frame, like the trim of a video editor: the game's
+    screenshots as a film strip, the parts outside the stretch dimmed. Drag a handle to move one end, the inside
+    of the stretch to move both, click elsewhere to bring the nearest end there."""
+
+    rangeChanged = Signal(int, int)
+
+    HANDLE = 8          # handle width (pixels)
+    STRIP = 44          # film strip height
+    MARGIN = HANDLE     # room for the handles at the ends
+    ACCENT = QColor("#f5c400")
+
+    def __init__(self, session: Path | None = None, shots: list[int] | None = None, parent=None):
+        super().__init__(parent)
+        self.session, self.shots = session, shots or []
+        self.minimum, self.maximum = 1, 2
+        self.first, self.last = 1, 2
+        self._drag: tuple[str, int, int, int] | None = None     # (what, press x, first, last)
+        self._thumbs: dict[int, QPixmap] = {}
+        self.setMinimumHeight(self.STRIP + 8)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setMouseTracking(True)
+        self.setToolTip(tr("Drag the yellow handles to choose the first and the last frame, the inside to move "
+                           "the whole stretch."))
+
+    def sizeHint(self) -> QSize:
+        return QSize(600, self.STRIP + 8)
+
+    def setRange(self, minimum: int, maximum: int) -> None:
+        self.minimum, self.maximum = minimum, max(minimum + 1, maximum)
+        self.setValues(self.first, self.last)
+
+    def values(self) -> tuple[int, int]:
+        return self.first, self.last
+
+    def setValues(self, first: int, last: int, emit: bool = False) -> None:
+        first = max(self.minimum, min(first, self.maximum - 1))
+        last = max(first + 1, min(last, self.maximum))
+        if (first, last) == (self.first, self.last):
+            return
+        self.first, self.last = first, last
+        self.update()
+        if emit:
+            self.rangeChanged.emit(first, last)
+
+    # geometry
+    def _track(self) -> QRect:
+        return QRect(self.MARGIN, 4, max(1, self.width() - 2 * self.MARGIN), self.STRIP)
+
+    def _x(self, frame: int) -> int:
+        track = self._track()
+        return track.left() + round((frame - self.minimum) * track.width() / (self.maximum - self.minimum))
+
+    def _frame(self, x: int) -> int:
+        track = self._track()
+        return self.minimum + round((x - track.left()) * (self.maximum - self.minimum) / track.width())
+
+    def _thumb(self, shot: int, height: int) -> QPixmap | None:
+        if shot not in self._thumbs:
+            image = shot_image(self.session, shot) if self.session is not None else None
+            self._thumbs[shot] = (QPixmap() if image is None else
+                                  QPixmap.fromImage(image.scaledToHeight(height,
+                                                                         Qt.TransformationMode.SmoothTransformation)))
+        pixmap = self._thumbs[shot]
+        return None if pixmap.isNull() else pixmap
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        track = self._track()
+        painter.fillRect(track, QColor("#1b1b1f"))
+        # film strip: a screenshot every thumbnail width, the one nearest to the frame under it
+        aspect = 4 / 3
+        thumb_width = max(16, round(track.height() * aspect))
+        x = track.left()
+        painter.setClipRect(track)
+        while x < track.right():
+            shot = nearest_shot(self.shots, self._frame(x + thumb_width // 2))
+            pixmap = self._thumb(shot, track.height()) if shot is not None else None
+            if pixmap is not None:
+                painter.drawPixmap(x, track.top(), pixmap)
+            x += pixmap.width() if pixmap is not None else thumb_width
+        painter.setClipping(False)
+        # outside the stretch: dimmed
+        left, right = self._x(self.first), self._x(self.last)
+        shade = QColor(0, 0, 0, 170)
+        painter.fillRect(QRect(track.left(), track.top(), left - track.left(), track.height()), shade)
+        painter.fillRect(QRect(right, track.top(), track.right() - right + 1, track.height()), shade)
+        # the stretch: a yellow frame with a handle at each end
+        pen = QPen(self.ACCENT, 3)
+        painter.setPen(pen)
+        painter.drawLine(left, track.top() + 1, right, track.top() + 1)
+        painter.drawLine(left, track.bottom() - 1, right, track.bottom() - 1)
+        for edge, offset in ((left, -self.HANDLE), (right, 0)):
+            handle = QRect(edge + offset, track.top() - 2, self.HANDLE, track.height() + 4)
+            painter.fillRect(handle, self.ACCENT)
+            painter.setPen(QPen(QColor("#5a4600"), 1))
+            middle = handle.center().x()
+            painter.drawLine(middle, handle.top() + 12, middle, handle.bottom() - 12)
+        painter.end()
+
+    # mouse
+    def _hit(self, x: int) -> str:
+        left, right = self._x(self.first), self._x(self.last)
+        if left - self.HANDLE - 2 <= x <= left + 3:
+            return "first"
+        if right - 3 <= x <= right + self.HANDLE + 2:
+            return "last"
+        return "both" if left < x < right else ""
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        x = round(event.position().x())
+        what = self._hit(x)
+        if not what:                        # outside: the nearest end jumps there
+            frame = self._frame(x)
+            what = "first" if abs(frame - self.first) < abs(frame - self.last) else "last"
+            if what == "first":
+                self.setValues(frame, self.last, emit=True)
+            else:
+                self.setValues(self.first, frame, emit=True)
+        self._drag = (what, x, self.first, self.last)
+
+    def mouseMoveEvent(self, event) -> None:
+        x = round(event.position().x())
+        if self._drag is None:
+            what = self._hit(x)
+            self.setCursor(Qt.CursorShape.SizeHorCursor if what in ("first", "last") else
+                           Qt.CursorShape.OpenHandCursor if what == "both" else Qt.CursorShape.ArrowCursor)
+            return
+        what, start, first, last = self._drag
+        delta = self._frame(x) - self._frame(start)
+        if what == "first":
+            self.setValues(min(first + delta, last - 1), last, emit=True)
+        elif what == "last":
+            self.setValues(first, max(last + delta, first + 1), emit=True)
+        else:
+            delta = max(self.minimum - first, min(delta, self.maximum - last))
+            self.setValues(first + delta, last + delta, emit=True)
+
+    def mouseReleaseEvent(self, _event) -> None:
+        self._drag = None
+
+
 class StretchDialog(QDialog):
     """First and last frame of the stretch to capture densely; `bytes_per_frame` gives the size estimate."""
 
@@ -82,7 +226,6 @@ class StretchDialog(QDialog):
             "the animations found appear in the Animations tab, where you can also make your own."))
         intro.setWordWrap(True)
         layout.addWidget(intro)
-        form = QFormLayout()
         self.first = QSpinBox()
         self.last = QSpinBox()
         for box in (self.first, self.last):
@@ -93,9 +236,17 @@ class StretchDialog(QDialog):
         first = first or max(1, frames - length)
         self.first.setValue(first)
         self.last.setValue(min(frames, first + length))
-        form.addRow(tr("From:"), self.first)
-        form.addRow(tr("To:"), self.last)
-        layout.addLayout(form)
+        self.timeline = RangeSlider(session, self.shots)
+        self.timeline.setRange(1, max(2, frames))
+        self.timeline.setValues(self.first.value(), self.last.value())
+        layout.addWidget(self.timeline)
+        ends = QHBoxLayout()
+        ends.addWidget(QLabel(tr("From:")))
+        ends.addWidget(self.first)
+        ends.addStretch(1)
+        ends.addWidget(QLabel(tr("To:")))
+        ends.addWidget(self.last)
+        layout.addLayout(ends)
         previews = QHBoxLayout()
         self.first_preview, self.last_preview = QLabel(), QLabel()
         for label in (self.first_preview, self.last_preview):
@@ -103,6 +254,7 @@ class StretchDialog(QDialog):
             previews.addWidget(label)
         layout.addLayout(previews)
         self.summary = QLabel()
+        self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
         self.setMaximumWidth(760)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -113,6 +265,7 @@ class StretchDialog(QDialog):
         layout.addWidget(buttons)
         self.first.valueChanged.connect(self._update)
         self.last.valueChanged.connect(self._update)
+        self.timeline.rangeChanged.connect(self._timeline_moved)
         self._update()
 
     def _preview(self, label: QLabel, frame: int) -> None:
@@ -124,8 +277,16 @@ class StretchDialog(QDialog):
         label.setPixmap(QPixmap.fromImage(image).scaled(image.width() * PREVIEW_SCALE, image.height() * PREVIEW_SCALE))
         label.setToolTip(tr("Screenshot of frame {frame}").format(frame=shot))
 
+    def _timeline_moved(self, first: int, last: int) -> None:
+        for box, value in ((self.first, first), (self.last, last)):
+            box.blockSignals(True)
+            box.setValue(value)
+            box.blockSignals(False)
+        self._update()
+
     def _update(self) -> None:
         first, last = self.first.value(), self.last.value()
+        self.timeline.setValues(first, last)
         self._preview(self.first_preview, first)
         self._preview(self.last_preview, last)
         length = last - first + 1

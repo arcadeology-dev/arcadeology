@@ -454,7 +454,7 @@ msgid "Leaves the screen"
 msgstr ""
 
 #: pysg/animation_view.py:445
-#: pysg/stretch_view.py:122
+#: pysg/stretch_view.py:275
 msgid "(no screenshot)"
 msgstr ""
 
@@ -1328,7 +1328,7 @@ msgstr ""
 #: pysg/app.py:2690
 #: pysg/app.py:2681
 #: pysg/app.py:2702
-#: pysg/stretch_view.py:74
+#: pysg/stretch_view.py:218
 msgid "Extract animations"
 msgstr ""
 
@@ -1803,7 +1803,7 @@ msgid "Length of the demo capture (about 60 frames per second of play)"
 msgstr ""
 
 #: pysg/app.py:979
-#: pysg/stretch_view.py:112
+#: pysg/stretch_view.py:264
 msgid "Extract"
 msgstr ""
 
@@ -2404,34 +2404,38 @@ msgstr ""
 msgid "effects: {scanned} codes scanned, {sounding} make a sound, {unique} unique; {groups}"
 msgstr ""
 
-#: pysg/stretch_view.py:125
+#: pysg/stretch_view.py:222
+msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
+msgstr ""
+
+#: pysg/stretch_view.py:233
+msgid "frame"
+msgstr ""
+
+#: pysg/stretch_view.py:244
+msgid "From:"
+msgstr ""
+
+#: pysg/stretch_view.py:247
+msgid "To:"
+msgstr ""
+
+#: pysg/stretch_view.py:278
 #, python-brace-format
 msgid "Screenshot of frame {frame}"
 msgstr ""
 
-#: pysg/stretch_view.py:135
+#: pysg/stretch_view.py:296
 msgid "The last frame must come after the first."
 msgstr ""
 
-#: pysg/stretch_view.py:137
+#: pysg/stretch_view.py:298
 #, python-brace-format
 msgid "{frames} frames ({time}), about {size} MB; wait about {wait} (the game is played again up to the end of the stretch)"
 msgstr ""
 
-#: pysg/stretch_view.py:78
-msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
-msgstr ""
-
 #: pysg/stretch_view.py:90
-msgid "frame"
-msgstr ""
-
-#: pysg/stretch_view.py:96
-msgid "From:"
-msgstr ""
-
-#: pysg/stretch_view.py:97
-msgid "To:"
+msgid "Drag the yellow handles to choose the first and the last frame, the inside to move the whole stretch."
 msgstr ""
 
 #: pysg/theme.py:22
