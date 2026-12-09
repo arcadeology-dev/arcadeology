@@ -33,6 +33,75 @@ class StretchTests(unittest.TestCase):
             (session / "manifest.json").write_text(json.dumps({"frames": 600}))
             self.assertEqual(app.session_frame_count(session), 600)
 
+    def test_a_tour_is_played_again_with_its_choice_and_players(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest import mock
+
+        from pysg import app
+
+        profile = {"setname": "mslug", "auto_tour": {"level_addr": "0x10E3B7"},
+                   "auto_cheats": {"planes": ["Pistola", "Mitragliatrice pesante"]}}
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            new = root / "mslug_tour_2p_mitragliatricepesante_20261207_101010"
+            new.mkdir()
+            (new / app.TOUR_SETTINGS_FILE).write_text(json.dumps({"choice": 1, "players": 2}))
+            self.assertEqual(app.tour_settings(new, profile), {"choice": 1, "players": 2})
+            # older tours: the choice from the name, in the user's profile names
+            old = root / "mslug_tour_pistola_20261202_211925"
+            old.mkdir()
+            self.assertEqual(app.tour_settings(old, profile), {"choice": 0, "players": 1})
+            # or in the community profile's (English) names; players from the tour log
+            renamed = root / "mslug_tour_2p_heavymachinegun"
+            renamed.mkdir()
+            (renamed / "tour_log.txt").write_text("mslug tour: level byte 0x10E3B7, players 1,2\n")
+            community = root / "games" / "mslug"
+            community.mkdir(parents=True)
+            (community / "profile.json").write_text(json.dumps(
+                {"auto_cheats": {"planes": ["Pistol", "Heavy Machine Gun"]}}))
+            with mock.patch.object(app.game_data, "ROOT", root):
+                self.assertEqual(app.tour_settings(renamed, profile), {"choice": 1, "players": 2})
+            self.assertIsNone(app.tour_settings(root / "mslug_tour_unknownweapon", profile))
+            self.assertIsNone(app.tour_settings(root / "mslug_play_20261202_185932_821697", profile))
+            self.assertIsNone(app.tour_settings(new, {"graphics": "neogeo"}))
+
+    def test_a_tour_played_again_is_compared_on_the_saved_video_ram(self):
+        from pathlib import Path
+        from unittest import mock
+
+        import numpy as np
+
+        from pysg import animation_studio, session as session_module
+
+        class Frames(list):
+            def has(self, index):
+                return self[index] is not None
+
+        def fake(frames):
+            loaded = mock.Mock()
+            loaded.has_item.return_value = True
+            loaded.item_frames.return_value = Frames(frames)
+            return loaded
+
+        same, other = np.zeros(4, dtype=np.uint8), np.ones(4, dtype=np.uint8)
+        original = fake([same, None, same, None, same, same])
+        copy = fake([None, None, other, same, same, same])
+
+        def compare(first, second):
+            with mock.patch.object(session_module.Session, "load", side_effect=[first, second]),                     mock.patch.object(session_module, "share_has_frame", lambda share, i: share[i] is not None):
+                return animation_studio.replay_differences(Path("a"), Path("b"))
+
+        self.assertEqual(compare(original, copy), (3, [2], 5))
+
+    def test_same_game_when_the_frames_match_up_to_the_end(self):
+        from pysg.animation_studio import same_game
+
+        self.assertTrue(same_game(100, [], 500))
+        self.assertTrue(same_game(100, [3], 500))           # a transient difference on the first frame
+        self.assertFalse(same_game(100, [480, 500], 500))   # diverged: still different at the end
+        self.assertFalse(same_game(100, list(range(0, 60, 5)), 500))   # too many differences
 
 if __name__ == "__main__":
     unittest.main()

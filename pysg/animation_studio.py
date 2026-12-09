@@ -31,6 +31,38 @@ TRACK_FILE, REPORT_FILE = "track.json", "report.json"
 DEFAULT_FPS = 60.0
 
 
+REPLAY_MAX_DIFFERING = 0.1     # share of compared frames allowed to differ (a few transient bytes were seen)
+
+
+def replay_differences(original: Path, copy: Path, tag: str = "videoram") -> tuple[int, list[int], int | None]:
+    """Compares a session played again (a stretch of an automatic tour) with the original on the frames both
+    saved: their video RAM. Returns how many frames were compared, the frame indexes that differ and the last frame
+    index compared."""
+    from .session import Session, share_has_frame
+
+    first = Session.load(original)
+    second = Session.load(copy)
+    if not (first.has_item(tag) and second.has_item(tag)):
+        return 0, [], None
+    a, b = first.item_frames(tag), second.item_frames(tag)
+    compared, differing, last = 0, [], None
+    for index in range(min(len(a), len(b))):
+        if share_has_frame(a, index) and share_has_frame(b, index):
+            compared += 1
+            last = index
+            if not np.array_equal(np.asarray(a[index]), np.asarray(b[index])):
+                differing.append(index)
+    return compared, differing, last
+
+
+def same_game(compared: int, differing: list[int], last_compared: int | None) -> bool:
+    """A game played again is the same when its frames match up to the end: two games that diverge never match
+    again, while a frame or two can differ by a few bytes (sprite lists the game had not written yet)."""
+    if not differing:
+        return True
+    return differing[-1] != last_compared and len(differing) <= REPLAY_MAX_DIFFERING * compared
+
+
 def require_dense(session) -> None:
     """Animations need the sprites of every frame: a stretch captured with -ShareEvery 1, Neo Geo."""
     from .boards import snk_neogeo as ng

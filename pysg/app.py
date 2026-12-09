@@ -538,6 +538,61 @@ def tour_environment(profile: dict | None, plane: int | None, base: dict[str, st
     return env
 
 
+STRETCH_TOOLTIP = N_("Plays the selected recorded game or automatic tour again and saves every frame of a "
+                    "stretch: its animations (Animations tab).")
+TOUR_SETTINGS_FILE = "tour.json"        # {"choice": index or null, "players": 1|2}, written by every new tour
+TOUR_NAME_RE = re.compile(r"_tour_(2p_)?(.+?)(?:_\d{8}_\d{6})?$")
+TOUR_PLAYERS_RE = re.compile(r"players ([\d,]+)")
+
+
+def choice_key(name: object) -> str:
+    """A choice name as it appears in tour session names ("Heavy Machine Gun" -> "heavymachinegun")."""
+    return re.sub(r"[^a-z0-9]+", "", str(name).lower())
+
+
+def tour_settings(session: Path, profile: dict | None) -> dict | None:
+    """The choice and the number of players an automatic tour was played with, so it can be played again: from
+    <session>/tour.json, or for older tours from the session name (the choice in the user's or in the community
+    profile, whatever the language of its names) and tour_log.txt. None when the session is not a tour or the
+    choice is not known."""
+    if not tour_available(profile):
+        return None
+    try:
+        saved = json.loads((session / TOUR_SETTINGS_FILE).read_text(encoding="utf-8"))
+        choice = saved.get("choice")
+        return {"choice": None if choice is None else int(choice), "players": int(saved.get("players", 1))}
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    match = TOUR_NAME_RE.search(session.name)
+    if not match:
+        return None
+    players = 2 if match.group(1) else 1
+    try:
+        log = (session / "tour_log.txt").read_text(encoding="utf-8", errors="replace")
+        found = TOUR_PLAYERS_RE.search(log.splitlines()[0] if log else "")
+        if found:
+            players = len(found.group(1).split(","))
+    except OSError:
+        pass
+    suffix = match.group(2)
+    lists = [(profile.get("auto_cheats") or {}).get("planes") or []]
+    try:
+        community = json.loads((game_data.game_layers()[0] / str(profile.get("setname")) / game_data.PROFILE_FILE)
+                               .read_text(encoding="utf-8"))
+        lists.append((community.get("auto_cheats") or {}).get("planes") or [])
+    except (OSError, ValueError, AttributeError):
+        pass
+    if not lists[0]:
+        return {"choice": None, "players": players} if suffix == "auto" else None
+    for names in lists:
+        keys = [choice_key(name) for name in names]
+        if suffix in keys:
+            return {"choice": keys.index(suffix), "players": players}
+        if suffix.isdigit() and int(suffix) < len(lists[0]):
+            return {"choice": int(suffix), "players": players}
+    return None
+
+
 def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
     """pysg arguments for a Neo Geo profile: sheets in <output_root>\\<set>\\sprites."""
     options = profile.get("graphics_options") or {}
@@ -989,8 +1044,7 @@ class MainWindow(QMainWindow):
         self.open_output_button = QPushButton(tr("Open output folder"))
         self.open_output_button.clicked.connect(self.open_output)
         self.stretch_button = QPushButton(tr("Capture a stretch…"))
-        self.stretch_button.setToolTip(tr("Replays the selected recorded game and saves every frame of a stretch: "
-                                          "its animations (Animations tab)."))
+        self.stretch_button.setToolTip(tr(STRETCH_TOOLTIP))
         self.stretch_button.clicked.connect(self.capture_stretch)
         session_buttons.addWidget(self.delete_session_button)
         session_buttons.addWidget(self.open_session_button)
@@ -1794,7 +1848,9 @@ class MainWindow(QMainWindow):
         selected = self._selected_session_paths()
         single = selected[0] if len(selected) == 1 else None
         self.stretch_button.setVisible(stretch_available(profile))
-        self.stretch_button.setEnabled(not busy and single is not None and self._stretch_source(single) is not None)
+        plan, reason = self._stretch_plan(single) if single is not None else (None, "")
+        self.stretch_button.setEnabled(not busy and plan is not None)
+        self.stretch_button.setToolTip(reason or tr(STRETCH_TOOLTIP))
         self.scan_button.setEnabled(not busy)
         self.settings_button.setEnabled(not busy)
         self.cancel_button.setVisible(busy and getattr(self, "_job_cancellable", True))
@@ -2321,7 +2377,7 @@ class MainWindow(QMainWindow):
                 return
             plane = [tr(name) for name in planes].index(choice)
             # the session name keeps the profile's own (English) name, whatever the interface language
-            suffix = re.sub(r"[^a-z0-9]+", "", str(planes[plane]).lower()) or str(plane)
+            suffix = choice_key(planes[plane]) or str(plane)
         players = 1
         if tour_two_players(profile):
             number = self._ask_player_count(tr("Automatic tour"))
@@ -2396,6 +2452,9 @@ class MainWindow(QMainWindow):
             if not manifest_path.is_file():
                 raise RuntimeError(tr("The automatic tour did not create the manifest: {path}").format(path=session_path))
             check_captured_session(json.loads(manifest_path.read_text(encoding="utf-8")), profile)
+            # how to play the same tour again (Capture a stretch of it)
+            (session_path / TOUR_SETTINGS_FILE).write_text(
+                json.dumps({"choice": plane, "players": players}), encoding="utf-8")
             self._pack_session(session_path, log, progress, process_tree_changed)
             levels = tour_levels(session_path)
             log(tr("Automatic tour finished: levels {levels}").format(
@@ -2558,25 +2617,42 @@ class MainWindow(QMainWindow):
         picked, accepted = QInputDialog.getItem(self, title, tr("Players:"), labels, 0, False)
         return labels.index(picked) + 1 if accepted else None
 
+    def _stretch_plan(self, session: Path) -> tuple[dict | None, str]:
+        """How a stretch of the session (or of the one a stretch was cut from) can be played again: a recorded game
+        ({"kind": "playback"}, its .inp in the MAME inp folder) or an automatic tour ({"kind": "tour", "choice",
+        "players"}); None and the reason otherwise."""
+        profile = self._effective_profile(self.selected_game)
+        if not stretch_available(profile):
+            return None, ""
+        source = stretch_origin(session)
+        recording = Path(self.mame_path.text().strip()) / "inp" / f"{source.name}.inp"
+        if recording.is_file():
+            return {"kind": "playback", "source": source}, ""
+        if "_tour_" in source.name:
+            settings = tour_settings(source, profile)
+            if settings is None:
+                return None, tr("This automatic tour cannot be played again: its weapon or character is not known.")
+            return {"kind": "tour", "source": source, **settings}, ""
+        return None, tr("Only for recorded games and automatic tours: this session has no recording (.inp) to "
+                        "play again.")
+
     def _stretch_source(self, session: Path) -> Path | None:
-        """The .inp of a recorded game session (its own, or the one a stretch was cut from; MAME inp folder) when
-        the selected game's family can capture stretches, else None."""
-        if not stretch_available(self._effective_profile(self.selected_game)):
-            return None
-        recording = Path(self.mame_path.text().strip()) / "inp" / f"{stretch_origin(session).name}.inp"
-        return recording if recording.is_file() else None
+        plan, _ = self._stretch_plan(session)
+        return plan["source"] if plan else None
 
     def capture_stretch(self) -> None:
-        """Dense capture (sprites of every frame) of a stretch of the selected recorded game, then the animations
-        found in it (Animations tab)."""
+        """Dense capture (sprites of every frame) of a stretch of the selected recorded game or automatic tour (played
+        again: a tour must give the same frames, checked on the video RAM the tour saved), then the animations found
+        in it (Animations tab)."""
         selected = self._selected_session_paths()
         game = self.selected_game
         profile = self._effective_profile(game)
         if len(selected) != 1 or not game or self.worker is not None:
             return
-        source = stretch_origin(selected[0])            # a stretch selected: its recorded game
-        if self._stretch_source(source) is None:
+        plan, _ = self._stretch_plan(selected[0])
+        if plan is None:
             return
+        source = plan["source"]                         # a stretch selected: its recorded game or tour
         try:
             mame = self._mame_directory()
             output = self._output_directory()
@@ -2594,9 +2670,19 @@ class MainWindow(QMainWindow):
             return
         name = f"{source.name}_stretch_{first}-{last}"
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(APP_DIR / "capture.ps1"),
-                   "-Game", game, "-Mame", str(mame), "-Playback", source.name, "-Name", name, "-Force",
+                   "-Game", game, "-Mame", str(mame), "-Name", name, "-Force",
                    "-ShareEvery", "1", "-SharePhase", str(first), "-Until", str(last),
                    "-ShotEvery", "30", "-ShotFrom", str(first)]
+        env = None
+        if plan["kind"] == "tour":
+            try:
+                env = tour_environment(profile, plan["choice"], players=plan["players"])
+            except ValueError as exc:
+                QMessageBox.warning(self, tr("Capture a stretch"), str(exc))
+                return
+            command += ["-Frames", "0", "-Script", str(APP_DIR / "mame_probe" / "shmup_tour.lua")]
+        else:
+            command += ["-Playback", source.name]
         rom_path = self.rom_path.text().strip()
         if rom_path:
             command += ["-RomPath", rom_path]
@@ -2608,9 +2694,24 @@ class MainWindow(QMainWindow):
             process_tree_changed: ProcessTreeCallback,
         ) -> str:
             progress(0, 0, tr("Replay of the game up to frame {frame}").format(frame=last))
-            run_process(command, ROOT, log, process_tree_changed=process_tree_changed, disk_path=ROOT / "sessions")
+            run_process(command, ROOT, log, process_tree_changed=process_tree_changed, env=env,
+                        disk_path=ROOT / "sessions")
             if not (session / "manifest.json").is_file():
                 raise RuntimeError(tr("The capture did not complete: {path}").format(path=session))
+            if plan["kind"] == "tour":
+                from .animation_studio import replay_differences, same_game
+
+                progress(0, 0, tr("Comparing with the automatic tour"))
+                compared, differing, last_compared = replay_differences(source, session)
+                if not same_game(compared, differing, last_compared):
+                    raise RuntimeError(tr(
+                        "The automatic tour played again differs from {source} from frame {frame}: the stretch "
+                        "is not the one chosen (cheats or profile changed since the tour?). The capture is in "
+                        "{path}: you can delete it.").format(source=source.name, frame=differing[0] + 1, path=session))
+                log(tr("Same game as the automatic tour: {count} frames compared").format(count=compared))
+                if differing:
+                    log(tr("{count} of them differ by a few bytes (first frame {frame}): transient, the game is "
+                           "the same").format(count=len(differing), frame=differing[0] + 1))
             self._pack_session(session, log, progress, process_tree_changed)
             self._run_pysg(["animations", str(session), "--output-root", str(output)], log, progress,
                            process_tree_changed)

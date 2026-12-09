@@ -244,6 +244,9 @@ msgstr "Chiudi il pannello (Ctrl+J)"
 msgid "Closing failed"
 msgstr "Chiusura non riuscita"
 
+msgid "Comparing with the automatic tour"
+msgstr "Confronto con il giro automatico"
+
 #, python-brace-format
 msgid "Completed: {title}"
 msgstr "Completato: {title}"
@@ -705,6 +708,9 @@ msgstr "Non ancora supportato"
 msgid "One-shot animations"
 msgstr "Animazioni singole"
 
+msgid "Only for recorded games and automatic tours: this session has no recording (.inp) to play again."
+msgstr "Solo per le partite registrate e i giri automatici: questa sessione non ha una registrazione (.inp) da rigiocare."
+
 msgid "Only reliable"
 msgstr "Solo affidabili"
 
@@ -790,6 +796,9 @@ msgstr "Giocatori:"
 msgid "Playing: {track} · output: {device}"
 msgstr "In riproduzione: {track} · uscita: {device}"
 
+msgid "Plays the selected recorded game or automatic tour again and saves every frame of a stretch: its animations (Animations tab)."
+msgstr "Rigioca la partita registrata o il giro automatico selezionato e salva ogni frame di un tratto: le sue animazioni (scheda Animazioni)."
+
 #, python-brace-format
 msgid "Point {x}, {y}: press OK to follow the object."
 msgstr "Punto {x}, {y}: premi OK per seguire l'oggetto."
@@ -874,9 +883,6 @@ msgstr "Ripeti analisi hardware"
 msgid "Replay of the game up to frame {frame}"
 msgstr "Rigiocata della partita fino al frame {frame}"
 
-msgid "Replays the selected recorded game and saves every frame of a stretch: its animations (Animations tab)."
-msgstr "Rigioca la partita registrata selezionata e salva ogni frame di un tratto: le sue animazioni (scheda Animazioni)."
-
 #, python-brace-format
 msgid "Report: {path}"
 msgstr "Report: {path}"
@@ -884,6 +890,10 @@ msgstr "Report: {path}"
 #, python-brace-format
 msgid "Result: {summary}"
 msgstr "Risultato: {summary}"
+
+#, python-brace-format
+msgid "Same game as the automatic tour: {count} frames compared"
+msgstr "Stessa partita del giro automatico: {count} frame confrontati"
 
 msgid "Save the game as a draft after checking its ROMs with MAME"
 msgstr "Salva il gioco come bozza dopo aver verificato le ROM con MAME"
@@ -1123,6 +1133,10 @@ msgid "The automatic tour did not create the manifest: {path}"
 msgstr "Il giro automatico non ha creato il manifesto: {path}"
 
 #, python-brace-format
+msgid "The automatic tour played again differs from {source} from frame {frame}: the stretch is not the one chosen (cheats or profile changed since the tour?). The capture is in {path}: you can delete it."
+msgstr "Il giro automatico rigiocato è diverso da {source} dal frame {frame}: il tratto non è quello scelto (cheat o profilo cambiati dopo il giro?). La cattura è in {path}: puoi eliminarla."
+
+#, python-brace-format
 msgid "The capture did not complete: {path}"
 msgstr "La cattura non è stata completata: {path}"
 
@@ -1211,6 +1225,9 @@ msgstr "Tema"
 
 msgid "These sessions already have results or an earlier / incomplete state:"
 msgstr "Queste sessioni hanno già risultati oppure uno stato precedente/incompleto:"
+
+msgid "This automatic tour cannot be played again: its weapon or character is not known."
+msgstr "Questo giro automatico non si può rigiocare: non si conosce l'arma o il personaggio scelto."
 
 msgid "Those sheets will be replaced by the ones of the selected sessions."
 msgstr "Quegli sheet verranno sostituiti da quelli delle sessioni selezionate."
@@ -1579,6 +1596,10 @@ msgstr "verificate"
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr "{address}: in partita {game}, in attract {attract}"
+
+#, python-brace-format
+msgid "{count} of them differ by a few bytes (first frame {frame}): transient, the game is the same"
+msgstr "{count} differiscono per pochi byte (primo frame {frame}): differenza transitoria, la partita è la stessa"
 
 #, python-brace-format
 msgid "{family} audio configuration (M1 track list)"
