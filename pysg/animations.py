@@ -197,6 +197,10 @@ def cycle_spans(patterns: list[int]) -> list[tuple[int, int, int]]:
     while i < len(patterns):
         match = None
         for period in range(2, MAX_CYCLE + 1):
+            if i + 2 * period > len(patterns):
+                break                       # no room for two repetitions, nor for any longer period
+            if patterns[i + period] != patterns[i]:
+                continue                    # the second repetition does not even begin the same
             repetitions = 0
             while (i + (repetitions + 1) * period <= len(patterns)
                    and patterns[i + repetitions * period:i + (repetitions + 1) * period] == patterns[i:i + period]):
@@ -256,9 +260,18 @@ def part_chains(track: list[tuple[int, Item]]) -> list[list[tuple[int, int]]]:
     chains: list[list[tuple[int, int]]] = []
     open_chains: list[tuple[int, int, int]] = []          # (chain, dx, dy)
     for index, item in track:
-        options = sorted((abs(dx - cdx) + abs(dy - cdy), p, k)
-                         for p, (_, dx, dy) in enumerate(item.parts)
-                         for k, (_, cdx, cdy) in enumerate(open_chains))
+        if len(item.parts) * len(open_chains) > 16:     # many parts (a boss): the distances at once
+            here = np.array([(dx, dy) for _, dx, dy in item.parts], np.int64)
+            there = np.array([(cdx, cdy) for _, cdx, cdy in open_chains], np.int64)
+            distance = np.abs(here[:, None, :] - there[None, :, :]).sum(axis=2)
+            ps, ks = np.nonzero(distance <= PART_CHAIN_DISTANCE)
+            near = distance[ps, ks]
+            order = np.lexsort((ks, ps, near))
+            options = [(int(near[o]), int(ps[o]), int(ks[o])) for o in order]
+        else:
+            options = sorted((abs(dx - cdx) + abs(dy - cdy), p, k)
+                             for p, (_, dx, dy) in enumerate(item.parts)
+                             for k, (_, cdx, cdy) in enumerate(open_chains))
         chosen, taken = {}, set()
         for distance, p, k in options:
             if distance <= PART_CHAIN_DISTANCE and p not in chosen and k not in taken:
@@ -478,9 +491,14 @@ def near_duplicate(a: list[np.ndarray], b: list[np.ndarray], cycle: bool) -> boo
     starting pose."""
     if len(a) != len(b) or not a:
         return False
-    a = [trimmed(image) for image in a]
+    return near_duplicate_trimmed([trimmed(image) for image in a], [trimmed(image) for image in b], cycle)
+
+
+def near_duplicate_trimmed(a: list[np.ndarray], b: list[np.ndarray], cycle: bool) -> bool:
+    """`near_duplicate` on poses already trimmed (a mirrored trimmed pose is the trimmed mirrored pose)."""
+    if len(a) != len(b) or not a:
+        return False
     for side in (b, [image[:, ::-1] for image in b]):
-        side = [trimmed(image) for image in side]
         for shift in range(len(side) if cycle else 1):
             scores = [pose_match(x, y) for x, y in zip(a, side[shift:] + side[:shift])]
             if min(scores) >= NEAR_POSE and sum(scores) / len(scores) >= NEAR_MATCH:

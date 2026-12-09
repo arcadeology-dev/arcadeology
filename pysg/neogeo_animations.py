@@ -90,7 +90,8 @@ class NeoGeoObjects:
 
 
 def entities(objects: list) -> list[list]:
-    """Columns sharing a palette whose boxes touch, joined (union-find), in sprite order."""
+    """Columns sharing a palette whose boxes touch, joined (union-find), in sprite order. Only the columns of one
+    palette are compared with each other (the groups do not depend on the order of the joins)."""
     parent = list(range(len(objects)))
 
     def find(i):
@@ -99,11 +100,21 @@ def entities(objects: list) -> list[list]:
             i = parent[i]
         return i
 
-    for i, a in enumerate(objects):
-        for j in range(i + 1, len(objects)):
-            b = objects[j]
-            if a.palettes & b.palettes and ns._touch(a, b):
-                parent[find(i)] = find(j)
+    boxes = [(c.x - ns.TOUCH_GAP, c.y - ns.TOUCH_GAP, c.x + c.width, c.y + c.height) for c in objects]
+    by_palette: dict[int, list[int]] = {}
+    for i, column in enumerate(objects):
+        for palette in column.palettes:
+            by_palette.setdefault(palette, []).append(i)
+    for members in by_palette.values():
+        for n, i in enumerate(members):
+            ax0, ay0, ax1, ay1 = boxes[i]
+            for j in members[n + 1:]:
+                bx0, by0, bx1, by1 = boxes[j]
+                # ns._touch: a.x - gap <= b.x + b.w and b.x - gap <= a.x + a.w (same for y)
+                if ax0 <= bx1 and bx0 <= ax1 and ay0 <= by1 and by0 <= ay1:
+                    root_i, root_j = find(i), find(j)
+                    if root_i != root_j:
+                        parent[root_i] = root_j
     groups: dict[int, list] = {}
     for i, column in enumerate(objects):
         groups.setdefault(find(i), []).append(column)

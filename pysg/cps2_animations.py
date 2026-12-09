@@ -16,6 +16,7 @@ from .boards import capcom_cps2 as cps2
 from .progress import ProgressReporter
 
 TOUCH_GAP = 2              # pixels between two entries of one entity
+GRID = 64                  # pixels: cells of the grid that limits the touch tests
 WRAP = 0x400               # sprite coordinates are 10 bits
 SHOT_LAG = cps2.SPRITE_LAG_FRAMES
 
@@ -51,6 +52,7 @@ class Cps2Objects:
         self.session = session
         self.tiles = cps2.decode(session.region(cps2.GFX_REGION), cps2.SPRITE_LAYOUT)
         self._empty: dict[int, bool] = {}
+        self._shapes: dict[tuple, tuple] = {}     # (tile codes, width) -> non-empty (code, dx, dy)
         self.object_rams = [session.share_frames(tag) for tag in cps2.OBJECT_RAM_SHARES]
         self.output = session.share_frames(":output")
         self.bank = session.watch(*cps2.OBJECT_RAM_BANK_WATCH)
@@ -95,12 +97,22 @@ class Cps2Objects:
         registers = self.output[min(index + 1, len(self.output) - 1)]
         result = []
         for sprite in cps2.iter_sprite_objects(np.asarray(ram[index]), np.asarray(registers)):
+            # the non-empty tiles of a block and their places in it repeat from frame to frame: computed once
+            key = (sprite.tile_codes, sprite.width)
+            shape = self._shapes.get(key)
+            if shape is None:
+                shape = self._shapes[key] = tuple(
+                    (code % len(self.tiles), (n % sprite.width) * 16, (n // sprite.width) * 16)
+                    for n, code in enumerate(sprite.tile_codes) if not self.empty(code))
             tiles = []
-            for code, x, y in cps2.sprite_tile_positions(sprite):
+            for code, dx, dy in shape:
+                # cps2.sprite_tile_positions: every tile wrapped to 10 bits on its own, then signed
+                x = ((sprite.x + dx) & 0x3ff) - cps2.SCREEN_ORIGIN_X
+                y = ((sprite.y + dy) & 0x3ff) - cps2.SCREEN_ORIGIN_Y
                 x = x - WRAP if x >= WRAP // 2 else x
                 y = y - WRAP if y >= WRAP // 2 else y
-                if -16 < x < self.width and -16 < y < self.height and not self.empty(code):
-                    tiles.append((code % len(self.tiles), x, y))
+                if -16 < x < self.width and -16 < y < self.height:
+                    tiles.append((code, x, y))
             if tiles:
                 result.append((sprite.color_group, sprite.flip_x, sprite.flip_y, tuple(tiles)))
         return result
@@ -173,7 +185,8 @@ def _touch(a: tuple, b: tuple) -> bool:
 
 def entities(entries: list) -> list[list]:
     """Entries with the same colour group whose boxes touch, or with the same box, joined (union-find), in object
-    RAM order."""
+    RAM order. Only entries of one colour group, or with one box, are compared (the groups do not depend on the
+    order of the joins)."""
     parent = list(range(len(entries)))
     boxes = [box([entry]) for entry in entries]
 
@@ -183,12 +196,34 @@ def entities(entries: list) -> list[list]:
             i = parent[i]
         return i
 
-    for i, a in enumerate(entries):
-        for j in range(i + 1, len(entries)):
-            # same colour group and touching, or the same box (one sprite drawn in layers of two colour groups:
-            # Giga Wing's planes)
-            if (a[0] == entries[j][0] and _touch(boxes[i], boxes[j])) or boxes[i] == boxes[j]:
-                parent[find(i)] = find(j)
+    def join(i, j):
+        root_i, root_j = find(i), find(j)
+        if root_i != root_j:
+            parent[root_i] = root_j
+
+    by_color: dict[int, list[int]] = {}
+    by_box: dict[tuple, int] = {}
+    for i, entry in enumerate(entries):
+        by_color.setdefault(entry[0], []).append(i)
+        if boxes[i] in by_box:                  # one sprite drawn in layers of two colour groups (Giga Wing's planes)
+            join(by_box[boxes[i]], i)
+        else:
+            by_box[boxes[i]] = i
+    for members in by_color.values():
+        # a grid: two boxes touch only if their spans widened by TOUCH_GAP share a cell (many bullets of one colour)
+        cells: dict[tuple, list[int]] = {}
+        for i in members:
+            x0, y0, x1, y1 = boxes[i]
+            for cx in range((x0 - TOUCH_GAP) // GRID, x1 // GRID + 1):
+                for cy in range((y0 - TOUCH_GAP) // GRID, y1 // GRID + 1):
+                    cells.setdefault((cx, cy), []).append(i)
+        for cell in cells.values():
+            for n, i in enumerate(cell):
+                a = boxes[i]
+                for j in cell[n + 1:]:
+                    root_i, root_j = find(i), find(j)
+                    if root_i != root_j and _touch(a, boxes[j]):    # already joined: nothing to test
+                        parent[root_i] = root_j
     groups: dict[int, list] = {}
     for i, entry in enumerate(entries):
         groups.setdefault(find(i), []).append(entry)

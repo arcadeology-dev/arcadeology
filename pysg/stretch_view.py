@@ -64,7 +64,7 @@ def nearest_shot(shots: list[int], frame: int) -> int | None:
 # +390 MB), mslug_dense_test 8,760 frames (131 s, +910 MB)
 CAPTURE_SPEED = {"neogeo": 7.0, "cps2": 5.0}      # times real time: the game played again up to the stretch
 DENSE_SPEED = {"neogeo": 3.0, "cps2": 2.0}        # times real time inside the stretch (every frame saved)
-ANALYSIS_FPS = {"neogeo": 75.0, "cps2": 175.0}    # frames a second: objects followed, animations found
+ANALYSIS_FPS = {"neogeo": 110.0, "cps2": 190.0}   # frames a second: objects followed, animations found
 ANALYSIS_START = {"neogeo": 10, "cps2": 25}       # seconds: graphics decoded, pictures of the proposals written
 START_SECONDS = 15                                 # MAME start, packing the session
 ANALYSIS_BYTES_PER_FRAME = 15_000                  # memory that grows with the stretch (patterns, long tracks)

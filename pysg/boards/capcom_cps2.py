@@ -325,10 +325,10 @@ def iter_sprite_objects(
     x_offset = SCREEN_ORIGIN_X - output_x
     y_offset = SCREEN_ORIGIN_Y - output_y
 
-    words = np.asarray(object_ram, dtype=np.uint8).view(">u2")
+    words = np.asarray(object_ram, dtype=np.uint8).view(">u2").tolist()      # Python ints once, not per value
     result = []
-    for offset in range(0, words.size, 4):
-        raw_x, raw_y, code, color = (int(value) for value in words[offset:offset + 4])
+    for offset in range(0, len(words), 4):
+        raw_x, raw_y, code, color = words[offset:offset + 4]
         if raw_y >= 0x8000 or color >= 0xff00:
             break
         if not (raw_x or raw_y or code or color):

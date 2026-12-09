@@ -234,12 +234,15 @@ def merge_near_duplicates(entries: dict, cycle: bool) -> dict:
     the most seen, with the counts added up and the FLAG_MERGED reason."""
     kept: list[dict] = []
     for key, entry in sorted(entries.items(), key=lambda item: -item[1]["count"]):
-        twin = next((other for other in kept if anim.near_duplicate(other["images"], entry["images"], cycle)), None)
+        poses = [anim.trimmed(image) for image in entry["images"]]
+        twin = next((other for other in kept if anim.near_duplicate_trimmed(other["trimmed"], poses, cycle)), None)
         if twin is None:
-            kept.append({**entry, "key": key})
+            kept.append({**entry, "key": key, "trimmed": poses})
         else:
             twin["count"] += entry["count"]
             twin["flags"].add(anim.FLAG_MERGED)
+    for entry in kept:
+        del entry["trimmed"]
     return {entry.pop("key"): entry for entry in kept}
 
 
