@@ -1563,6 +1563,7 @@ msgid "The CPS-2 capture lacks the :gfxram/:cps_a_regs samples the profile requi
 msgstr ""
 
 #: pysg/app.py:384
+#: pysg/app.py:387
 #: pysg/app.py:876
 #: pysg/app.py:1069
 msgid "Animations"
@@ -1610,10 +1611,6 @@ msgstr ""
 #: pysg/app.py:387
 #: pysg/app.py:962
 msgid "Game"
-msgstr ""
-
-#: pysg/app.py:387
-msgid "Stretch"
 msgstr ""
 
 #: pysg/app.py:388

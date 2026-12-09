@@ -384,7 +384,7 @@ BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 SESSION_COLUMNS = [N_("Session"), N_("Date"), N_("Type"), N_("Frames"), N_("Size"), N_("Levels"), N_("Animations"),
                    N_("Graphics")]
 ANIMATIONS_COLUMN = 6
-SESSION_KINDS = (("_stretch_", N_("Stretch")), ("_tour", N_("Automatic tour")), ("_play_", N_("Game")),
+SESSION_KINDS = (("_stretch_", N_("Animations")), ("_tour", N_("Automatic tour")), ("_play_", N_("Game")),
                  ("_capture_", N_("Demo")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
 GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
