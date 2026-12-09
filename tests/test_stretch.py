@@ -121,5 +121,27 @@ class StretchTests(unittest.TestCase):
         self.assertEqual(timeline.values(), (1, 1000))
         self.assertEqual(moves, [(100, 400), (500, 501)])
 
+    def test_timecodes_follow_the_real_refresh_rate(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from pysg.stretch_view import session_refresh, timecode, timecode_frame
+
+        self.assertEqual(timecode(1, 60), "00:00:00")
+        self.assertEqual(timecode(72590, 60), "20:09:49")
+        self.assertEqual(timecode(72590, 59.185606), "20:26:27")      # a Neo Geo second is a little longer
+        for rate in (60, 59.185606):
+            self.assertTrue(all(timecode_frame(timecode(frame, rate), rate) == frame for frame in range(1, 20000)))
+        self.assertEqual(timecode_frame("1:00", 60), 61)                # seconds and frames only
+        self.assertIsNone(timecode_frame("00:75:00", 60))
+        self.assertIsNone(timecode_frame("frame 12", 60))
+        with TemporaryDirectory() as folder:
+            session = Path(folder)
+            (session / "manifest.json").write_text(json.dumps({"family": "neogeo", "screen": {"width": 320}}))
+            self.assertAlmostEqual(session_refresh(session), 59.185606)  # captured before "refresh"
+            (session / "manifest.json").write_text(json.dumps({"screen": {"refresh": 57.5}}))
+            self.assertEqual(session_refresh(session), 57.5)
+
 if __name__ == "__main__":
     unittest.main()

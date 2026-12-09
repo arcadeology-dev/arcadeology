@@ -436,6 +436,9 @@ msgstr "Genera sprite sheet"
 msgid "Generate {family} sheets (experimental)"
 msgstr "Genera sheet {family} (sperimentale)"
 
+msgid "Give the animation a name."
+msgstr "Dai un nome all'animazione."
+
 msgid "Graphics"
 msgstr "Grafica"
 
@@ -565,6 +568,10 @@ msgstr "Esce dallo schermo"
 
 msgid "Length of the demo capture (about 60 frames per second of play)"
 msgstr "Durata della cattura demo (circa 60 frame al secondo di gioco)"
+
+#, python-brace-format
+msgid "Length {time} ({frames} frames) · about {size} MB · wait about {wait} (the game is played again up to the end of the stretch)"
+msgstr "Durata {time} ({frames} frame) · circa {size} MB · attesa circa {wait} (la partita viene rigiocata fino alla fine del tratto)"
 
 #, python-brace-format
 msgid "Level {level}"
@@ -949,8 +956,8 @@ msgid "Screen {width}x{height} differs from the 320x224 render"
 msgstr "Schermo {width}x{height} diverso dal render 320x224"
 
 #, python-brace-format
-msgid "Screenshot of frame {frame}"
-msgstr "Schermata del frame {frame}"
+msgid "Screenshot at {time} (frame {frame})"
+msgstr "Schermata a {time} (frame {frame})"
 
 msgid "Search by name or set…"
 msgstr "Cerca per nome o set…"
@@ -1414,9 +1421,6 @@ msgstr[1] "estratto: {n} tracce"
 msgid "folder does not exist: {folder}"
 msgstr "cartella inesistente: {folder}"
 
-msgid "frame"
-msgstr "frame"
-
 #, python-brace-format
 msgid "frame {frame}"
 msgstr "frame {frame}"
@@ -1649,10 +1653,6 @@ msgstr "{folder}: profilo valido ({warnings} avvisi)"
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr "{folder}: {errors} errori, {warnings} avvisi"
-
-#, python-brace-format
-msgid "{frames} frames ({time}), about {size} MB; wait about {wait} (the game is played again up to the end of the stretch)"
-msgstr "{frames} frame ({time}), circa {size} MB; attesa circa {wait} (la partita viene rigiocata fino alla fine del tratto)"
 
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"

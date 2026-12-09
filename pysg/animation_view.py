@@ -570,6 +570,13 @@ class TrackDialog(QDialog):
         bottom.addWidget(QLabel(tr("Name")))
         self.name = QLineEdit()
         self.name.setPlaceholderText(tr("e.g. run, jump, death"))
+        # a name ready: Generate only needs the steps (the text is selected, typing replaces it)
+        custom = self.track_file.parent.parent.parent / studio.CUSTOM
+        number = 1
+        while (custom / f"animation_{number}.png").exists():
+            number += 1
+        self.name.setText(f"animation_{number}")
+        self.name.selectAll()
         bottom.addWidget(self.name, 1)
         self.summary = QLabel("")
         bottom.addWidget(self.summary)
@@ -598,7 +605,11 @@ class TrackDialog(QDialog):
         self._update_button()
 
     def _update_button(self) -> None:
-        self.generate_button.setEnabled(bool(self.selected_steps()) and bool(self.name.text().strip()))
+        steps, named = bool(self.selected_steps()), bool(self.name.text().strip())
+        self.generate_button.setEnabled(steps and named)
+        self.generate_button.setToolTip("" if steps and named else
+                                        tr("Select the steps of the animation.") if not steps else
+                                        tr("Give the animation a name."))
 
     def generate(self) -> None:
         name = self.name.text().strip()

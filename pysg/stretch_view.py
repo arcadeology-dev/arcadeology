@@ -3,6 +3,8 @@ recorded game's screenshots nearest to them."""
 from __future__ import annotations
 
 import json
+import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -60,9 +62,81 @@ REPLAY_SPEED = 7          # a game played again headless runs about 7 times fast
 BOOT_FRAMES = 600         # MAME start and the work after the capture, in frames of waiting
 
 
-def seconds_text(frames: int) -> str:
-    seconds = frames // FPS
+FAMILY_REFRESH = {"neogeo": 59.185606, "cps2": 59.637405}   # Hz, for sessions captured before "refresh"
+TIMECODE_RE = re.compile(r"^\s*(?:(\d+):)?(\d{1,2}):(\d{1,2})\s*$")
+
+
+def seconds_text(frames: int, rate: float = FPS) -> str:
+    seconds = int(frames / rate)
     return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def session_refresh(session: Path | None) -> float:
+    """The screen's refresh rate (Hz) the session was captured at: from its manifest, or its hardware family."""
+    try:
+        manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return float(FPS)
+    refresh = (manifest.get("screen") or {}).get("refresh")
+    if isinstance(refresh, (int, float)) and refresh > 0:
+        return float(refresh)
+    return FAMILY_REFRESH.get(str(manifest.get("family")), float(FPS))
+
+
+def timecode(frame: int, rate: float) -> str:
+    """Frame number (from 1) as a video editor's timecode mm:ss:ff: minutes and seconds of the game, then the
+    frame inside that second (0 to 59 at 60 Hz; a second of a 59.19 Hz game sometimes has one frame less)."""
+    index = max(0, frame - 1)
+    seconds = int(index / rate)
+    frames = index - math.ceil(seconds * rate - 1e-9)
+    return f"{seconds // 60:02d}:{seconds % 60:02d}:{frames:02d}"
+
+
+def timecode_frame(text: str, rate: float) -> int | None:
+    """The frame number of a timecode mm:ss:ff (or ss:ff); None if it is not one."""
+    match = TIMECODE_RE.match(text)
+    if not match:
+        return None
+    minutes, seconds, frames = int(match.group(1) or 0), int(match.group(2)), int(match.group(3))
+    if seconds > 59:
+        return None
+    return math.ceil((minutes * 60 + seconds) * rate - 1e-9) + frames + 1
+
+
+class TimecodeBox(QSpinBox):
+    """Frame number shown and typed as a timecode mm:ss:ff: the arrows move by a second, the mouse wheel by a
+    frame; the frame number in the tooltip."""
+
+    def __init__(self, rate: float, parent=None):
+        super().__init__(parent)
+        self.rate = rate
+        self.setKeyboardTracking(False)
+        self.valueChanged.connect(lambda value: self.setToolTip(tr("Frame {frame}").format(frame=value)))
+
+    def textFromValue(self, value: int) -> str:
+        return timecode(value, self.rate)
+
+    def valueFromText(self, text: str) -> int:
+        frame = timecode_frame(text, self.rate)
+        return self.value() if frame is None else frame
+
+    def validate(self, text: str, position: int):
+        from PySide6.QtGui import QValidator
+
+        if timecode_frame(text, self.rate) is not None:
+            return QValidator.State.Acceptable, text, position
+        if re.fullmatch(r"[\d:]*", text.strip()):
+            return QValidator.State.Intermediate, text, position
+        return QValidator.State.Invalid, text, position
+
+    def stepBy(self, steps: int) -> None:
+        self.setValue(self.value() + steps * round(self.rate))
+
+    def wheelEvent(self, event) -> None:
+        steps = event.angleDelta().y() // 120
+        if steps:
+            self.setValue(self.value() + steps)
+        event.accept()
 
 
 class RangeSlider(QWidget):
@@ -226,12 +300,11 @@ class StretchDialog(QDialog):
             "the animations found appear in the Animations tab, where you can also make your own."))
         intro.setWordWrap(True)
         layout.addWidget(intro)
-        self.first = QSpinBox()
-        self.last = QSpinBox()
+        self.rate = session_refresh(session)
+        self.first = TimecodeBox(self.rate)
+        self.last = TimecodeBox(self.rate)
         for box in (self.first, self.last):
             box.setRange(1, max(1, frames))
-            box.setSuffix(" " + tr("frame"))
-            box.setSingleStep(60)
         # default: the end of the recording (the game proper; the start is title, how to play, character select)
         first = first or max(1, frames - length)
         self.first.setValue(first)
@@ -275,7 +348,7 @@ class StretchDialog(QDialog):
             label.setText(tr("(no screenshot)"))
             return
         label.setPixmap(QPixmap.fromImage(image).scaled(image.width() * PREVIEW_SCALE, image.height() * PREVIEW_SCALE))
-        label.setToolTip(tr("Screenshot of frame {frame}").format(frame=shot))
+        label.setToolTip(tr("Screenshot at {time} (frame {frame})").format(time=timecode(shot, self.rate), frame=shot))
 
     def _timeline_moved(self, first: int, last: int) -> None:
         for box, value in ((self.first, first), (self.last, last)):
@@ -295,10 +368,11 @@ class StretchDialog(QDialog):
         if not valid:
             self.summary.setText(tr("The last frame must come after the first."))
             return
-        self.summary.setText(tr("{frames} frames ({time}), about {size} MB; wait about {wait} (the game is played "
-                                "again up to the end of the stretch)").format(
-            frames=length, time=seconds_text(length), size=max(1, length * self.bytes_per_frame // 1_000_000),
-            wait=seconds_text(int(last / REPLAY_SPEED) + BOOT_FRAMES)))
+        self.summary.setText(tr("Length {time} ({frames} frames) · about {size} MB · wait about {wait} (the game "
+                                "is played again up to the end of the stretch)").format(
+            frames=length, time=seconds_text(length, self.rate),
+            size=max(1, length * self.bytes_per_frame // 1_000_000),
+            wait=seconds_text(int(last / REPLAY_SPEED) + BOOT_FRAMES, self.rate)))
 
     def stretch(self) -> tuple[int, int]:
         return self.first.value(), self.last.value()

@@ -501,13 +501,19 @@ local function stop()
   end
   local w, h = 0, 0
   if st.screen then w, h = st.screen.width, st.screen.height end
+  -- refresh rate (Hz): the game's real time for frame numbers (Neo Geo 59.19, not 60)
+  local refresh = ""
+  if st.screen then
+    local ok, hz = pcall(function() return st.screen.refresh end)
+    if ok and type(hz) == "number" and hz > 0 then refresh = ',"refresh":' .. (string.format('%.6f', hz):gsub(',', '.')) end  -- '.' whatever the locale
+  end
   local man = string.format(
     '{\n "schema":1,\n "setname":%s,\n "parent":%s,\n "mame_version":%s,\n "frames":%d,\n' ..
-    ' "screen":{"width":%d,"height":%d},\n "palette_entries":%d,\n "palettes":%d,\n' ..
+    ' "screen":{"width":%d,"height":%d%s},\n "palette_entries":%d,\n "palettes":%d,\n' ..
     ' "regions":[%s],\n "frame_shares":[%s],\n "sampled_frame_shares":[%s],\n' ..
     ' "frame_reads":[%s],\n "frame_items":[%s],\n "watches":[%s]%s\n}\n',
     json_str(m.system.name), json_str(m.system.parent), json_str(emu.app_version()), st.frame,
-    w, h, st.pal and st.pal.entries or 0, st.pal_count,
+    w, h, refresh, st.pal and st.pal.entries or 0, st.pal_count,
     table.concat(regions, ","), table.concat(shares, ","), table.concat(sampled_shares, ","),
     table.concat(reads, ","), table.concat(items, ","), table.concat(watches, ","),
     st.cfg.family and (',\n "family":' .. json_str(st.cfg.family)) or "")

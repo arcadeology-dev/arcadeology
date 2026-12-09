@@ -454,7 +454,7 @@ msgid "Leaves the screen"
 msgstr ""
 
 #: pysg/animation_view.py:445
-#: pysg/stretch_view.py:275
+#: pysg/stretch_view.py:348
 msgid "(no screenshot)"
 msgstr ""
 
@@ -468,8 +468,8 @@ msgstr ""
 
 #: pysg/animation_view.py:466
 #: pysg/animation_view.py:527
-#: pysg/animation_view.py:610
-#: pysg/animation_view.py:617
+#: pysg/animation_view.py:621
+#: pysg/animation_view.py:628
 #: pysg/app.py:2751
 #: pysg/app.py:2785
 #: pysg/app.py:2757
@@ -512,20 +512,25 @@ msgstr ""
 msgid "e.g. run, jump, death"
 msgstr ""
 
-#: pysg/animation_view.py:578
+#: pysg/animation_view.py:585
 msgid "Generate"
 msgstr ""
 
-#: pysg/animation_view.py:595
+#: pysg/animation_view.py:602
+#: pysg/animation_view.py:611
 msgid "Select the steps of the animation."
 msgstr ""
 
-#: pysg/animation_view.py:597
+#: pysg/animation_view.py:604
 #, python-brace-format
 msgid "{steps} steps, {frames} frames"
 msgstr ""
 
-#: pysg/animation_view.py:610
+#: pysg/animation_view.py:612
+msgid "Give the animation a name."
+msgstr ""
+
+#: pysg/animation_view.py:621
 #, python-brace-format
 msgid "An animation named {name} exists: replace it?"
 msgstr ""
@@ -645,6 +650,7 @@ msgid "Waiting for the first picture…"
 msgstr ""
 
 #: pysg/app.py:1345
+#: pysg/stretch_view.py:114
 #, python-brace-format
 msgid "Frame {frame}"
 msgstr ""
@@ -1328,7 +1334,7 @@ msgstr ""
 #: pysg/app.py:2690
 #: pysg/app.py:2681
 #: pysg/app.py:2702
-#: pysg/stretch_view.py:218
+#: pysg/stretch_view.py:292
 msgid "Extract animations"
 msgstr ""
 
@@ -1803,7 +1809,7 @@ msgid "Length of the demo capture (about 60 frames per second of play)"
 msgstr ""
 
 #: pysg/app.py:979
-#: pysg/stretch_view.py:264
+#: pysg/stretch_view.py:337
 msgid "Extract"
 msgstr ""
 
@@ -2404,38 +2410,34 @@ msgstr ""
 msgid "effects: {scanned} codes scanned, {sounding} make a sound, {unique} unique; {groups}"
 msgstr ""
 
-#: pysg/stretch_view.py:222
-msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
-msgstr ""
-
-#: pysg/stretch_view.py:233
-msgid "frame"
-msgstr ""
-
-#: pysg/stretch_view.py:244
-msgid "From:"
-msgstr ""
-
-#: pysg/stretch_view.py:247
-msgid "To:"
-msgstr ""
-
-#: pysg/stretch_view.py:278
-#, python-brace-format
-msgid "Screenshot of frame {frame}"
+#: pysg/stretch_view.py:164
+msgid "Drag the yellow handles to choose the first and the last frame, the inside to move the whole stretch."
 msgstr ""
 
 #: pysg/stretch_view.py:296
+msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
+msgstr ""
+
+#: pysg/stretch_view.py:317
+msgid "From:"
+msgstr ""
+
+#: pysg/stretch_view.py:320
+msgid "To:"
+msgstr ""
+
+#: pysg/stretch_view.py:351
+#, python-brace-format
+msgid "Screenshot at {time} (frame {frame})"
+msgstr ""
+
+#: pysg/stretch_view.py:369
 msgid "The last frame must come after the first."
 msgstr ""
 
-#: pysg/stretch_view.py:298
+#: pysg/stretch_view.py:371
 #, python-brace-format
-msgid "{frames} frames ({time}), about {size} MB; wait about {wait} (the game is played again up to the end of the stretch)"
-msgstr ""
-
-#: pysg/stretch_view.py:90
-msgid "Drag the yellow handles to choose the first and the last frame, the inside to move the whole stretch."
+msgid "Length {time} ({frames} frames) · about {size} MB · wait about {wait} (the game is played again up to the end of the stretch)"
 msgstr ""
 
 #: pysg/theme.py:22
