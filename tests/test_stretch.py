@@ -161,13 +161,14 @@ class StretchEstimateTests(unittest.TestCase):
     def test_wait_and_memory_limit_of_a_stretch(self):
         from pysg import stretch_view as sv
 
-        capture, analysis = sv.stretch_seconds("cps2", 14000, 15199, 60.0)
-        self.assertEqual(analysis, 40)                       # 1,200 frames at 30 a second
-        self.assertEqual(capture, int(15199 / 60 / 4.5 + sv.START_SECONDS))
-        self.assertLess(sv.stretch_seconds("neogeo", 1, 1200, 60.0)[1], analysis)
+        capture, analysis = sv.stretch_seconds("cps2", 4000, 24000, 60.0)
+        self.assertTrue(180 <= capture <= 240)                # measured 208 s
+        self.assertTrue(110 <= analysis <= 160)               # measured 132 s
+        self.assertTrue(25 <= sum(sv.stretch_seconds("cps2", 14000, 15200, 60.0)) - 70 <= 45)   # 70 s + 39 s
         self.assertIsNone(sv.max_stretch_frames(None))
-        self.assertEqual(sv.max_stretch_frames(500_000_000), 0)
-        self.assertEqual(sv.max_stretch_frames(3_600_000_000), 2_200_000_000 // sv.ANALYSIS_BYTES_PER_FRAME)
+        self.assertEqual(sv.max_stretch_frames(1_000_000_000), 0)
+        self.assertGreater(sv.max_stretch_frames(1_650_000_000), 20_000)   # the 20,001-frame test ran with this free
+        self.assertEqual(sv.max_stretch_frames(3_100_000_000), 2_000_000_000 // sv.ANALYSIS_BYTES_PER_FRAME)
         self.assertEqual(sv.duration_text(45), "45 s")
         self.assertEqual(sv.duration_text(750), "12 min 30 s")
         self.assertEqual(sv.duration_text(3900), "1 h 05 min")
@@ -186,10 +187,13 @@ class StretchEstimateTests(unittest.TestCase):
             session = Path(folder)
             (session / "manifest.json").write_text(json.dumps({"family": "cps2", "screen": {"refresh": 60.0}}))
             (session / "frames.jsonl").write_text("")
-            dialog = StretchDialog(session, 100_000, 100_000, available_memory=2_000_000_000)
+            dialog = StretchDialog(session, 100_000, 100_000, available_memory=4_000_000_000)
             self.assertEqual(dialog.stretch(), (100_000 - 3600, 100_000))   # one minute at the end
             self.assertTrue(dialog.ok_button.isEnabled())
-            dialog.first.setValue(1)                                         # the whole game
+            dialog.first.setValue(1)                                         # the whole game: fits now
+            self.assertTrue(dialog.ok_button.isEnabled())
+            dialog = StretchDialog(session, 100_000, 100_000, available_memory=1_500_000_000)
+            dialog.first.setValue(1)                                         # too little memory free
             self.assertFalse(dialog.ok_button.isEnabled())
 
     def test_a_cancelled_job_removes_only_what_is_inside_its_folder(self):

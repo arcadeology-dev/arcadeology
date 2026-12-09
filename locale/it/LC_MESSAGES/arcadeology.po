@@ -25,6 +25,9 @@ msgstr "1 giocatore"
 msgid "2 players (both characters in the sheets)"
 msgstr "2 giocatori (entrambi i personaggi negli sheet)"
 
+msgid "A long wait: the shorter the stretch, the sooner the animations (a boss or a kind of enemy needs a minute or two)."
+msgstr "Attesa lunga: più il tratto è breve, prima arrivano le animazioni (per un boss o un tipo di nemico bastano un paio di minuti)."
+
 msgid "A pose is made of big pieces apart: maybe two objects taken as one."
 msgstr "Un fotogramma è fatto di pezzi grandi staccati: forse due oggetti presi come uno."
 

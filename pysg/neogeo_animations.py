@@ -48,6 +48,10 @@ class NeoGeoObjects:
         return pattern
 
     def collect(self, first: int = 0, last: int | None = None, label: str = "") -> list[tuple[int, list[Item]]]:
+        return list(self.iter_frames(first, last, label))
+
+    def iter_frames(self, first: int = 0, last: int | None = None, label: str = ""):
+        """(frame index, items) one frame at a time (nothing kept: see `animations.collect`)."""
         indexes = [index for index in self.indexes() if index >= first and (last is None or index <= last)]
         empty = ns.empty_tile_mask(self.graphics)
         layer_frames = Counter()
@@ -56,15 +60,13 @@ class NeoGeoObjects:
                                               ns.STABLE_MIN_ROWS))
         stable = ns.stable_scenery_layers(layer_frames, 5)
         progress = ProgressReporter(len(indexes), label)
-        result = []
         for index in indexes:
             frame = dataclasses.replace(self.frames.frame(index), animation_disabled=True)
             progress.advance()
             if frame.fixed_layer_source == 0:          # BIOS screens
                 continue
             _, objects = ns.split_scenery(ns.frame_columns(frame, empty, self.graphics.zoomy), stable)
-            result.append((index, [self._item(group) for group in entities(objects)]))
-        return result
+            yield index, [self._item(group) for group in entities(objects)]
 
     def _item(self, group: list) -> Item:
         layout = ns.pattern_layout(group)

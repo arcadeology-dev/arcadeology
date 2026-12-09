@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Iterable, Iterator
 
 import numpy as np
 
@@ -90,19 +91,22 @@ class Animation:
     flags: set = field(default_factory=set)   # FLAG_* reasons for doubt; empty = reliable
 
 
-def track_entities(frames: list[tuple[int, list[Item]]]) -> list[list[tuple[int, Item]]]:
-    """Tracks of entities: an item continues the track whose last item (in the previous frame, or up to MAX_GAP
-    frames before: an object that blinks) shares a palette with it and overlaps it most (greedy, each item and each
-    track at most once; the previous frame first)."""
-    tracks: list[list[tuple[int, Item]]] = []
-    active: list[int] = []                  # tracks whose last item is recent enough to be continued
+def iter_tracks(frames: Iterable[tuple[int, list[Item]]]) -> Iterator[tuple[int, list[tuple[int, Item]]]]:
+    """Tracks of entities, as (number, track), each as soon as it is closed (its entity missing for more than
+    MAX_GAP frames), the rest at the end in number order: only the open tracks stay in memory, so a stretch of any
+    length can be followed. Numbers count the tracks in the order they began. An item continues the track whose last
+    item (in the previous frame, or up to MAX_GAP frames before: an object that blinks) shares a palette with it and
+    overlaps it most (greedy, each item and each track at most once; the previous frame first)."""
+    open_tracks: dict[int, list[tuple[int, Item]]] = {}   # number -> track, in number order
+    count = 0
     for index, items in frames:
-        active = [number for number in active if tracks[number][-1][0] >= index - MAX_GAP - 1]
-        recent = [number for number in active if tracks[number][-1][0] < index]
+        for number in [number for number, track in open_tracks.items() if track[-1][0] < index - MAX_GAP - 1]:
+            yield number, open_tracks.pop(number)
+        recent = [(number, track) for number, track in open_tracks.items() if track[-1][0] < index]
         pairs = []
         for i, item in enumerate(items):
-            for number in recent:
-                last_index, before = tracks[number][-1]
+            for number, track in recent:
+                last_index, before = track[-1]
                 if item.palettes & before.palettes and similar_size(item, before):
                     overlap = item.overlap(before)
                     if overlap > MIN_OVERLAP:
@@ -115,11 +119,15 @@ def track_entities(frames: list[tuple[int, list[Item]]]) -> list[list[tuple[int,
         for i, item in enumerate(items):
             number = assigned.get(i)
             if number is None:
-                number = len(tracks)
-                tracks.append([])
-                active.append(number)
-            tracks[number].append((index, item))
-    return tracks
+                number, count = count, count + 1
+                open_tracks[number] = []
+            open_tracks[number].append((index, item))
+    yield from open_tracks.items()
+
+
+def track_entities(frames: Iterable[tuple[int, list[Item]]]) -> list[list[tuple[int, Item]]]:
+    """All the tracks (see `iter_tracks`), in the order they began."""
+    return [track for _, track in sorted(iter_tracks(frames), key=lambda pair: pair[0])]
 
 
 def item_at(items: list[Item], x: int, y: int) -> Item | None:
@@ -128,14 +136,21 @@ def item_at(items: list[Item], x: int, y: int) -> Item | None:
     return min(inside, key=lambda item: item.w * item.h) if inside else None
 
 
-def picked_track(frames: list[tuple[int, list[Item]]], index: int, x: int, y: int) -> list[tuple[int, Item]]:
-    """The track of the entity under (x, y) (screen pixels) on frame `index`; [] if nothing is there."""
-    items = dict(frames).get(index)
-    target = item_at(items, x, y) if items else None
-    if target is None:
-        return []
-    for track in track_entities(frames):
-        if (index, target) in track:
+def picked_track(frames: Iterable[tuple[int, list[Item]]], index: int, x: int, y: int) -> list[tuple[int, Item]]:
+    """The track of the entity under (x, y) (screen pixels) on frame `index`; [] if nothing is there. Reads the
+    frames only until that track is closed."""
+    target: list[Item | None] = [None]
+
+    def watched():
+        for frame_index, items in frames:
+            if frame_index == index:
+                target[0] = item_at(items, x, y)
+                if target[0] is None:
+                    return
+            yield frame_index, items
+
+    for _, track in iter_tracks(watched()):
+        if target[0] is not None and (index, target[0]) in track:
             return track
     return []
 
@@ -205,7 +220,11 @@ def actions(sequence: list[tuple[int, int]], end: int | None = None, cycle_poses
     `cycle_poses`: poses of any cycle found anywhere; they are not part of an action (a run broken by a turn
     is still the run). Each action is a list of runs [pattern, frames, first index, last index] with at least
     MIN_ACTION poses. `sequence`: [(frame index, pattern)] of an entity or of one of its parts."""
-    seq = [run for run in runs(sequence) if end is None or run[2] < end]
+    return actions_from_runs([run for run in runs(sequence) if end is None or run[2] < end], cycle_poses)
+
+
+def actions_from_runs(seq: list[list[int]], cycle_poses: set | None = None) -> list[list[list[int]]]:
+    """`actions` on the runs of a sequence (see `runs`), the poses of its final animation already left out."""
     covered = set()
     for i, period, repetitions in cycle_spans([run[0] for run in seq]):
         covered.update(range(i, i + period * repetitions))
@@ -296,64 +315,108 @@ def has_gaps(run_list: list[list[int]]) -> bool:
     return any(run[2] != before[3] + 1 for before, run in zip(run_list, run_list[1:]))
 
 
-def collect(frames: list[tuple[int, list[Item]]], screen: tuple[int, int] | None = None
+def collect(frames: Iterable[tuple[int, list[Item]]], screen: tuple[int, int] | None = None
             ) -> dict[str, list[Animation]]:
     """Cycles of whole entities and of their parts, actions (played once between cycles) and one-shot animations
     (the last poses before an entity vanishes), over consecutive frames; each with its reasons for doubt (FLAG_*).
-    `screen` (width, height): animations touching its edge are flagged."""
-    first_index = frames[0][0] if frames else 0
-    last_index = frames[-1][0] if frames else 0
-    tracks = track_entities(frames)
-    cycles: dict[tuple, Animation] = {}
-    durations: dict[tuple, Counter] = defaultdict(Counter)
+    `screen` (width, height): animations touching its edge are flagged.
 
-    def add(kind, cycle, duration, repetitions, example, boxes):
+    `frames` may be read one at a time (a generator): each track is analysed when it is closed and only what the
+    actions need afterwards is kept (the runs of the sequences that have enough poses), so the memory does not grow
+    with the length of the stretch. The result is the same as analysing the tracks in the order they began: the
+    example of an animation comes from the earliest track that has it."""
+    cycles: dict[tuple, Animation] = {}
+    owners: dict[tuple, tuple] = {}                  # key -> (track number, order in the track) of its example
+    durations: dict[tuple, Counter] = defaultdict(Counter)
+    duration_owner: dict[tuple, tuple] = {}         # (key, durations) -> first owner, for ties
+    endings: dict[tuple, Animation] = {}
+    ending_owners: dict[tuple, int] = {}
+    material: list[tuple] = []                       # (track number, end, [(runs, part)], items at run starts)
+    first_index = last_index = None
+
+    def counted(source):
+        nonlocal first_index, last_index
+        for index, items in source:
+            if first_index is None:
+                first_index = index
+            last_index = index
+            yield index, items
+
+    def add(owner, kind, cycle, duration, repetitions, example, boxes):
         key = (kind, cycle)
-        if key not in cycles:
-            cycles[key] = Animation(kind, cycle, duration, 0, example,
+        if key not in cycles or owner < owners[key]:
+            count = cycles[key].count if key in cycles else 0
+            cycles[key] = Animation(kind, cycle, duration, count, example,
                                     flags=occurrence_flags(boxes, screen, kind == "cycle"))
+            owners[key] = owner
         cycles[key].count += repetitions
         durations[key][duration] += repetitions
+        if (key, duration) not in duration_owner or owner < duration_owner[(key, duration)]:
+            duration_owner[(key, duration)] = owner
 
-    endings: dict[tuple, Animation] = {}
-    once: dict[tuple, Animation] = {}
-    for track in tracks:
+    def analyse(number, track, last):
         items = dict(track)
+        order = 0
         for cycle, duration, repetitions, starts in find_cycles([(index, item.pattern) for index, item in track]):
-            add("cycle", cycle, duration, repetitions, tuple((index, items[index]) for index in starts),
-                [items[index] for index in starts])
-        if len(track) >= MIN_TRACK_FRAMES and any(len(item.parts) > 1 for _, item in track):
-            for chain in part_chains(track):
-                for cycle, duration, repetitions, starts in find_cycles(chain):
-                    example = tuple((index, Item(pattern, items[index].x, items[index].y, 0, 0, frozenset()))
-                                    for pattern, index in zip(cycle, starts))
-                    add("part_cycle", cycle, duration, repetitions, example, [items[index] for index in starts])
-        tail = ending(track) if track[-1][0] < last_index - 1 else None
+            add((number, order), "cycle", cycle, duration, repetitions,
+                tuple((index, items[index]) for index in starts), [items[index] for index in starts])
+            order += 1
+        divided = len(track) >= MIN_TRACK_FRAMES and any(len(item.parts) > 1 for _, item in track)
+        chains = part_chains(track) if divided else []
+        for chain in chains:
+            for cycle, duration, repetitions, starts in find_cycles(chain):
+                example = tuple((index, Item(pattern, items[index].x, items[index].y, 0, 0, frozenset()))
+                                for pattern, index in zip(cycle, starts))
+                add((number, order), "part_cycle", cycle, duration, repetitions, example,
+                    [items[index] for index in starts])
+                order += 1
+        tail = ending(track) if track[-1][0] < last - 1 else None
         if tail:
             patterns = tuple(run[0] for run in tail)
-            if patterns in endings:
-                endings[patterns].count += 1
-            else:
+            if patterns not in endings or number < ending_owners[patterns]:
+                count = endings[patterns].count if patterns in endings else 0
                 flags = occurrence_flags([items[run[2]] for run in tail], screen, sizes=False)
                 if tail[0][2] <= first_index:
                     flags.add(FLAG_STRETCH_EDGE)
                 if has_gaps(tail):
                     flags.add(FLAG_GAPS)
-                endings[patterns] = Animation("one_shot", patterns, tuple(run[1] for run in tail), 1,
+                endings[patterns] = Animation("one_shot", patterns, tuple(run[1] for run in tail), count,
                                               tuple((run[2], items[run[2]]) for run in tail), flags=flags)
-    # actions: of the whole entity, or part by part for an entity drawn in parts (torso and legs: each torso pose
-    # with each leg pose would make an action of nearly every frame)
-    cycle_poses = {pattern for _, cycle in cycles for pattern in cycle}
-    for track in tracks:
-        items = dict(track)
-        tail = ending(track) if track[-1][0] < last_index - 1 else None
+                ending_owners[patterns] = number
+            endings[patterns].count += 1
+        # what the actions need, once every cycle is known: the runs of each sequence (of the whole entity, or part
+        # by part for an entity drawn in parts: each torso pose with each leg pose would make an action of nearly
+        # every frame) that has enough distinct poses for an action, and the items where the runs begin
         end = tail[0][2] if tail else None
-        if len(track) >= MIN_TRACK_FRAMES and any(len(item.parts) > 1 for _, item in track):
-            sequences = [(chain, True) for chain in part_chains(track)]
-        else:
-            sequences = [([(index, item.pattern) for index, item in track], False)]
+        sequences = [(chain, True) for chain in chains] if divided else \
+            [([(index, item.pattern) for index, item in track], False)]
+        kept = []
         for sequence, part in sequences:
-            for action in actions(sequence, end, cycle_poses):
+            sequence_runs = [run for run in runs(sequence) if end is None or run[2] < end]
+            if len({run[0] for run in sequence_runs}) >= MIN_ACTION:
+                kept.append((sequence_runs, part))
+        if kept:
+            material.append((number, kept, {run[2]: items[run[2]] for sequence_runs, _ in kept
+                                            for run in sequence_runs}))
+
+    pending = []
+    for number, track in iter_tracks(counted(frames)):
+        if last_index is not None and track[-1][0] < last_index - MAX_GAP - 1:
+            analyse(number, track, last_index)      # closed before the end: it ends before the last frame
+        else:
+            pending.append((number, track))
+    for number, track in pending:
+        analyse(number, track, last_index)
+    if first_index is None:
+        return {"cycles": [], "actions": [], "part_cycles": [], "one_shots": []}
+
+    cycles = {key: cycles[key] for key in sorted(cycles, key=lambda key: owners[key])}
+    endings = {key: endings[key] for key in sorted(endings, key=lambda key: ending_owners[key])}
+    once: dict[tuple, Animation] = {}
+    cycle_poses = {pattern for _, cycle in cycles for pattern in cycle}
+    for number, kept, items in sorted(material, key=lambda entry: entry[0]):
+        for sequence_runs, part in kept:
+            for action in actions_from_runs(sequence_runs, cycle_poses):
                 patterns = tuple(run[0] for run in action)
                 if patterns in once:
                     once[patterns].count += 1
@@ -366,7 +429,9 @@ def collect(frames: list[tuple[int, list[Item]]], screen: tuple[int, int] | None
                 once[patterns] = Animation("action", patterns, tuple(run[1] for run in action), 1, example,
                                            flags=flags)
     for key, animation in cycles.items():
-        animation.durations = durations[key].most_common(1)[0][0]
+        best = max(durations[key].values())
+        animation.durations = min((duration for duration, count in durations[key].items() if count == best),
+                                  key=lambda duration: duration_owner[(key, duration)])
         if animation.count < FEW_REPEATS:
             animation.flags.add(FLAG_FEW_REPEATS)
     for animation in once.values():
@@ -375,14 +440,13 @@ def collect(frames: list[tuple[int, list[Item]]], screen: tuple[int, int] | None
     for animation in endings.values():
         if animation.count == 1:
             animation.flags.add(FLAG_SEEN_ONCE)
-    result = {
+    return {
         "cycles": sorted((a for a in cycles.values() if a.kind == "cycle"), key=_richness),
         "actions": sorted((a for a in once.values() if a.count >= MIN_ACTION_COUNT),
                           key=lambda a: (-a.count, -len(a.patterns))),
         "part_cycles": sorted((a for a in cycles.values() if a.kind == "part_cycle"), key=_richness),
         "one_shots": sorted(endings.values(), key=lambda a: (-a.count, -len(a.patterns))),
     }
-    return result
 
 
 def trimmed(image: np.ndarray) -> np.ndarray:

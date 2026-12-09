@@ -247,3 +247,51 @@ class Cps2EntityTests(unittest.TestCase):
         groups = entities([body, wing, layer, bullet, far])
         self.assertEqual(sorted(len(group) for group in groups), [1, 1, 3])
         self.assertEqual(box([body]), (0, 0, 32, 16))
+
+
+class StreamingTests(unittest.TestCase):
+    def frames(self):
+        frames = []
+        for index in range(300):
+            items = [item([10, 11, 12][index // 2 % 3])]                         # walks the whole stretch
+            wave = index // 60                                                   # an enemy a second, exploding
+            if index % 60 < 40:
+                items.append(item(30 + (index % 60) // 4, x=150 + wave, palettes=(3,)))
+            if 100 <= index < 160:                                               # jumps twice
+                items.append(item(50 + (index - 100) % 30 // 5, x=250, palettes=(5,)))
+            frames.append((index, items))
+        return frames
+
+    def test_tracks_are_given_back_as_soon_as_they_close(self):
+        seen = []
+
+        def source():
+            for index, items in self.frames():
+                seen.append(index)
+                yield index, items
+
+        for number, track in anim.iter_tracks(source()):
+            if track[-1][0] < 250:
+                # a closed track comes out a few frames after its entity left, not at the end
+                self.assertLessEqual(seen[-1], track[-1][0] + anim.MAX_GAP + 2)
+
+    def test_a_generator_gives_the_same_animations_as_a_list(self):
+        def summary(result):
+            return {kind: [(a.patterns, a.durations, a.count, a.example, sorted(a.flags)) for a in found]
+                    for kind, found in result.items()}
+
+        self.assertEqual(summary(anim.collect(iter(self.frames()), screen=(320, 224))),
+                         summary(anim.collect(self.frames(), screen=(320, 224))))
+        self.assertTrue(anim.collect(self.frames())["one_shots"])
+
+    def test_the_picked_track_stops_reading_once_closed(self):
+        read = []
+
+        def source():
+            for index, items in self.frames():
+                read.append(index)
+                yield index, items
+
+        track = anim.picked_track(source(), 10, 160, 20)
+        self.assertEqual(track[0][1].palettes, frozenset((3,)))
+        self.assertLess(read[-1], 60)

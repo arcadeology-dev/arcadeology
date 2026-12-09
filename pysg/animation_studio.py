@@ -162,7 +162,7 @@ def find_proposals(session, output_root: Path, scale: int = 2, fps: float = DEFA
     Returns how many of each kind."""
     objects = session_objects(session)
     label = tr("Animations · {session}: frames").format(session=session.path.name)
-    results = anim.collect(objects.collect(label=label), screen_size(session))
+    results = anim.collect(objects.iter_frames(label=label), screen_size(session))
     found: dict[str, dict] = {kind: {} for kind in KINDS}
     seen: dict[str, str] = {}               # pictures of an animation -> the kind that has it (no copy elsewhere)
     # a part that moves while the rest of the entity stands still (the torso breathing over still legs) makes a
@@ -259,7 +259,7 @@ def track_poses(session, frame: int, x: int, y: int, output_root: Path) -> Path:
     the runs [{pose, frames, first}] in time order. Returns the track.json path."""
     objects = session_objects(session)
     label = tr("Animations · {session}: frames").format(session=session.path.name)
-    frames = objects.collect(label=label)
+    frames = objects.iter_frames(label=label)
     # frame N is index N - 1; its screenshot shows the sprites of `shot_lag` frames before (Neo Geo: the VRAM read
     # at the end of the frame before; CPS-2: the object RAM of two frames before)
     shown = 1 + objects.shot_lag

@@ -498,7 +498,7 @@ msgid "Similar animations (mirrored, from another pose) counted as one."
 msgstr ""
 
 #: pysg/animation_view.py:476
-#: pysg/stretch_view.py:402
+#: pysg/stretch_view.py:411
 msgid "(no screenshot)"
 msgstr ""
 
@@ -572,7 +572,7 @@ msgid "An animation named {name} exists: replace it?"
 msgstr ""
 
 #: pysg/app.py:1002
-#: pysg/stretch_view.py:391
+#: pysg/stretch_view.py:400
 msgid "Extract"
 msgstr ""
 
@@ -707,7 +707,7 @@ msgid "Waiting for the first picture…"
 msgstr ""
 
 #: pysg/app.py:1368
-#: pysg/stretch_view.py:162
+#: pysg/stretch_view.py:171
 #, python-brace-format
 msgid "Frame {frame}"
 msgstr ""
@@ -1405,7 +1405,7 @@ msgstr ""
 #: pysg/app.py:2716
 #: pysg/app.py:2706
 #: pysg/app.py:2728
-#: pysg/stretch_view.py:340
+#: pysg/stretch_view.py:349
 msgid "Extract animations"
 msgstr ""
 
@@ -2460,54 +2460,58 @@ msgstr ""
 msgid "effects: {scanned} codes scanned, {sounding} make a sound, {unique} unique; {groups}"
 msgstr ""
 
-#: pysg/stretch_view.py:128
+#: pysg/stretch_view.py:137
 #, python-brace-format
 msgid "{h} h {m:02d} min"
 msgstr ""
 
-#: pysg/stretch_view.py:130
+#: pysg/stretch_view.py:139
 #, python-brace-format
 msgid "{m} min {s:02d} s"
 msgstr ""
 
-#: pysg/stretch_view.py:131
+#: pysg/stretch_view.py:140
 #, python-brace-format
 msgid "{s} s"
 msgstr ""
 
-#: pysg/stretch_view.py:212
+#: pysg/stretch_view.py:221
 msgid "Drag the yellow handles to choose the first and the last frame, the inside to move the whole stretch."
 msgstr ""
 
-#: pysg/stretch_view.py:344
+#: pysg/stretch_view.py:353
 msgid "Choose the stretch of the game to take the animations from: a few seconds up to a few minutes, where the characters and enemies you want are on screen (the screenshots below show the first and the last frame). The game is played again from the start and, inside the stretch, every frame is saved; then the animations found appear in the Animations tab, where you can also make your own."
 msgstr ""
 
-#: pysg/stretch_view.py:371
+#: pysg/stretch_view.py:380
 msgid "From:"
 msgstr ""
 
-#: pysg/stretch_view.py:374
+#: pysg/stretch_view.py:383
 msgid "To:"
 msgstr ""
 
-#: pysg/stretch_view.py:405
+#: pysg/stretch_view.py:414
 #, python-brace-format
 msgid "Screenshot at {time} (frame {frame})"
 msgstr ""
 
-#: pysg/stretch_view.py:422
+#: pysg/stretch_view.py:431
 msgid "The last frame must come after the first."
 msgstr ""
 
-#: pysg/stretch_view.py:425
+#: pysg/stretch_view.py:434
 #, python-brace-format
 msgid "Length {time} ({frames} frames) · about {size} MB · wait about {wait}: capture {capture} (the game is played again up to the end of the stretch), animations {analysis}"
 msgstr ""
 
-#: pysg/stretch_view.py:433
+#: pysg/stretch_view.py:442
 #, python-brace-format
 msgid "Too long for the memory free now: at most {time} ({frames} frames). Choose a shorter stretch (a boss, a kind of enemy) or close other programs."
+msgstr ""
+
+#: pysg/stretch_view.py:446
+msgid "A long wait: the shorter the stretch, the sooner the animations (a boss or a kind of enemy needs a minute or two)."
 msgstr ""
 
 #: pysg/theme.py:22

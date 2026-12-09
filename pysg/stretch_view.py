@@ -58,14 +58,20 @@ def nearest_shot(shots: list[int], frame: int) -> int | None:
     return min(shots, key=lambda shot: abs(shot - frame)) if shots else None
 
 
-# Times and memory of a stretch, measured 2026-12-09 (mslug2 4,873 frames, Giga Wing 1,201 frames, 19xx 601 frames)
-CAPTURE_SPEED = {"neogeo": 7.0, "cps2": 4.5}      # times real time: the game played again headless, dense capture
-ANALYSIS_FPS = {"neogeo": 135.0, "cps2": 30.0}    # frames a second: objects, animations found, pictures written
+# Times and memory of a stretch, measured 2026-12-09: Giga Wing 1,201 and 20,001 frames (capture 208 s up to frame
+# 24,000 with 20,000 dense: about 5 times real time before the stretch, 2 inside it; analysis 39 s and 132 s, memory
+# +830 MB and +1,065 MB: almost all fixed, graphics and the pictures of the proposals), mslug2 4,873 frames (31 s,
+# +390 MB), mslug_dense_test 8,760 frames (131 s, +910 MB)
+CAPTURE_SPEED = {"neogeo": 7.0, "cps2": 5.0}      # times real time: the game played again up to the stretch
+DENSE_SPEED = {"neogeo": 3.0, "cps2": 2.0}        # times real time inside the stretch (every frame saved)
+ANALYSIS_FPS = {"neogeo": 75.0, "cps2": 175.0}    # frames a second: objects followed, animations found
+ANALYSIS_START = {"neogeo": 10, "cps2": 25}       # seconds: graphics decoded, pictures of the proposals written
 START_SECONDS = 15                                 # MAME start, packing the session
-ANALYSIS_BYTES_PER_FRAME = 110_000                 # memory of the analysis (objects of every frame kept)
-ANALYSIS_BASE_BYTES = 400_000_000                  # graphics, session, Python
-MEMORY_MARGIN = 1_000_000_000                      # left to Windows and the app
+ANALYSIS_BYTES_PER_FRAME = 15_000                  # memory that grows with the stretch (patterns, long tracks)
+ANALYSIS_BASE_BYTES = 900_000_000                  # graphics, pictures of the proposals, session, Python
+MEMORY_MARGIN = 200_000_000                        # left to Windows and the app
 DEFAULT_SECONDS = 60                               # stretch first proposed
+LONG_WAIT = 30 * 60                                # seconds: above, the summary says the wait is long
 
 
 FAMILY_REFRESH = {"neogeo": 59.185606, "cps2": 59.637405}   # Hz, for sessions captured before "refresh"
@@ -107,9 +113,12 @@ def session_refresh(session: Path | None) -> float:
 
 
 def stretch_seconds(family: str | None, first: int, last: int, rate: float) -> tuple[int, int]:
-    """Expected seconds of (capture, analysis) of the stretch first..last: the game is played again from the start."""
-    capture = last / rate / CAPTURE_SPEED.get(str(family), CAPTURE_SPEED["cps2"]) + START_SECONDS
-    analysis = (last - first + 1) / ANALYSIS_FPS.get(str(family), ANALYSIS_FPS["cps2"])
+    """Expected seconds of (capture, analysis) of the stretch first..last: the game is played again from the start,
+    every frame saved inside the stretch; the animations are found reading the stretch once, frame by frame."""
+    family = family if family in CAPTURE_SPEED else "cps2"
+    length = last - first + 1
+    capture = (first / CAPTURE_SPEED[family] + length / DENSE_SPEED[family]) / rate + START_SECONDS
+    analysis = ANALYSIS_START[family] + length / ANALYSIS_FPS[family]
     return int(capture), int(analysis)
 
 
@@ -433,6 +442,9 @@ class StretchDialog(QDialog):
             text += "\n" + tr("Too long for the memory free now: at most {time} ({frames} frames). Choose a shorter "
                               "stretch (a boss, a kind of enemy) or close other programs.").format(
                 time=seconds_text(self.max_frames, self.rate), frames=self.max_frames)
+        elif capture + analysis > LONG_WAIT:
+            text += "\n" + tr("A long wait: the shorter the stretch, the sooner the animations (a boss or a kind of "
+                              "enemy needs a minute or two).")
         self.summary.setStyleSheet("color: #e5484d;" if too_long else "")
         self.summary.setText(text)
 

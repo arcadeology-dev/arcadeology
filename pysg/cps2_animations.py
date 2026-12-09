@@ -106,27 +106,38 @@ class Cps2Objects:
         return result
 
     def collect(self, first: int = 0, last: int | None = None, label: str = "") -> list[tuple[int, list[Item]]]:
+        return list(self.iter_frames(first, last, label))
+
+    def iter_frames(self, first: int = 0, last: int | None = None, label: str = ""):
+        """(frame index, items) one frame at a time (nothing kept: see `animations.collect`)."""
         indexes = [index for index in self.indexes() if index >= first and (last is None or index <= last)]
         progress = ProgressReporter(len(indexes), label)
-        result = []
         for index in indexes:
             progress.advance()
-            entries = self.entries(index)
-            result.append((index, [self._item(group) for group in entities(entries)]))
-        return result
+            yield index, [self._item(group) for group in entities(self.entries(index))]
 
-    def _layout(self, group: list, x0: int, y0: int) -> tuple:
-        return tuple((color, flip_x, flip_y, tuple((code, x - x0, y - y0) for code, x, y in tiles))
-                     for color, flip_x, flip_y, tiles in group)
+    @staticmethod
+    def _layout(entry: tuple, x0: int, y0: int) -> tuple:
+        color, flip_x, flip_y, tiles = entry
+        return color, flip_x, flip_y, tuple((code, x - x0, y - y0) for code, x, y in tiles)
 
     def _item(self, group: list) -> Item:
+        """The entity's pattern is the list of its entries (each a part pattern, kept once) with their places, in
+        drawing order, packed in bytes: a boss changes its picture at every frame, its entries much less."""
         x0, y0, x1, y1 = box(group)
-        parts = []
-        for entry in sorted(group, key=lambda e: box([e])[0]):
-            left, top, right, bottom = box([entry])
-            parts.append((self.pattern(self._layout([entry], left, top)), (left + right - x0 - x1) // 2, bottom - y1))
-        return Item(self.pattern(self._layout(group, x0, y0)), x0, y0, x1 - x0, y1 - y0,
-                    frozenset(entry[0] for entry in group), tuple(parts))
+        boxes = [box([entry]) for entry in group]
+        ids = {}
+        for number in sorted(range(len(group)), key=lambda n: boxes[n][0]):   # parts left to right
+            left, top, _, _ = boxes[number]
+            ids[number] = self.pattern(self._layout(group[number], left, top))
+        parts = [(ids[n], (boxes[n][0] + boxes[n][2] - x0 - x1) // 2, boxes[n][3] - y1)
+                 for n in sorted(range(len(group)), key=lambda n: boxes[n][0])]
+        if len(group) == 1:                 # one entry: the entity is its part
+            pattern = ids[0]
+        else:
+            pattern = self.pattern(np.array([(ids[n], boxes[n][0] - x0, boxes[n][1] - y0) for n in range(len(group))],
+                                            np.int32).tobytes())
+        return Item(pattern, x0, y0, x1 - x0, y1 - y0, frozenset(entry[0] for entry in group), tuple(parts))
 
     def palette(self, index: int) -> np.ndarray:
         frames = self.session.frames
@@ -136,14 +147,15 @@ class Cps2Objects:
     def render(self, pattern: int, index: int) -> np.ndarray:
         """(h, w) ARGB of a pattern with the palette of the frame it is shown on."""
         layout = self.layouts[pattern]
+        entries = [(self.layouts[part], x, y) for part, x, y in np.frombuffer(layout, np.int32).reshape(-1, 3)]             if isinstance(layout, bytes) else [(layout, 0, 0)]
         palette = self.palette(index)
-        width = max(x + 16 for _, _, _, tiles in layout for _, x, _ in tiles)
-        height = max(y + 16 for _, _, _, tiles in layout for _, _, y in tiles)
+        width = max(int(dx) + x + 16 for entry, dx, _ in entries for _, x, _ in entry[3])
+        height = max(int(dy) + y + 16 for entry, _, dy in entries for _, _, y in entry[3])
         image = np.zeros((height, width), np.uint32)
-        for color, flip_x, flip_y, tiles in layout:
+        for (color, flip_x, flip_y, tiles), dx, dy in entries:
             pens = palette[color * cps2.COLOR_GRANULARITY:(color + 1) * cps2.COLOR_GRANULARITY]
             for code, x, y in tiles:
-                render.blit(image, self.tiles[code], x, y, pens, cps2.TRANSPARENT, flip_x, flip_y)
+                render.blit(image, self.tiles[code], int(dx) + x, int(dy) + y, pens, cps2.TRANSPARENT, flip_x, flip_y)
         return image
 
 
