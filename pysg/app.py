@@ -1315,7 +1315,7 @@ class MainWindow(QMainWindow):
                 self.settings.setValue("result_view", key)
 
     def _update_game_header(self) -> None:
-        """Title and chips of the game card: machine family, support status, experimental, automatic tour."""
+        """Title and chips of the game card: machine family, support status, family profile, automatic tour."""
         while self.game_chips.count():
             widget = self.game_chips.takeAt(0).widget()
             if widget is not None:
@@ -1335,7 +1335,7 @@ class MainWindow(QMainWindow):
         chips.append({"supported": (tr("Supported"), "ok"), "draft": (tr("Draft"), "draft"),
                       "unsupported": (tr("Not supported yet"), "none")}[status])
         if profile and profile.get("experimental"):
-            chips.append((tr("Experimental"), "draft"))
+            chips.append((tr("Family profile"), "draft"))
         if tour_available(profile):
             chips.append((tr("Automatic tour"), "none"))
         for text, kind in chips:
@@ -1619,8 +1619,9 @@ class MainWindow(QMainWindow):
                     family = self._effective_profile(self.selected_game)
                     if family and family.get("experimental"):
                         summary += "\n" + tr(
-                            "Capture and sheets available with the family parameters (experimental): the scene "
-                            "validation in the summary tells whether they also hold for this game."
+                            "Capture and sheets available with the family parameters: the scene validation in the "
+                            "summary tells whether they also hold for this game. Sheets per level, cheats and the "
+                            "automatic tour need a profile of the game."
                         )
                 else:
                     family = self._effective_profile(self.selected_game)
@@ -1629,7 +1630,7 @@ class MainWindow(QMainWindow):
                                      if h.get("id") == family.get("hardware_profile")), family.get("hardware_profile"))
                         summary += "\n" + tr(
                             "Family recognised from the driver: {name}. Capture and sheets available with the family "
-                            "parameters (experimental)."
+                            "parameters; sheets per level, cheats and the automatic tour need a profile of the game."
                         ).format(name=name)
                     else:
                         summary += "\n" + tr("No matching standard hardware profile.")
@@ -1872,7 +1873,6 @@ class MainWindow(QMainWindow):
             self.selected_game and self.selected_game not in self.profiles
         )
         profile = self._effective_profile(self.selected_game)
-        experimental = bool(profile and profile.get("experimental"))
         self.create_profile_button.setText(
             tr("Edit draft profile")
             if self.selected_game in self.profile_drafts
@@ -1898,11 +1898,7 @@ class MainWindow(QMainWindow):
         self.record_button.setVisible(record_available)
         self.record_button.setEnabled(enabled and record_available and not busy)
         self.capture_button.setEnabled(enabled and profile is not None and not busy)
-        if experimental:
-            self.extract_button.setText(tr("Generate {family} sheets (experimental)").format(
-                family=GRAPHICS_LABELS.get(profile['graphics'], profile['graphics'])))
-        else:
-            self.extract_button.setText(tr("Generate sprite sheets"))
+        self.extract_button.setText(tr("Generate sprite sheets"))
         self.extract_button.setEnabled(
             enabled
             and not busy
@@ -2563,7 +2559,7 @@ class MainWindow(QMainWindow):
 
     def extract_graphics(self) -> None:
         game = self.selected_game
-        # supported profile, or CPS-2 family defaults for a verified draft (experimental)
+        # supported profile, or the family defaults for a verified draft (family profile)
         profile = self._effective_profile(game)
         sessions = self._checked_sessions()
         if not sessions or not profile:
@@ -2677,9 +2673,7 @@ class MainWindow(QMainWindow):
                 raise
             return None
 
-        family = GRAPHICS_LABELS.get(profile["graphics"], profile["graphics"])
-        label = (tr("Experimental {family} graphics generation of {setname}") if profile.get("experimental")
-                 else tr("Graphics generation of {setname}")).format(family=family, setname=game)
+        label = tr("Graphics generation of {setname}").format(setname=game)
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
         self._start_job(label, operation, result_view="sprites")
 

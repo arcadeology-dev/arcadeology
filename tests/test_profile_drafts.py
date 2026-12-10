@@ -245,7 +245,8 @@ class ProfileDraftTests(unittest.TestCase):
                     self.assertTrue(window.record_button.isEnabled())
                     # CPS-2 family defaults (hardware_profiles.json app_profile) make headless capture available
                     self.assertTrue(window.capture_button.isEnabled())
-                    self.assertIn("parametri della famiglia (sperimentale)", window.game_summary.text())
+                    self.assertIn("parametri della famiglia", window.game_summary.text())
+                    self.assertIn("richiedono un profilo del gioco", window.game_summary.text())
                     window.record_gameplay()
                     confirmation_text = confirmation_dialog.call_args.args[2]
                     self.assertIn("Ctrl sinistro = pulsante 1", confirmation_text)
@@ -275,10 +276,7 @@ class ProfileDraftTests(unittest.TestCase):
                     self.assertEqual(row.text(3), "1")
                     self.assertEqual(row.checkState(0), Qt.CheckState.Checked)
                     self.assertTrue(window.extract_button.isEnabled())
-                    self.assertEqual(
-                        window.extract_button.text(),
-                        "Genera sheet CPS-2 (sperimentale)",
-                    )
+                    self.assertEqual(window.extract_button.text(), "Genera sprite sheet")
 
                     name = playback[playback.index("-Name") + 1]
 

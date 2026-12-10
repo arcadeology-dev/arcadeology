@@ -56,7 +56,7 @@ T = {
         d_family="SNK Neo Geo",
         d_steps=[("ROMs verified", "MAME runs the set with the default BIOS"),
                  ("Hardware analysed", "Driver, memory regions and shares read from MAME"),
-                 ("Family recognised", "The Neo Geo profile applies, marked experimental")],
+                 ("Family recognised", "The Neo Geo family profile applies")],
         d_buttons=["Analyse hardware", "Demo", "Game"],
         cap_draft="Any set MAME knows becomes a draft profile: when its machine family is supported, "
                   "the extraction works too.",
@@ -132,7 +132,7 @@ T = {
         d_family="SNK Neo Geo",
         d_steps=[("ROM verificate", "MAME avvia il set con il BIOS predefinito"),
                  ("Hardware analizzato", "Driver, regioni di memoria e share letti da MAME"),
-                 ("Famiglia riconosciuta", "Si applica il profilo Neo Geo, indicato come sperimentale")],
+                 ("Famiglia riconosciuta", "Si applica il profilo della famiglia Neo Geo")],
         d_buttons=["Analizza hardware", "Demo", "Partita"],
         cap_draft="Ogni set che MAME conosce diventa un profilo bozza: se la sua famiglia hardware è supportata, "
                   "funziona anche l'estrazione.",
