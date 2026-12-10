@@ -285,6 +285,19 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertFalse(tour.exists())
         self.assertEqual(window.sessions.topLevelItemCount(), 1)
 
+    def test_animations_can_be_extracted_from_a_demo(self):
+        path = self._session("gigawing_capture_a", 10)
+        window = self._window()
+        self._select(window, "gigawing")
+        plan, reason = window._stretch_plan(path)
+        self.assertEqual((plan["kind"], plan["source"], plan["clean_nvram"], reason), ("demo", path, False, ""))
+        (path / "capture.json").write_text('{"clean_nvram": true}', encoding="utf-8")
+        stretch = path.with_name(path.name + "_stretch_100-200")
+        plan, _ = window._stretch_plan(stretch)              # a stretch of the demo: the demo is played again
+        self.assertEqual((plan["source"], plan["clean_nvram"]), (path, True))
+        window.sessions.topLevelItem(0).setSelected(True)
+        self.assertTrue(window.stretch_button.isEnabled())
+
     def test_delete_is_cancelled_without_confirmation(self):
         path = self._session("gigawing_capture_a", 10)
         window = self._window()

@@ -49,7 +49,10 @@ param(
   # Last frame of the capture, also for -Playback (a stretch of a recorded game: -SharePhase = first frame)
   [int]$Until = 0,
   # No screenshots before this frame (a stretch: only its own frames)
-  [int]$ShotFrom = 0
+  [int]$ShotFrom = 0,
+  # -CleanNvram: a capture without inputs (demo) from an EMPTY NVRAM, so it can be played again identically later
+  # (Extract animations); noted in <session>\capture.json {"clean_nvram": true}
+  [switch]$CleanNvram
 )
 $root = $PSScriptRoot      # the program: mame_probe\, mame_plugin\, games\ (community profiles)
 # The user's data: local\ (own profiles) and sessions\. The app sets SG_DATA_ROOT (portable build:
@@ -169,6 +172,13 @@ if ((Test-Path (Join-Path $out "manifest.json")) -and -not $Force) {
 if ($Force -and (Test-Path $out)) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:SG_OUT = $out.Replace('\', '/')
+$captureNvram = $null
+if ($CleanNvram -and -not $Playback) {
+  $captureNvram = New-CleanNvram "$Name.capture"
+  $margs += @("-nvram_directory", $captureNvram)
+  @{ clean_nvram = $true } | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $out "capture.json")
+  Write-Host "Cattura con NVRAM pulita"
+}
 if ($Until -gt 0) { $Frames = $Until }
 $env:SG_FRAMES = "$Frames"
 $env:SG_SHOT_EVERY = "$ShotEvery"
@@ -193,5 +203,6 @@ Push-Location $Mame
 try { & .\mame.exe @margs } finally {
   Pop-Location
   if ($Playback -and $playbackNvram) { Remove-Item -Recurse -Force $playbackNvram -ErrorAction SilentlyContinue }
+  if ($captureNvram) { Remove-Item -Recurse -Force $captureNvram -ErrorAction SilentlyContinue }
 }
 Write-Host "Sessione: $out"

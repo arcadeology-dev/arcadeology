@@ -67,6 +67,20 @@ class StretchTests(unittest.TestCase):
             self.assertIsNone(app.tour_settings(root / "mslug_play_20261202_185932_821697", profile))
             self.assertIsNone(app.tour_settings(new, {"graphics": "neogeo"}))
 
+    def test_a_demo_notes_whether_it_started_from_an_empty_nvram(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from pysg import app
+
+        with TemporaryDirectory() as folder:
+            demo = Path(folder) / "ddtod_capture_20261210_101010"
+            demo.mkdir()
+            self.assertFalse(app.demo_clean_nvram(demo))          # demos captured before -CleanNvram
+            # written by PowerShell's Out-File -Encoding utf8: with a byte order mark
+            (demo / app.CAPTURE_SETTINGS_FILE).write_text('{"clean_nvram": true}', encoding="utf-8-sig")
+            self.assertTrue(app.demo_clean_nvram(demo))
+
     def test_a_tour_played_again_is_compared_on_the_saved_video_ram(self):
         from pathlib import Path
         from unittest import mock

@@ -565,8 +565,9 @@ def tour_environment(profile: dict | None, plane: int | None, base: dict[str, st
     return env
 
 
-STRETCH_TOOLTIP = N_("Animations of the characters and enemies of the selected recorded game or automatic "
-                    "tour: you choose a stretch of it, which is played again saving every frame (Animations tab).")
+STRETCH_TOOLTIP = N_("Animations of the characters and enemies of the selected recorded game, automatic tour or "
+                    "demo: you choose a stretch of it, which is played again saving every frame (Animations tab).")
+CAPTURE_SETTINGS_FILE = "capture.json"  # {"clean_nvram": true}: written by capture.ps1 -CleanNvram (new demos)
 TOUR_SETTINGS_FILE = "tour.json"        # {"choice": index or null, "players": 1|2}, written by every new tour
 TOUR_NAME_RE = re.compile(r"_tour_(2p_)?(.+?)(?:_\d{8}_\d{6})?$")
 TOUR_PLAYERS_RE = re.compile(r"players ([\d,]+)")
@@ -575,6 +576,16 @@ TOUR_PLAYERS_RE = re.compile(r"players ([\d,]+)")
 def choice_key(name: object) -> str:
     """A choice name as it appears in tour session names ("Heavy Machine Gun" -> "heavymachinegun")."""
     return re.sub(r"[^a-z0-9]+", "", str(name).lower())
+
+
+def demo_clean_nvram(session: Path) -> bool:
+    """Whether a demo capture started from an empty NVRAM (capture.ps1 -CleanNvram): then it plays again identically
+    even if other runs changed the game's saved state (high scores) in between."""
+    try:
+        settings = json.loads((session / CAPTURE_SETTINGS_FILE).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(settings, dict) and bool(settings.get("clean_nvram"))
 
 
 def tour_settings(session: Path, profile: dict | None) -> dict | None:
@@ -2427,6 +2438,7 @@ class MainWindow(QMainWindow):
             name,
             "-Mame",
             str(mame),
+            "-CleanNvram",          # so the demo can be played again identically (Extract animations)
         ]
         rom_path = self.rom_path.text().strip()
         if rom_path:
@@ -2743,7 +2755,9 @@ class MainWindow(QMainWindow):
             if settings is None:
                 return None, tr("This automatic tour cannot be played again: its weapon or character is not known.")
             return {"kind": "tour", "source": source, **settings}, ""
-        return None, tr("Only for recorded games and automatic tours: this session has no recording (.inp) to "
+        if "_capture_" in source.name:                 # demo: no inputs, the same frames when started again
+            return {"kind": "demo", "source": source, "clean_nvram": demo_clean_nvram(source)}, ""
+        return None, tr("Only for recorded games, automatic tours and demos: this session has no recording (.inp) to "
                         "play again.")
 
     def _stretch_source(self, session: Path) -> Path | None:
@@ -2792,6 +2806,9 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, tr("Extract animations"), str(exc))
                 return
             command += ["-Frames", "0", "-Script", str(APP_DIR / "mame_probe" / "shmup_tour.lua")]
+        elif plan["kind"] == "demo":
+            if plan["clean_nvram"]:
+                command += ["-CleanNvram"]
         else:
             command += ["-Playback", source.name]
         rom_path = self.rom_path.text().strip()
@@ -2809,17 +2826,32 @@ class MainWindow(QMainWindow):
                         disk_path=ROOT / "sessions")
             if not (session / "manifest.json").is_file():
                 raise RuntimeError(tr("The capture did not complete: {path}").format(path=session))
-            if plan["kind"] == "tour":
+            if plan["kind"] in ("tour", "demo"):
                 from .animation_studio import replay_differences, same_game
 
-                progress(0, 0, tr("Comparing with the automatic tour"))
+                tour = plan["kind"] == "tour"
+                progress(0, 0, tr("Comparing with the automatic tour") if tour else tr("Comparing with the demo"))
                 compared, differing, last_compared = replay_differences(source, session)
                 if not same_game(compared, differing, last_compared):
-                    raise RuntimeError(tr(
-                        "The automatic tour played again differs from {source} from frame {frame}: the stretch "
-                        "is not the one chosen (cheats or profile changed since the tour?). The capture is in "
-                        "{path}: you can delete it.").format(source=source.name, frame=differing[0] + 1, path=session))
-                log(tr("Same game as the automatic tour: {count} frames compared").format(count=compared))
+                    if tour:
+                        message = tr(
+                            "The automatic tour played again differs from {source} from frame {frame}: the stretch "
+                            "is not the one chosen (cheats or profile changed since the tour?). The capture is in "
+                            "{path}: you can delete it.")
+                    elif plan["clean_nvram"]:
+                        message = tr(
+                            "The demo played again differs from {source} from frame {frame}: the stretch is not the "
+                            "one chosen (MAME version or ROMs changed since the capture?). The capture is in {path}: "
+                            "you can delete it.")
+                    else:
+                        message = tr(
+                            "The demo played again differs from {source} from frame {frame}: the game's saved state "
+                            "(NVRAM: high scores, counters) changed since the capture. Capture the demo again: new "
+                            "demo captures start from an empty NVRAM and can always be played again. The capture is "
+                            "in {path}: you can delete it.")
+                    raise RuntimeError(message.format(source=source.name, frame=differing[0] + 1, path=session))
+                log((tr("Same game as the automatic tour: {count} frames compared") if tour
+                     else tr("Same demo as the capture: {count} frames compared")).format(count=compared))
                 if differing:
                     log(tr("{count} of them differ by a few bytes (first frame {frame}): transient, the game is "
                            "the same").format(count=len(differing), frame=differing[0] + 1))
