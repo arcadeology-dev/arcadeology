@@ -7,6 +7,28 @@ All notable changes to Arcadeology are listed here, newest first. The format fol
 The version number lives in `pysg/__init__.py`: the app shows it in the title bar and the release package is named
 after it.
 
+## [0.2.1] - 2026-12-10
+
+Animations from demos and a tidier game card.
+
+### Added
+
+- **Extract animations** works on **Demo** sessions too: the demo is played again up to the stretch chosen and
+  checked against the capture before the analysis. New demo captures start from an empty NVRAM (high scores,
+  counters), so they play again identically; for an older demo that no longer matches, the app says to capture it
+  again.
+
+### Changed
+
+- Games that use the parameters of their hardware family (a draft without a profile of its own) are marked
+  **Family profile** instead of *Experimental*, with the usual "Generate sprite sheets" button: the family
+  parameters are validated (CPS-2 scene 100% on 1,532 screenshots); what is missing is the game's own data
+  (sheets by level, cheats, automatic tour).
+- Compact game card: the set name beside the title, the draft buttons on the title row, the state as chips
+  (family, status, ROMs verified or incomplete, automatic tour, audio tracks), one note only when there is something
+  to do, and the technical details (MAME driver, candidate profiles, inventory, hardware report) folded under
+  **Details**.
+
 ## [0.2.0] - 2026-12-09
 
 Character animations.
@@ -79,5 +101,6 @@ First public edition.
 - Interface in English and Italian (gettext).
 - Website [arcadeology.dev](https://arcadeology.dev).
 
+[0.2.1]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.1
 [0.2.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.0
 [0.1.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.1.0
