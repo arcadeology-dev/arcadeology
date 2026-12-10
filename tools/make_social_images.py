@@ -1,0 +1,78 @@
+r"""Pictures for the social profiles (Facebook page, Instagram), original art only: the logo, the sprite sheet
+mock-up of the website and the pixel-art robot. No material from games.
+
+    .venv\Scripts\python.exe tools\make_social_images.py [output folder, default dist\social]
+
+- profile.png (1080x1080): profile picture; the logo stays inside the circle Facebook and Instagram cut out.
+- facebook_cover.png (1640x624, twice the 820x312 Facebook shows on a computer): text and pictures stay in the middle
+  1110 px, the part phones show, and away from the bottom left corner covered by the profile picture.
+"""
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
+from PySide6.QtSvg import QSvgRenderer
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "docs" / "assets"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "social"
+BG = "#0d0f1a"
+ROBOT = ["....kkkk....", "...kooook...", "...kowwok...", "...kowtok...", "...kooook...", "....kkkk....",
+         "..kkggggkk..", ".kgoggggogk.", ".kgoggggogk.", "..kkggggkk..", "...kggggk...", "...kk...kk..",
+         "..kk....kk..", "..kkk...kkk."]
+ROBOT_COLORS = {"k": "#f6f1ea", "o": "#ff5a1f", "w": BG, "g": "#8b847b", "t": "#3ad6c5"}
+
+app = QGuiApplication(sys.argv[:1])
+
+
+def canvas(width, height):
+    image = QImage(width, height, QImage.Format.Format_ARGB32)
+    image.fill(QColor(BG))
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    return image, painter
+
+
+def robot(painter, left, top, size):
+    for y, row in enumerate(ROBOT):
+        for x, c in enumerate(row):
+            if c != ".":
+                painter.fillRect(left + x * size, top + y * size, size, size, QColor(ROBOT_COLORS[c]))
+
+
+def text(painter, rect, value, color, family, points, weight=QFont.Weight.Normal, flags=None):
+    painter.setPen(QColor(color))
+    painter.setFont(QFont(family, points, weight))
+    painter.drawText(QRectF(*rect), flags if flags is not None else Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
+                     value)
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+
+# profile picture: the logo without its frame (readable at the small sizes of comments), inside the circle
+image, p = canvas(1080, 1080)
+unit = 918 / 16
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)  # no seams between the pixels
+# one unit to the left: the A and the cyan block together are centred
+QSvgRenderer(str(ASSETS / "logo.svg")).render(p, QRectF(81 - unit, 81, 918, 918))
+for rect in ((0, 0, 1080, 81 + 2 * unit), (0, 999 - 2 * unit, 1080, 81 + 2 * unit),
+             (0, 0, 81 + unit, 1080), (999 - 3 * unit, 0, 81 + 3 * unit, 1080)):
+    p.fillRect(QRectF(*rect), QColor(BG))
+p.end()
+image.save(str(OUT / "profile.png"))
+
+# Facebook cover
+image, p = canvas(1640, 624)
+QSvgRenderer(str(ASSETS / "sheet.svg")).render(p, QRectF(880, 120, 538 * 0.92, 347 * 0.92))
+text(p, (300, 150, 600, 110), "Arcadeology", "#ffffff", "Segoe UI", 66, QFont.Weight.Bold)
+text(p, (304, 268, 560, 130), "Sprites, backgrounds, animations and music\nfrom arcade games running in MAME",
+     "#c9cde0", "Segoe UI", 21)
+text(p, (304, 390, 600, 40), "CPS-2 · NEO GEO · FREE FOR STUDY", "#3ad6c5", "Consolas", 17, QFont.Weight.Bold)
+text(p, (304, 432, 600, 44), "arcadeology.dev", "#ffcc33", "Consolas", 22, QFont.Weight.Bold)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+robot(p, 1270, 380, 9)
+p.end()
+image.save(str(OUT / "facebook_cover.png"))
+for name in ("profile.png", "facebook_cover.png"):
+    print("written", OUT / name)
