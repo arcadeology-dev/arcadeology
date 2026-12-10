@@ -219,7 +219,7 @@ snapshot al frame 1500
                     self.assertEqual(analysis["candidates"][0]["id"], "capcom_cps2")
                     self.assertEqual(analysis["machine"]["sourcefile"], "capcom/cps2.cpp")
                     self.assertTrue(Path(analysis["report_path"]).is_file())
-                    self.assertIn("Capcom CPS-2", window.game_summary.text())
+                    self.assertIn("Capcom CPS-2", window.game_details.text())
                 finally:
                     window.close()
                     self.qt_app.processEvents()

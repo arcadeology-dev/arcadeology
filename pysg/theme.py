@@ -53,6 +53,7 @@ class Colors:
     chip_draft: tuple[str, str]
     chip_none: tuple[str, str]
     chip_family: tuple[str, str]
+    chip_error: tuple[str, str]
 
 
 THEMES = {
@@ -64,7 +65,7 @@ THEMES = {
         side="#10131f", activity="#0b0d16", activity_icon="#6f7799", activity_active="#ffcc33",
         primary="#ffcc33", primary_text="#111111",
         chip_ok=("#173d36", "#6fe3cf"), chip_draft=("#3a3000", "#ffe08a"), chip_none=("#262b40", "#9aa1bd"),
-        chip_family=("#3a2030", "#ffb3c1"),
+        chip_family=("#3a2030", "#ffb3c1"), chip_error=("#4a1f24", "#ff9aa2"),
     ),
     # the look of the pictures of the app on arcadeology.dev: white, warm greys, orange accent
     "light": Colors(
@@ -75,7 +76,7 @@ THEMES = {
         side="#faf8f5", activity="#f1ece4", activity_icon="#8b847b", activity_active="#ff5a1f",
         primary="#1d1b19", primary_text="#ffffff",
         chip_ok=("#e3f5ef", "#0f6e5f"), chip_draft=("#fff1d6", "#8a5a00"), chip_none=("#f2eee8", "#6b655e"),
-        chip_family=("#ffe0d3", "#8a2d0c"),
+        chip_family=("#ffe0d3", "#8a2d0c"), chip_error=("#fde4e4", "#a3262e"),
     ),
 }
 
@@ -109,7 +110,7 @@ def style_sheet(c: Colors) -> str:
     chips = "".join(
         f'QLabel[chip="{kind}"] {{ background: {bg}; color: {fg}; }}\n'
         for kind, (bg, fg) in (("ok", c.chip_ok), ("draft", c.chip_draft), ("none", c.chip_none),
-                               ("family", c.chip_family))
+                               ("family", c.chip_family), ("error", c.chip_error))
     )
     return f"""
 QCheckBox::indicator, QTreeView::indicator, QListView::indicator {{ width: 14px; height: 14px;

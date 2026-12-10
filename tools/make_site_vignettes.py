@@ -24,7 +24,7 @@ T = {
               "extracted game material belongs to its owners and is never published here.",
         search="Search by name or set…", only="Only supported games and drafts", games="ROM sets",
         settings_btn="Settings…",
-        sub="gigawing · capcom/cps2.cpp · ROMs verified", supported="Supported", tour_ready="Automatic tour",
+        audio_chip="Audio: 21 tracks", supported="Supported", tour_ready="Automatic tour",
         capture="Capture", demo="Demo", game="Game", tour="Automatic tour", extract="Extract",
         gen="Generate sprite sheets", audio_btn="Extract audio",
         tabs=["Sessions", "Sprites", "Audio"], log="Log", frames="12000 frames", side_title="GAMES",
@@ -98,7 +98,7 @@ T = {
               "viene mai pubblicato.",
         search="Cerca per nome o set…", only="Solo giochi supportati e bozze", games="Set ROM",
         settings_btn="Impostazioni…",
-        sub="gigawing · capcom/cps2.cpp · ROM verificate", supported="Supportato", tour_ready="Giro automatico",
+        audio_chip="Audio: 21 brani", supported="Supportato", tour_ready="Giro automatico",
         capture="Cattura", demo="Demo", game="Partita", tour="Giro automatico", extract="Estrai",
         gen="Genera sprite sheet", audio_btn="Estrai audio",
         tabs=["Sessioni", "Sprite", "Audio"], log="Registro", frames="12000 frame", side_title="GIOCHI",
@@ -284,9 +284,8 @@ def section(lang, prefix):
                 <ul class="v-games">{games}</ul>
               </div>
               <div class="v-main">
-                <h4>Giga Wing (USA 990222)</h4>
-                <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">{t["supported"]}</span><span class="v-chip sand">{t["tour_ready"]}</span></div>
-                <div class="v-sub">{t["sub"]}</div>
+                <h4>Giga Wing (USA 990222) <span class="v-set">gigawing</span></h4>
+                <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">{t["supported"]}</span><span class="v-chip sand">{t["tour_ready"]}</span><span class="v-chip teal">{t["audio_chip"]}</span></div>
                 <div class="v-groups">
                   <div class="v-group"><span>{t["capture"]}</span><span class="v-btn">{t["demo"]}</span><span class="v-btn v-spin">{t["frames"]}</span><span class="v-btn">{t["game"]}</span><span class="v-btn">{t["tour"]}</span></div>
                   <div class="v-group"><span>{t["extract"]}</span><span class="v-btn dark">{t["gen"]}</span><span class="v-btn">{t["audio_btn"]}</span></div>

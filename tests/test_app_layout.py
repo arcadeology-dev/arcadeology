@@ -240,12 +240,19 @@ class MainWindowLayoutTests(unittest.TestCase):
         chips = [window.game_chips.itemAt(i).widget() for i in range(window.game_chips.count())]
         chips = [(label.text(), label.property("chip")) for label in chips if label is not None]
         self.assertEqual(window.game_title.text(), "Giga Wing (USA 990222)")
-        self.assertEqual(chips, [("CPS-2", "family"), ("Supportato", "ok"), ("Giro automatico", "none")])
+        self.assertEqual(chips, [("CPS-2", "family"), ("Supportato", "ok"), ("Giro automatico", "none"),
+                                 ("Audio", "none")])
+        self.assertEqual(window.game_setname.text(), "gigawing")
+        self.assertTrue(window.game_summary.isHidden())   # supported and complete: no note
+        self.assertFalse(window.details_button.isHidden())
         self.assertTrue(window.extract_button.property("primary"))
         self._select(window, "pacman")
         chips = [window.game_chips.itemAt(i).widget() for i in range(window.game_chips.count())]
         self.assertEqual([label.text() for label in chips if label is not None], ["Non ancora supportato"])
         self.assertEqual(window.game_title.text(), "pacman")
+        self.assertEqual(window.game_setname.text(), "")
+        self.assertIn("profilo bozza", window.game_summary.text())
+        self.assertTrue(window.details_button.isHidden())
 
     def test_banner_reports_missing_paths(self):
         window = self._window()

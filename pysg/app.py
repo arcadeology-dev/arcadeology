@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from html import escape as html_escape
 import os
 import re
 import subprocess
@@ -952,28 +953,52 @@ class MainWindow(QMainWindow):
         self.settings_banner.setObjectName("settingsBanner")   # colours from the theme (pysg/theme.py)
         self.settings_banner.setVisible(False)
         right_layout.addWidget(self.settings_banner)
-        # game card: title, chips (family, status), summary, draft actions, grouped capture / extraction actions
+        # game card, kept short: title + set name + draft actions on one row, the state as chips, one note saying
+        # what to do next (only when there is something to do) and the technical details folded away
+        title_row = QHBoxLayout()
+        title_row.setSpacing(8)
         self.game_title = QLabel("")
         self.game_title.setObjectName("gameTitle")
         self.game_title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        right_layout.addWidget(self.game_title)
+        title_row.addWidget(self.game_title)
+        self.game_setname = QLabel("")
+        self.game_setname.setObjectName("gameSummary")
+        self.game_setname.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        title_row.addWidget(self.game_setname, 0, Qt.AlignmentFlag.AlignBaseline)
+        title_row.addStretch(1)
+        self.create_profile_button = QPushButton(tr("Create draft profile"))
+        self.create_profile_button.clicked.connect(self.create_profile_draft)
+        title_row.addWidget(self.create_profile_button)
+        self.analyze_hardware_button = QPushButton(tr("Analyse hardware"))
+        self.analyze_hardware_button.clicked.connect(self.analyze_hardware)
+        title_row.addWidget(self.analyze_hardware_button)
+        right_layout.addLayout(title_row)
+        chips_row = QHBoxLayout()
         self.game_chips = QHBoxLayout()
         self.game_chips.setSpacing(6)
-        right_layout.addLayout(self.game_chips)
+        chips_row.addLayout(self.game_chips, 1)
+        self.details_button = QToolButton()
+        self.details_button.setText(tr("Details"))
+        self.details_button.setCheckable(True)
+        self.details_button.setAutoRaise(True)
+        self.details_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.details_button.setChecked(self.settings.value("game_details_visible", False, type=bool))
+        self.details_button.toggled.connect(self._details_toggled)
+        chips_row.addWidget(self.details_button)
+        right_layout.addLayout(chips_row)
         self.game_summary = QLabel(tr("Select a game."))
         self.game_summary.setObjectName("gameSummary")
         self.game_summary.setWordWrap(True)
         self.game_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         right_layout.addWidget(self.game_summary)
-        draft_row = QHBoxLayout()
-        self.create_profile_button = QPushButton(tr("Create draft profile"))
-        self.create_profile_button.clicked.connect(self.create_profile_draft)
-        draft_row.addWidget(self.create_profile_button)
-        self.analyze_hardware_button = QPushButton(tr("Analyse hardware"))
-        self.analyze_hardware_button.clicked.connect(self.analyze_hardware)
-        draft_row.addWidget(self.analyze_hardware_button)
-        draft_row.addStretch(1)
-        right_layout.addLayout(draft_row)
+        self.game_details = QLabel("")
+        self.game_details.setObjectName("gameSummary")
+        self.game_details.setWordWrap(True)
+        self.game_details.setTextFormat(Qt.TextFormat.RichText)
+        self.game_details.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        self.game_details.linkActivated.connect(lambda link: QDesktopServices.openUrl(QUrl(link)))
+        right_layout.addWidget(self.game_details)
 
         actions_row = QHBoxLayout()
         capture_box = QGroupBox(tr("Capture"))
@@ -1324,9 +1349,12 @@ class MainWindow(QMainWindow):
         game = self.selected_game
         if not game:
             self.game_title.setText("")
+            self.game_setname.setText("")
             return
         record = self.profiles.get(game) or self.profile_drafts.get(game) or {}
-        self.game_title.setText(str(record.get("title") or game))
+        title = str(record.get("title") or game)
+        self.game_title.setText(title)
+        self.game_setname.setText(game if title != game else "")
         status = self._game_status(game)
         chips = []
         profile = self._effective_profile(game)
@@ -1336,8 +1364,16 @@ class MainWindow(QMainWindow):
                       "unsupported": (tr("Not supported yet"), "none")}[status])
         if profile and profile.get("experimental"):
             chips.append((tr("Family profile"), "draft"))
+        draft = self.profile_drafts.get(game)
+        if game not in self.profiles and isinstance(draft, dict):
+            chips.append((tr("ROMs verified"), "ok") if draft.get("rom_status") == "verified"
+                         else (tr("ROMs incomplete"), "error"))
         if tour_available(profile):
             chips.append((tr("Automatic tour"), "none"))
+        if profile_has_audio(profile):
+            _, tracks, _ = self._audio_report_status(game)
+            chips.append((ntr("Audio: {n} track", "Audio: {n} tracks", tracks).format(n=tracks), "ok")
+                         if tracks else (tr("Audio"), "none"))
         for text, kind in chips:
             label = QLabel(text)
             label.setProperty("chip", kind)
@@ -1591,73 +1627,80 @@ class MainWindow(QMainWindow):
 
     def _update_game_controls(self) -> None:
         self._update_game_header()
-        profile = self.profiles.get(self.selected_game or "")
-        draft = self.profile_drafts.get(self.selected_game or "")
-        supported = profile is not None
-        if self.selected_game and draft and not supported:
-            rom_status = (
-                tr("verified")
-                if draft.get("rom_status") == "verified"
-                else tr("incomplete or not verified")
-            )
-            summary = tr("{title} ({setname})\nDraft profile: the hardware support is still to be configured.\n"
-                         "MAME ROMs: {status}.").format(title=draft['title'], setname=self.selected_game,
-                                                       status=rom_status)
-            analysis = draft.get("hardware_analysis")
-            if isinstance(analysis, dict) and analysis.get("status") == "completed":
-                machine = analysis.get("machine")
-                if isinstance(machine, dict) and machine.get("sourcefile"):
-                    summary += "\n" + tr("MAME driver: {source}.").format(source=machine['sourcefile'])
-                candidates = analysis.get("candidates")
-                if isinstance(candidates, list) and candidates:
-                    names = [
-                        str(candidate.get("name"))
-                        for candidate in candidates
-                        if isinstance(candidate, dict) and candidate.get("name")
-                    ]
-                    summary += "\n" + tr("Standard profiles to try: {names}.").format(names=', '.join(names))
-                    family = self._effective_profile(self.selected_game)
-                    if family and family.get("experimental"):
-                        summary += "\n" + tr(
-                            "Capture and sheets available with the family parameters: the scene validation in the "
-                            "summary tells whether they also hold for this game. Sheets per level, cheats and the "
-                            "automatic tour need a profile of the game."
-                        )
-                else:
-                    family = self._effective_profile(self.selected_game)
-                    if family and family.get("experimental"):
-                        name = next((h.get("name") for h in self.hardware_profiles
-                                     if h.get("id") == family.get("hardware_profile")), family.get("hardware_profile"))
-                        summary += "\n" + tr(
-                            "Family recognised from the driver: {name}. Capture and sheets available with the family "
-                            "parameters; sheets per level, cheats and the automatic tour need a profile of the game."
-                        ).format(name=name)
-                    else:
-                        summary += "\n" + tr("No matching standard hardware profile.")
-                inventory = analysis.get("inventory")
-                if isinstance(inventory, dict):
-                    summary += "\n" + tr("Inventory: {regions} regions, {shares} shares, {devices} devices.").format(
-                        regions=inventory.get('regions', 0), shares=inventory.get('shares', 0),
-                        devices=inventory.get('devices', 0))
-                report_path = analysis.get("report_path")
-                if report_path:
-                    summary += "\n" + tr("Report: {path}").format(path=report_path)
-            self.game_summary.setText(summary)
-        elif self.selected_game and not supported:
-            self.game_summary.setText(
-                tr("ROM set: {setname}\nNo extraction profile available at the moment.").format(
-                    setname=self.selected_game)
-            )
-        elif profile:
-            audio_status, _, _ = self._audio_report_status(self.selected_game or "")
-            audio = tr("available") + f" ({audio_status})" if profile.get('audio') else tr("not available")
-            self.game_summary.setText(
-                tr("{title} ({setname})\nGraphics extraction: {graphics} · Audio: {audio}").format(
-                    title=profile['title'], setname=profile['setname'], graphics=profile['graphics'], audio=audio)
-            )
-        else:
-            self.game_summary.setText(tr("Select a game."))
+        note, details = self._game_card_texts(self.selected_game)
+        self.game_summary.setText(note)
+        self.game_summary.setVisible(bool(note))
+        self.game_details.setText(details)
+        self.details_button.setVisible(bool(details))
+        self._details_toggled(self.details_button.isChecked())
         self._set_actions_enabled(True)
+
+    def _details_toggled(self, shown: bool) -> None:
+        """Technical details of the game card, folded away by default; the choice is remembered."""
+        self.details_button.setArrowType(Qt.ArrowType.DownArrow if shown else Qt.ArrowType.RightArrow)
+        self.game_details.setVisible(shown and bool(self.game_details.text()))
+        self.settings.setValue("game_details_visible", shown)
+
+    def _game_card_texts(self, game: str | None) -> tuple[str, str]:
+        """The note of the game card (what to do next; empty when nothing is missing) and its technical details
+        (rich text)."""
+        if not game:
+            return tr("Select a game."), ""
+        profile = self.profiles.get(game)
+        draft = self.profile_drafts.get(game)
+        lines: list[str] = []
+        if profile is not None:
+            audio_status, _, _ = self._audio_report_status(game)
+            audio = tr("available") + f" ({audio_status})" if profile.get("audio") else tr("not available")
+            lines.append(tr("Graphics extraction: {graphics} · Audio: {audio}").format(
+                graphics=profile["graphics"], audio=audio))
+            return "", "<br>".join(html_escape(line) for line in lines)
+        if not isinstance(draft, dict):
+            return tr("No extraction profile available at the moment: create a draft profile to check its ROMs "
+                      "with MAME."), ""
+        verified = draft.get("rom_status") == "verified"
+        note = ""
+        link = ""
+        analysis = draft.get("hardware_analysis")
+        family = self._effective_profile(game)
+        if not verified:
+            note = tr("The ROMs are incomplete or not verified: replace the zip, then edit the draft to check them "
+                      "again.")
+        elif not (isinstance(analysis, dict) and analysis.get("status") == "completed"):
+            note = tr("Analyse the hardware to recognise the machine family.")
+        if isinstance(analysis, dict) and analysis.get("status") == "completed":
+            machine = analysis.get("machine")
+            if isinstance(machine, dict) and machine.get("sourcefile"):
+                lines.append(tr("MAME driver: {source}.").format(source=machine["sourcefile"]))
+            candidates = analysis.get("candidates")
+            names = [str(candidate.get("name")) for candidate in candidates
+                     if isinstance(candidate, dict) and candidate.get("name")] if isinstance(candidates, list) else []
+            if names:
+                lines.append(tr("Standard profiles to try: {names}.").format(names=", ".join(names)))
+            if family and family.get("experimental"):
+                if not names:
+                    name = next((h.get("name") for h in self.hardware_profiles
+                                 if h.get("id") == family.get("hardware_profile")), family.get("hardware_profile"))
+                    lines.append(tr("Family recognised from the driver: {name}.").format(name=name))
+                note = note or tr("Uses the family parameters: sheets per level, cheats and the automatic tour need a "
+                                  "profile of the game.")
+                lines.append(tr("The scene validation in the summary of the sessions tells whether the family "
+                                "parameters also hold for this game."))
+            elif not names:
+                note = note or tr("No matching standard hardware profile: the hardware of this game is not "
+                                  "supported yet.")
+            inventory = analysis.get("inventory")
+            if isinstance(inventory, dict):
+                lines.append(tr("Inventory: {regions} regions, {shares} shares, {devices} devices.").format(
+                    regions=inventory.get("regions", 0), shares=inventory.get("shares", 0),
+                    devices=inventory.get("devices", 0)))
+            report_path = analysis.get("report_path")
+            if report_path:
+                link = '<a href="{url}">{text}</a>'.format(
+                    url=html_escape(QUrl.fromLocalFile(str(report_path)).toString()),
+                    text=html_escape(tr("Open the hardware report")))
+        details = "<br>".join(html_escape(line) for line in lines)
+        return note, details + ("<br>" + link if link else "")
 
     def _is_cps2_candidate(self, game: str | None) -> bool:
         if not game:
