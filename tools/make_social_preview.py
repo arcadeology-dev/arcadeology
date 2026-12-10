@@ -28,7 +28,7 @@ QSvgRenderer(str(ASSETS / "sheet.svg")).render(p, QRectF(690, 100, 538, 347))
 QSvgRenderer(str(ASSETS / "logo.svg")).render(p, QRectF(80, 110, 112, 112))
 p.setPen(QColor("#ffffff"))
 p.setFont(QFont("Segoe UI", 64, QFont.Weight.Bold))
-p.drawText(QRectF(80, 240, 640, 100), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "Arcadeology")
+p.drawText(QRectF(80, 230, 640, 120), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "Arcadeology")
 p.setPen(QColor("#c9cde0"))
 p.setFont(QFont("Segoe UI", 24))
 p.drawText(QRectF(82, 350, 600, 140), Qt.TextFlag.TextWordWrap,

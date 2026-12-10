@@ -65,7 +65,7 @@ image.save(str(OUT / "profile.png"))
 # Facebook cover
 image, p = canvas(1640, 624)
 QSvgRenderer(str(ASSETS / "sheet.svg")).render(p, QRectF(880, 120, 538 * 0.92, 347 * 0.92))
-text(p, (300, 150, 600, 110), "Arcadeology", "#ffffff", "Segoe UI", 66, QFont.Weight.Bold)
+text(p, (300, 140, 620, 140), "Arcadeology", "#ffffff", "Segoe UI", 66, QFont.Weight.Bold)
 text(p, (304, 268, 560, 130), "Sprites, backgrounds, animations and music\nfrom arcade games running in MAME",
      "#c9cde0", "Segoe UI", 21)
 text(p, (304, 390, 600, 40), "CPS-2 · NEO GEO · FREE FOR STUDY", "#3ad6c5", "Consolas", 17, QFont.Weight.Bold)
