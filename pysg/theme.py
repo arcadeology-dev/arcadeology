@@ -177,6 +177,9 @@ QStatusBar QLabel {{ color: {c.status_text}; padding: 0 8px; }}
 QStatusBar QPushButton {{ background: transparent; color: {c.status_text}; border: 1px solid {c.status_text};
     padding: 1px 10px; border-radius: 4px; }}
 QStatusBar QPushButton:hover {{ background: rgba(255, 255, 255, 40); }}
+QStatusBar QToolButton {{ color: {c.status_text}; border: none; border-radius: 3px; padding: 1px 6px; }}
+QStatusBar QToolButton:hover {{ background: rgba(255, 255, 255, 40); }}
+QStatusBar QToolButton:checked {{ background: rgba(255, 255, 255, 60); }}
 QStatusBar QProgressBar {{ border: none; background: rgba(255, 255, 255, 60); border-radius: 3px; max-height: 6px; }}
 QStatusBar QProgressBar::chunk {{ background: {c.status_text}; border-radius: 3px; }}
 """

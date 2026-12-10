@@ -1202,6 +1202,17 @@ class MainWindow(QMainWindow):
         self.update_label.setOpenExternalLinks(True)
         self.update_label.hide()
         self.statusBar().addPermanentWidget(self.update_label)
+        # the log panel from the status bar too: easier to find than the activity bar icon or Ctrl+J
+        self.log_status_button = QToolButton()
+        self.log_status_button.setObjectName("logStatusButton")
+        self.log_status_button.setText(tr("Log"))
+        self.log_status_button.setCheckable(True)
+        self.log_status_button.setAutoRaise(True)
+        self.log_status_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.log_status_button.setToolTip(tr("Show or hide the log (Ctrl+J)"))
+        self.log_status_button.clicked.connect(self.toggle_bottom_panel)
+        self.statusBar().addPermanentWidget(self.log_status_button)
+        self.log_status_button.setChecked(not self.bottom_panel.isHidden())
         self.version_label = QLabel(f"{APP_NAME} {__version__}")
         self.statusBar().addPermanentWidget(self.version_label)
         set_status_state(self.statusBar(), "")
@@ -1303,6 +1314,7 @@ class MainWindow(QMainWindow):
         for button, icon in ((self.scan_button, "refresh"), (self.clear_log_button, "clear"),
                              (self.close_log_button, "close")):
             button.setIcon(QIcon(svg_icon(icon, colors.muted, 16)))
+        self.log_status_button.setIcon(QIcon(svg_icon("activity_log", colors.status_text, 14)))
 
     def _activity_triggered(self, key: str) -> None:
         if key == "games":
@@ -1327,6 +1339,8 @@ class MainWindow(QMainWindow):
         """Shows or hides the log panel (activity bar "Log", Ctrl+J); remembered between runs."""
         self.bottom_panel.setVisible(visible)
         self.activity_bar.set_checked("log", visible)
+        if hasattr(self, "log_status_button"):
+            self.log_status_button.setChecked(visible)
         self.settings.setValue("bottom_panel_visible", visible)
 
     def toggle_bottom_panel(self) -> None:

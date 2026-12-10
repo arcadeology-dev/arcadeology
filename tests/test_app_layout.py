@@ -201,7 +201,14 @@ class MainWindowLayoutTests(unittest.TestCase):
         window.close_log_button.click()
         self.assertTrue(window.bottom_panel.isHidden())
         self.assertFalse(bar.buttons["log"].isChecked())
+        self.assertFalse(window.log_status_button.isChecked())
+        window.log_status_button.click()                               # the Log button of the status bar
+        self.assertFalse(window.bottom_panel.isHidden())
+        self.assertTrue(bar.buttons["log"].isChecked())
+        window.log_status_button.click()
+        self.assertTrue(window.bottom_panel.isHidden())
         window.toggle_bottom_panel()                                   # Ctrl+J
+        self.assertTrue(window.log_status_button.isChecked())
         window.set_side_panel_visible(False)
         reopened = self._window()                                      # panels and view are remembered
         self.assertTrue(reopened.side_panel.isHidden())
