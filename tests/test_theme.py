@@ -15,6 +15,22 @@ class ThemeTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_title_bar_colours_are_windows_colorref_values(self):
+        from pysg import theme
+
+        self.assertEqual(theme._colorref("#0b0d16"), 0x160d0b)      # 0x00BBGGRR
+        self.assertEqual(theme._colorref("#ffffff"), 0xffffff)
+
+    def test_title_bar_painting_never_fails(self):
+        from PySide6.QtWidgets import QWidget
+
+        from pysg import theme
+
+        widget = QWidget()
+        # offscreen (tests) or older Windows: the system keeps its title bar, the app goes on
+        self.assertIsInstance(theme.paint_title_bar(widget, THEMES["dark"], True), bool)
+        widget.deleteLater()
+
     def test_unknown_or_empty_setting_falls_back_to_the_default(self):
         self.assertEqual(theme_name(""), DEFAULT_THEME)
         self.assertEqual(theme_name(None), DEFAULT_THEME)

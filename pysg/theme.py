@@ -9,9 +9,11 @@ status bar of VS Code.
 """
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -192,7 +194,67 @@ def apply_theme(app: QApplication, name: object) -> str:
     app.setStyle("Fusion")
     app.setPalette(palette(colors))
     app.setStyleSheet(style_sheet(colors))
+    _title_bars.colors = colors
+    _title_bars.dark = name == "dark"
+    if not _title_bars.installed:
+        app.installEventFilter(_title_bars)
+        _title_bars.installed = True
+    for widget in app.topLevelWidgets():
+        if widget.isVisible() and widget.windowType() in (Qt.WindowType.Window, Qt.WindowType.Dialog):
+            paint_title_bar(widget, colors, name == "dark")
     return name
+
+
+# Windows 11 (build 22000 and later) lets an app choose the colours of its title bar (DwmSetWindowAttribute);
+# older Windows and other systems keep their own: nothing happens there.
+DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+DWMWA_CAPTION_COLOR = 35
+DWMWA_TEXT_COLOR = 36
+
+
+def _colorref(color: str) -> int:
+    value = QColor(color)
+    return value.red() | value.green() << 8 | value.blue() << 16
+
+
+def paint_title_bar(widget: QWidget, colors: Colors, dark: bool) -> bool:
+    """Title bar of a window in the colours of the theme: the activity bar's background, the text colour, dark
+    window buttons for the dark theme. False where Windows does not allow it."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        hwnd = ctypes.c_void_p(int(widget.winId()))
+        dwm = ctypes.windll.dwmapi
+        ok = True
+        for attribute, value in ((DWMWA_USE_IMMERSIVE_DARK_MODE, int(dark)),
+                                 (DWMWA_CAPTION_COLOR, _colorref(colors.activity)),
+                                 (DWMWA_TEXT_COLOR, _colorref(colors.text))):
+            data = ctypes.c_uint32(value)
+            ok = dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(data), ctypes.sizeof(data)) == 0 and ok
+        return ok
+    except (AttributeError, OSError):
+        return False
+
+
+class _TitleBars(QObject):
+    """Paints the title bar of every window when it is first shown (main window, dialogs)."""
+
+    def __init__(self):
+        super().__init__()
+        self.colors: Colors | None = None
+        self.dark = False
+        self.installed = False
+
+    def eventFilter(self, watched, event):
+        if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget) and self.colors is not None
+                and watched.windowType() in (Qt.WindowType.Window, Qt.WindowType.Dialog)):
+            paint_title_bar(watched, self.colors, self.dark)
+        return False
+
+
+_title_bars = _TitleBars()
 
 
 def set_style_property(widget: QWidget, name: str, value: object) -> None:
