@@ -4,6 +4,7 @@ mock-up of the website and the pixel-art robot. No material from games.
     .venv\Scripts\python.exe tools\make_social_images.py [output folder, default dist\social]
 
 - profile.png (1080x1080): profile picture; the logo stays inside the circle Facebook and Instagram cut out.
+- post_launch.png (1080x1350): picture of the first post, portrait as Instagram likes it.
 - facebook_cover.png (1640x624, twice the 820x312 Facebook shows on a computer): text and pictures stay in the middle
   1110 px, the part phones show, and away from the bottom left corner covered by the profile picture.
 """
@@ -74,5 +75,50 @@ p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 robot(p, 1270, 380, 9)
 p.end()
 image.save(str(OUT / "facebook_cover.png"))
-for name in ("profile.png", "facebook_cover.png"):
+
+# first post (Instagram portrait 1080x1350, also fine on Facebook)
+LEGS = [["...kk..kk...", "...kk..kk...", "..kkk..kkk.."], ["...kk...kk..", "..kk....kk..", "..kkk...kkk."],
+        ["....kkkk....", "....kkkk....", "...kkkkkk..."], ["..kk...kk...", "..kk....kk..", ".kkk....kkk."]]
+NOTE = ["......kkkk", "....kkkkkk", "....kk..kk", "....k....k", "....k....k", "....k....k", "..kkk..kkk",
+        ".kkkk.kkkk", ".kkk..kkk."]
+
+
+def pixels(painter, rows, left, top, size, colors):
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c != ".":
+                painter.fillRect(left + x * size, top + y * size, size, size, QColor(colors[c]))
+
+
+def card(painter, x, y, w, h):
+    painter.setPen(QColor("#2a3150"))
+    painter.setBrush(QColor("#141829"))
+    painter.drawRoundedRect(QRectF(x, y, w, h), 22, 22)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+
+image, p = canvas(1080, 1350)
+centre = Qt.AlignmentFlag.AlignHCenter | Qt.TextFlag.TextWordWrap
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+QSvgRenderer(str(ASSETS / "logo.svg")).render(p, QRectF(476, 70, 128, 128))
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (0, 215, 1080, 120), "Arcadeology", "#ffffff", "Segoe UI", 60, QFont.Weight.Bold, centre)
+text(p, (90, 335, 900, 110), "Sprites, backgrounds, animations and music\nfrom arcade games running in MAME",
+     "#c9cde0", "Segoe UI", 21, flags=centre)
+QSvgRenderer(str(ASSETS / "sheet.svg")).render(p, QRectF(91, 465, 538 * 1.67, 347 * 1.67))
+card(p, 91, 1065, 590, 140)
+card(p, 701, 1065, 288, 140)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+for i, legs in enumerate(LEGS):
+    pixels(p, ROBOT[:11] + legs, 116 + i * 92, 1086, 7, ROBOT_COLORS)
+pixels(p, NOTE, 726, 1090, 10, {"k": "#3ad6c5"})
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (490, 1112, 190, 60), "Animations", "#ffffff", "Segoe UI", 20, QFont.Weight.Bold)
+text(p, (846, 1112, 140, 60), "Music", "#ffffff", "Segoe UI", 20, QFont.Weight.Bold)
+text(p, (0, 1228, 1080, 40), "CPS-2 · NEO GEO · MORE SYSTEMS TO COME", "#3ad6c5", "Consolas", 17, QFont.Weight.Bold,
+     centre)
+text(p, (0, 1272, 1080, 50), "arcadeology.dev", "#ffcc33", "Consolas", 24, QFont.Weight.Bold, centre)
+p.end()
+image.save(str(OUT / "post_launch.png"))
+for name in ("profile.png", "facebook_cover.png", "post_launch.png"):
     print("written", OUT / name)
