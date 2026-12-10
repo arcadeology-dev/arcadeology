@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://github.com/arcadeology-dev/arcadeology/releases/latest"><img src="https://img.shields.io/github/v/release/arcadeology-dev/arcadeology?label=scarica&color=1d1b19" alt="Ultima versione"></a>
   <a href="https://arcadeology.dev/it/"><img src="https://img.shields.io/badge/sito-arcadeology.dev-ffcc33" alt="Sito: arcadeology.dev"></a>
+  <a href="https://www.facebook.com/arcadeology/"><img src="https://img.shields.io/badge/Facebook-arcadeology-1877f2?logo=facebook&logoColor=white" alt="Facebook: arcadeology"></a>
+  <a href="https://www.instagram.com/arcadeology.dev/"><img src="https://img.shields.io/badge/Instagram-arcadeology.dev-e1306c?logo=instagram&logoColor=white" alt="Instagram: arcadeology.dev"></a>
   <img src="https://img.shields.io/badge/piattaforma-Windows%2010%20%7C%2011-0078d4" alt="Piattaforma: Windows 10 | 11">
   <img src="https://img.shields.io/badge/MAME-0.282-3ad6c5" alt="MAME 0.282">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.12-3776ab" alt="Python 3.12"></a>
