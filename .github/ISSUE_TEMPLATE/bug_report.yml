@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as expected. (Italian is welcome too / Si può scrivere anche in italiano.)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please **do not attach ROMs, extracted sprites, sheets or game screenshots**: they belong
+        to their rights holders. Logs and text descriptions are enough.
+  - type: input
+    id: version
+    attributes:
+      label: Arcadeology version
+      description: Shown in the status bar, bottom right.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options:
+        - Portable executable
+        - From the sources (Python)
+    validations:
+      required: true
+  - type: input
+    id: mame
+    attributes:
+      label: MAME version
+      placeholder: "0.282"
+  - type: input
+    id: game
+    attributes:
+      label: Game (MAME set name)
+      placeholder: "mslug, 19xx, gigawing..."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The lines of the Log panel (Ctrl+J) around the problem.
+      render: text

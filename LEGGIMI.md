@@ -5,11 +5,12 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Estrai sprite, fondali e musiche dai giochi arcade in MAME — Capcom CPS-2 e SNK Neo Geo.</b><br>
+  <b>Estrai sprite, fondali, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-2 e SNK Neo Geo.</b><br>
   Uno strumento per lo studio e la conservazione della grafica e dell'audio dei giochi arcade.
 </p>
 
 <p align="center">
+  <a href="https://github.com/arcadeology-dev/arcadeology/releases/latest"><img src="https://img.shields.io/github/v/release/arcadeology-dev/arcadeology?label=scarica&color=1d1b19" alt="Ultima versione"></a>
   <a href="https://arcadeology.dev/it/"><img src="https://img.shields.io/badge/sito-arcadeology.dev-ffcc33" alt="Sito: arcadeology.dev"></a>
   <img src="https://img.shields.io/badge/piattaforma-Windows%2010%20%7C%2011-0078d4" alt="Piattaforma: Windows 10 | 11">
   <img src="https://img.shields.io/badge/MAME-0.282-3ad6c5" alt="MAME 0.282">
@@ -20,7 +21,7 @@
 <p align="center">🇬🇧 <i>English version: <a href="README.md">README.md</a></i></p>
 
 Arcadeology è un programma per Windows che trasforma ciò che MAME mostra in materiale da studiare: **sheet di sprite e
-fondali** e **tracce audio** dei giochi arcade. Non legge le ROM da solo: MAME esegue il gioco, un plugin di cattura
+fondali**, **animazioni dei personaggi** e **tracce audio** dei giochi arcade. Non legge le ROM da solo: MAME esegue il gioco, un plugin di cattura
 registra la memoria video frame per frame e l'app ricostruisce ogni sprite esattamente come lo disegna l'hardware
 (verificato pixel per pixel con le schermate di MAME).
 
@@ -37,16 +38,21 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
   completa il gioco da solo con vite infinite.
 - 🧩 **Sheet degli sprite**: ogni pattern osservato con colori e varianti, una cartella per livello; i livelli di
   fondale; la validazione al pixel della scena ricostruita.
+- 🏃 **Animazioni** (novità della 0.2.0): scegli un tratto di una partita registrata o di un giro; cicli di
+  camminata, azioni e animazioni singole vengono trovati da soli con i tempi del gioco e segnati come *affidabili* o
+  *da verificare*. Fai clic su un oggetto per identificarne l'animazione; esportala come GIF.
 - 🎵 **Audio**: un sound test pilota il programma audio del gioco e registra ogni brano; i giri vengono riconosciuti e
   tagliati a intro + due giri, gli effetti sonori vengono scansionati, ripuliti dai doppioni e raggruppati per
   l'ascolto.
+- 💾 **Sessioni compatte**: le catture sono salvate compresse (un giro automatico completo occupa decine di
+  megabyte).
 - 🌍 **Interfaccia in italiano e inglese** (Impostazioni → Lingua); si possono aggiungere altre lingue
   (`locale/README.md`).
 
 ## 📋 Requisiti
 
-- Windows 10 o 11.
-- [Python 3.12](https://www.python.org/) (64 bit).
+- Windows 10 o 11 (64 bit).
+- Solo per avviarlo dai sorgenti: [Python 3.12](https://www.python.org/) (64 bit).
 - [MAME](https://www.mamedev.org/) (verificato con la 0.282), installato a parte.
 - I set ROM dei giochi, **che devi possedere legalmente** (vedi sotto). Il programma non contiene né scarica ROM.
 - Facoltativo: BridgeM1 (l'interfaccia del lettore di musica arcade M1), per i nomi dei brani usati dalla
@@ -54,10 +60,16 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
 
 ## 📦 Installazione
 
+**Eseguibile portable (consigliato):** scarica `Arcadeology-<versione>-win64-portable.zip` dall'
+[ultima versione](https://github.com/arcadeology-dev/arcadeology/releases/latest), estrailo dove vuoi e avvia `Arcadeology.exe`. Impostazioni, sessioni e output restano
+nella cartella `data` accanto al programma.
+
+**Dai sorgenti:**
+
     py -3.12 -m venv .venv
     .venv\Scripts\python.exe -m pip install -r requirements.txt
 
-Avvialo con `Arcadeology.cmd` (doppio clic). In **Impostazioni** indica la cartella di MAME, quella delle ROM, quella
+Avvialo con `Arcadeology.cmd` (doppio clic). In entrambi i casi, in **Impostazioni** indica la cartella di MAME, quella delle ROM, quella
 di output e, se ce l'hai, quella di BridgeM1.
 
 ## 🚀 Primi passi
@@ -68,6 +80,8 @@ di output e, se ce l'hai, quella di BridgeM1.
 3. **Cattura → Demo** per una prima prova, oppure **Giro automatico** / **Partita** per la copertura completa.
 4. Spunta le sessioni e premi **Genera sprite sheet**; **Estrai audio** per il suono.
 5. I risultati sono nelle schede **Audio** e **Sprite** e nella cartella di output.
+6. Per le animazioni: seleziona una partita registrata o un giro automatico e premi **Estrai animazioni…**; i
+   risultati sono nella scheda **Animazioni**.
 
 ## 🗂️ Profili di gioco e contributi
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Website and download
+    url: https://arcadeology.dev
+    about: What Arcadeology does, screenshots of the app and the latest version.
+  - name: Commercial license
+    url: https://github.com/arcadeology-dev/arcadeology/blob/main/COMMERCIAL.md
+    about: Use in a company, a paid product or a re-release needs a separate license.

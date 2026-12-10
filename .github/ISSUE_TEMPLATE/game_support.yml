@@ -1,0 +1,33 @@
+name: Game support
+description: A game of a supported family (CPS-2, Neo Geo) that does not work, or a request for a new machine family.
+labels: [game support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **do not attach ROMs or material extracted from the game**, and do not ask where to find ROMs.
+  - type: input
+    id: set
+    attributes:
+      label: MAME set name
+      placeholder: "kof98"
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: MAME driver
+      description: Shown on the game card after "Analyse hardware".
+      placeholder: "neogeo/neogeo.cpp"
+  - type: textarea
+    id: what
+    attributes:
+      label: What you tried and what happened
+      description: Draft profile, analysis, capture, sheets, audio, animations... and the scene validation percentage if shown.
+    validations:
+      required: true
+  - type: textarea
+    id: profile
+    attributes:
+      label: Profile data you already know (optional)
+      description: Level address, cheats, notes. A shared profile is data only; see games/README.en.md.

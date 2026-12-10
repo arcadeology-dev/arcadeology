@@ -5,11 +5,12 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Extract (rip) sprites, backgrounds and music from arcade games running in MAME — Capcom CPS-2 and SNK Neo Geo.</b><br>
+  <b>Extract (rip) sprites, backgrounds, animations and music from arcade games running in MAME — Capcom CPS-2 and SNK Neo Geo.</b><br>
   A tool for studying and preserving arcade game graphics and audio.
 </p>
 
 <p align="center">
+  <a href="https://github.com/arcadeology-dev/arcadeology/releases/latest"><img src="https://img.shields.io/github/v/release/arcadeology-dev/arcadeology?label=download&color=1d1b19" alt="Latest release"></a>
   <a href="https://arcadeology.dev"><img src="https://img.shields.io/badge/website-arcadeology.dev-ffcc33" alt="Website: arcadeology.dev"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4" alt="Platform: Windows 10 | 11">
   <img src="https://img.shields.io/badge/MAME-0.282-3ad6c5" alt="MAME 0.282">
@@ -20,7 +21,7 @@
 <p align="center">🇮🇹 <i>Versione italiana: <a href="LEGGIMI.md">LEGGIMI.md</a></i></p>
 
 Arcadeology is a Windows desktop tool that turns what MAME shows into material you can study: **sprite and background
-sheets** and **audio tracks** of arcade games. It does not read the ROMs by itself: MAME runs the game, a capture
+sheets**, **character animations** and **audio tracks** of arcade games. It does not read the ROMs by itself: MAME runs the game, a capture
 plugin records the video memory frame by frame, and the app rebuilds every sprite exactly as the hardware draws it
 (checked pixel by pixel against MAME's own screenshots).
 
@@ -37,14 +38,18 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
   game by itself with infinite lives.
 - 🧩 **Sprite sheets**: every observed sprite pattern with its colours and variants, one folder per level; background
   layers; a pixel-exact validation of the rebuilt scene.
+- 🏃 **Animations** (new in 0.2.0): pick a stretch of a recorded game or of a tour; walk cycles, actions and
+  one-shot animations are found by themselves with the game's own timing and marked *reliable* or *to check*.
+  Click an object to identify its animation; export it as a GIF.
 - 🎵 **Audio**: a sound test drives the game's own sound program and records every track; loops are found and cut to
   intro + two loops, sound effects are scanned, de-duplicated and grouped for listening.
+- 💾 **Compact sessions**: captures are stored compressed (a complete automatic tour takes tens of megabytes).
 - 🌍 **Interface in English and Italian** (Settings → Language); more languages can be added (see `locale/README.md`).
 
 ## 📋 Requirements
 
-- Windows 10 or 11.
-- [Python 3.12](https://www.python.org/) (64-bit).
+- Windows 10 or 11 (64-bit).
+- Only to run from the sources: [Python 3.12](https://www.python.org/) (64-bit).
 - [MAME](https://www.mamedev.org/) (tested with 0.282), installed separately.
 - The ROM sets of the games, **which you must own legally** (see below). The tool does not include or download any
   ROM.
@@ -52,10 +57,16 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
 
 ## 📦 Installation
 
+**Portable executable (recommended):** download `Arcadeology-<version>-win64-portable.zip` from the
+[latest release](https://github.com/arcadeology-dev/arcadeology/releases/latest), unzip it anywhere and run `Arcadeology.exe`. Settings, sessions and output stay in the
+`data` folder next to it.
+
+**From the sources:**
+
     py -3.12 -m venv .venv
     .venv\Scripts\python.exe -m pip install -r requirements.txt
 
-Start it with `Arcadeology.cmd` (double click). In **Settings** set the MAME folder, the ROM folder, the output folder
+Start it with `Arcadeology.cmd` (double click). In both cases, in **Settings** set the MAME folder, the ROM folder, the output folder
 and, if you have it, the BridgeM1 folder.
 
 ## 🚀 First steps
@@ -66,6 +77,8 @@ and, if you have it, the BridgeM1 folder.
 3. **Capture → Demo** for a first test, or **Automatic tour** / **Game** for full coverage.
 4. Tick the sessions and press **Generate sprite sheets**; **Extract audio** for the sound.
 5. Results are in the **Audio** and **Sprites** tabs and in the output folder.
+6. For animations: select a recorded game or an automatic tour and press **Extract animations…**; the results are
+   in the **Animations** tab.
 
 ## 🗂️ Game profiles and contributions
 

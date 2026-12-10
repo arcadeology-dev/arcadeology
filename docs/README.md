@@ -11,6 +11,7 @@ no scripts, no trackers.
 | `404.html` | Not found page (absolute paths: it is served at any URL) |
 | `assets/style.css` | The only stylesheet |
 | `assets/logo.svg`, `assets/sheet.svg` | Logo/favicon and hero illustration (original pixel art) |
+| `assets/social-preview.png` | Link preview (og:image) and GitHub social preview, written by `tools/make_social_preview.py` |
 | `img/` | Screenshots of the app (see below) |
 | `CNAME` | Custom domain `arcadeology.dev` |
 | `robots.txt`, `sitemap.xml` | Search engines |
