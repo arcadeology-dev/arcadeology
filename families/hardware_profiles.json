@@ -57,6 +57,11 @@
     "supported_sets": [
       "mslug"
     ],
+    "cartridges": {
+      "software_list": "neogeo",
+      "system": "neogeo",
+      "media": "cart1"
+    },
     "probe": {
       "work_ram": "0x100000-0x10FFFF",
       "coin": ":AUDIO_COIN|Coin 1",

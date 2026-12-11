@@ -54,6 +54,7 @@ from .session_processing import (
     save_graphics_attempt,
 )
 from . import __version__, disk_space, game_data, notice, paths
+from .cartridges import Cartridge, cartridge_folders, find_cartridges
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, app_icon, svg_icon
 from .theme import THEME_LABELS, THEMES, apply_theme, set_status_state, theme_name
@@ -325,6 +326,29 @@ def experimental_family_profile(
     return None
 
 
+def cartridge_profile(cartridge: Cartridge | None, hardware_profiles: list[dict]) -> dict | None:
+    """Family defaults for a cartridge (homebrew from a software list): its family is known from the list, so there is
+    no ROM check or hardware analysis; marked `experimental` like a draft matched to a family. No audio for now:
+    the sound test runs machine sets only."""
+    if cartridge is None:
+        return None
+    for hardware in hardware_profiles:
+        family = hardware.get("app_profile")
+        if hardware.get("id") == cartridge.hardware_profile and isinstance(family, dict):
+            profile = resolve_tour_template({
+                **family,
+                "setname": cartridge.name,
+                "title": cartridge.title,
+                "experimental": True,
+                "cartridge": True,
+                "hardware_profile": hardware["id"],
+            }, hardware)
+            profile["audio"] = False
+            profile.pop("audio_auto", None)
+            return profile
+    return None
+
+
 def auto_cheat_args(profile: dict | None, level: int, plane: int | None) -> list[str]:
     """capture.ps1 -Record arguments for the profile's deterministic cheats (cheats\\<set>.lua).
 
@@ -413,7 +437,7 @@ SESSION_KINDS = (("_stretch_", N_("Animations")), ("_tour", N_("Automatic tour")
                  ("_capture_", N_("Demo")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
 GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
-GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "unsupported": "#9e9e9e"}
+GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "cartridge": "#f9a825", "unsupported": "#9e9e9e"}
 SORT_ROLE = Qt.ItemDataRole.UserRole + 2
 
 
@@ -828,6 +852,7 @@ class MainWindow(QMainWindow):
         self.hardware_profiles = load_hardware_profiles(HARDWARE_PROFILES_FILE)
         self.profiles = load_profiles(self.hardware_profiles)
         self.profile_drafts = load_profile_drafts(PROFILE_DRAFTS_FILE)
+        self.cartridges: dict[str, Cartridge] = {}
         self.settings = QSettings(*SETTINGS_SCOPE)
         self.worker: JobThread | None = None
         self.selected_game: str | None = None
@@ -1377,7 +1402,8 @@ class MainWindow(QMainWindow):
             self.game_setname.setText("")
             return
         record = self.profiles.get(game) or self.profile_drafts.get(game) or {}
-        title = str(record.get("title") or game)
+        cartridge = self.cartridges.get(game)
+        title = str(record.get("title") or (cartridge.title if cartridge else game))
         self.game_title.setText(title)
         self.game_setname.setText(game if title != game else "")
         status = self._game_status(game)
@@ -1386,6 +1412,7 @@ class MainWindow(QMainWindow):
         if profile and profile.get("graphics") in GRAPHICS_LABELS:
             chips.append((GRAPHICS_LABELS[profile["graphics"]], "family"))
         chips.append({"supported": (tr("Supported"), "ok"), "draft": (tr("Draft"), "draft"),
+                      "cartridge": (tr("Cartridge"), "ok"),
                       "unsupported": (tr("Not supported yet"), "none")}[status])
         if profile and profile.get("experimental"):
             chips.append((tr("Family profile"), "draft"))
@@ -1472,6 +1499,8 @@ class MainWindow(QMainWindow):
     def _game_status(self, setname: str) -> str:
         if setname in self.profiles:
             return "supported"
+        if setname in self.cartridges:
+            return "cartridge"
         if setname in self.profile_drafts:
             return "draft"
         return "unsupported"
@@ -1511,16 +1540,26 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(tr("Invalid ROM folder: open Settings"))
             return
         self._save_settings()
+        self.cartridges = find_cartridges(rom_dir, self.hardware_profiles)
+        holders = cartridge_folders(self.cartridges)
         setnames = {path.stem for path in rom_dir.glob("*.zip") if path.is_file()}
-        setnames.update(path.name for path in rom_dir.iterdir() if path.is_dir())
+        setnames.update(path.name for path in rom_dir.iterdir() if path.is_dir() and path not in holders)
+        # a machine set wins over a cartridge with the same name; the cartridge zips themselves are not sets
+        for name in list(self.cartridges):
+            if name in setnames and self.cartridges[name].folder != rom_dir:
+                del self.cartridges[name]
+        setnames.update(self.cartridges)
         previous = self.selected_game
         self.games.blockSignals(True)
         self.games.clear()
-        labels = {"supported": tr("supported"), "draft": tr("draft profile"), "unsupported": tr("not supported yet")}
+        labels = {"supported": tr("supported"), "draft": tr("draft profile"),
+                  "cartridge": tr("cartridge, family profile"), "unsupported": tr("not supported yet")}
         for setname in sorted(setnames):
             status = self._game_status(setname)
             record = self.profiles.get(setname) or self.profile_drafts.get(setname)
-            label = f"{record['title']}  ({setname})" if record else setname
+            title = record["title"] if record else (self.cartridges[setname].title if setname in self.cartridges
+                                                    else None)
+            label = f"{title}  ({setname})" if title else setname
             item = QListWidgetItem(self._status_icon(status), label)
             item.setData(Qt.ItemDataRole.UserRole, setname)
             item.setData(GAME_STATUS_ROLE, status)
@@ -1680,6 +1719,17 @@ class MainWindow(QMainWindow):
             lines.append(tr("Graphics extraction: {graphics} · Audio: {audio}").format(
                 graphics=profile["graphics"], audio=audio))
             return "", "<br>".join(html_escape(line) for line in lines)
+        cartridge = self.cartridges.get(game)
+        if cartridge is not None:
+            lines.append(tr("Cartridge of the software list \"{software_list}\", run as {system} -{media}.").format(
+                software_list=cartridge.software_list, system=cartridge.system, media=cartridge.media))
+            lines.append(tr("Folder: {folder}").format(folder=cartridge.folder))
+            link = '<a href="{url}">{text}</a>'.format(
+                url=html_escape(QUrl.fromLocalFile(str(cartridge.folder)).toString()),
+                text=html_escape(tr("Open the cartridge folder")))
+            note = tr("Uses the family parameters: sheets per level, cheats and the automatic tour need a profile of "
+                      "the game. Audio extraction is not available for cartridges yet.")
+            return note, "<br>".join(html_escape(line) for line in lines) + "<br>" + link
         if not isinstance(draft, dict):
             return tr("No extraction profile available at the moment: create a draft profile to check its ROMs "
                       "with MAME."), ""
@@ -1747,7 +1797,18 @@ class MainWindow(QMainWindow):
         profile = self.profiles.get(game)
         if profile is not None:
             return profile
+        if game in self.cartridges:
+            return cartridge_profile(self.cartridges[game], self.hardware_profiles)
         return experimental_family_profile(game, self.profile_drafts.get(game), self.hardware_profiles)
+
+    def _launch_args(self, game: str) -> list[str]:
+        """capture.ps1 arguments that tell MAME what to run: a cartridge (system + slot + its software list) or a
+        machine set from the ROM folder."""
+        rom_path = self.rom_path.text().strip()
+        cartridge = self.cartridges.get(game)
+        if cartridge is not None:
+            return cartridge.capture_args(rom_path or None)
+        return ["-RomPath", rom_path] if rom_path else []
 
     def _graphics_output_path(self, game: str) -> Path:
         value = self.output_path.text().strip()
@@ -1939,6 +2000,7 @@ class MainWindow(QMainWindow):
         busy = self.worker is not None
         is_unsupported_game = bool(
             self.selected_game and self.selected_game not in self.profiles
+            and self.selected_game not in self.cartridges
         )
         profile = self._effective_profile(self.selected_game)
         self.create_profile_button.setText(
@@ -2329,8 +2391,7 @@ class MainWindow(QMainWindow):
             game,
             "-Mame",
             str(mame),
-            "-RomPath",
-            str(rom_path),
+            *self._launch_args(game),
         ]
         record_command = [*common, "-Record", name, *cheat_args]
         try:
@@ -2454,9 +2515,7 @@ class MainWindow(QMainWindow):
             str(mame),
             "-CleanNvram",          # so the demo can be played again identically (Extract animations)
         ]
-        rom_path = self.rom_path.text().strip()
-        if rom_path:
-            command.extend(["-RomPath", rom_path])
+        command.extend(self._launch_args(game))
         try:
             command.extend(capture_sampling_args(profile))
         except ValueError as exc:
@@ -2550,9 +2609,7 @@ class MainWindow(QMainWindow):
             str(APP_DIR / "mame_probe" / "shmup_tour.lua"),
             *sampling,
         ]
-        rom_path = self.rom_path.text().strip()
-        if rom_path:
-            command.extend(["-RomPath", rom_path])
+        command.extend(self._launch_args(game))
         last_level = int(profile["auto_tour"].get("last_level", 7))
 
         def operation(
@@ -2825,9 +2882,7 @@ class MainWindow(QMainWindow):
                 command += ["-CleanNvram"]
         else:
             command += ["-Playback", source.name]
-        rom_path = self.rom_path.text().strip()
-        if rom_path:
-            command += ["-RomPath", rom_path]
+        command += self._launch_args(game)
         session = ROOT / "sessions" / name
 
         def operation(

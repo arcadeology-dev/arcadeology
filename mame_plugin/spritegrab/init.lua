@@ -507,12 +507,20 @@ local function stop()
     local ok, hz = pcall(function() return st.screen.refresh end)
     if ok and type(hz) == "number" and hz > 0 then refresh = ',"refresh":' .. (string.format('%.6f', hz):gsub(',', '.')) end  -- '.' whatever the locale
   end
+  -- a cartridge (capture.ps1 -Machine): the session belongs to the cartridge, not to the system that runs it
+  local setname = os.getenv("SG_SETNAME")
+  local machine = ""
+  if setname and #setname > 0 then
+    machine = ',\n "machine":' .. json_str(m.system.name)
+  else
+    setname = m.system.name
+  end
   local man = string.format(
-    '{\n "schema":1,\n "setname":%s,\n "parent":%s,\n "mame_version":%s,\n "frames":%d,\n' ..
+    '{\n "schema":1%s,\n "setname":%s,\n "parent":%s,\n "mame_version":%s,\n "frames":%d,\n' ..
     ' "screen":{"width":%d,"height":%d%s},\n "palette_entries":%d,\n "palettes":%d,\n' ..
     ' "regions":[%s],\n "frame_shares":[%s],\n "sampled_frame_shares":[%s],\n' ..
     ' "frame_reads":[%s],\n "frame_items":[%s],\n "watches":[%s]%s\n}\n',
-    json_str(m.system.name), json_str(m.system.parent), json_str(emu.app_version()), st.frame,
+    machine, json_str(setname), json_str(m.system.parent), json_str(emu.app_version()), st.frame,
     w, h, refresh, st.pal and st.pal.entries or 0, st.pal_count,
     table.concat(regions, ","), table.concat(shares, ","), table.concat(sampled_shares, ","),
     table.concat(reads, ","), table.concat(items, ","), table.concat(watches, ","),

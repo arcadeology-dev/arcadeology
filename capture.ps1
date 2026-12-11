@@ -52,7 +52,12 @@ param(
   [int]$ShotFrom = 0,
   # -CleanNvram: a capture without inputs (demo) from an EMPTY NVRAM, so it can be played again identically later
   # (Extract animations); noted in <session>\capture.json {"clean_nvram": true}
-  [switch]$CleanNvram
+  [switch]$CleanNvram,
+  # A cartridge from a software list (homebrew built with ngdevkit): -Machine neogeo -Media cart1 -HashPath <folder
+  # with the list>; -Game is then the cartridge name (sessions and profiles use it, the manifest too: SG_SETNAME)
+  [string]$Machine = "",
+  [string]$Media = "cart1",
+  [string]$HashPath = ""
 )
 $root = $PSScriptRoot      # the program: mame_probe\, mame_plugin\, games\ (community profiles)
 # The user's data: local\ (own profiles) and sessions\. The app sets SG_DATA_ROOT (portable build:
@@ -63,7 +68,14 @@ try {
   Add-Type -Namespace SG -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);' -ErrorAction Stop
 } catch {}
 try { [SG.Power]::SetThreadExecutionState(0x80000001) | Out-Null } catch {}
-$margs = @($Game, "-skip_gameinfo")
+if ($Machine) {
+  $margs = @($Machine, "-$Media", $Game, "-skip_gameinfo")
+  if ($HashPath) { $margs += @("-hashpath", $HashPath) }
+  $env:SG_SETNAME = $Game
+} else {
+  $margs = @($Game, "-skip_gameinfo")
+  $env:SG_SETNAME = ""         # always set, so nothing leaks from an earlier run
+}
 if ($Cheat) { $margs += "-cheat" }
 if ($RomPath) { $margs += @("-rompath", $RomPath) }
 
