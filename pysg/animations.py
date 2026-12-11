@@ -176,13 +176,18 @@ def runs(sequence: list[tuple[int, int]]) -> list[list[int]]:
 def find_cycles(sequence: list[tuple[int, int]]) -> list[tuple[tuple, tuple, int, tuple]]:
     """Cycles in a sequence of poses: (patterns rotated to start at the smallest id, durations of the first
     repetition in the same order, repetitions, frame index of each pose of the first repetition in the same order).
-    The shortest period wins, so a pose may come back inside a cycle (breathing: 1 2 3 2)."""
+    The shortest period wins, so a pose may come back inside a cycle (breathing: 1 2 3 2). The duration of each
+    pose is the one it has most often over the repetitions: the first or the last one may be cut (the capture began
+    or the character changed move in the middle of a pose)."""
     seq = runs(sequence)
     patterns = [run[0] for run in seq]
     found = []
     for i, period, repetitions in cycle_spans(patterns):
         cycle = tuple(patterns[i:i + period])
-        durations = tuple(run[1] for run in seq[i:i + period])
+        durations = tuple(
+            Counter(seq[i + r * period + k][1] for r in range(repetitions)).most_common(1)[0][0]
+            if repetitions > 2 or k not in (0, period - 1) else max(seq[i + k][1], seq[i + period + k][1])
+            for k in range(period))
         starts = tuple(run[2] for run in seq[i:i + period])
         shift = cycle.index(min(cycle))
         found.append((cycle[shift:] + cycle[:shift], durations[shift:] + durations[:shift], repetitions,

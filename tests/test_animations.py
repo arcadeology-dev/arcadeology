@@ -25,6 +25,14 @@ class CycleTests(unittest.TestCase):
         self.assertEqual(repetitions, 3)
         self.assertEqual(starts, (2, 4, 0))
 
+    def test_a_pose_cut_at_the_start_or_end_keeps_its_usual_duration(self):
+        # walking 5 frames a pose; the capture begins on the last frame of pose 1, the walk stops in the middle of 4
+        poses = [1] + [2] * 5 + [3] * 5 + [4] * 5 + ([1] * 5 + [2] * 5 + [3] * 5 + [4] * 5) * 2 + [1] * 5 + [4] * 2
+        patterns, durations, repetitions, _ = anim.find_cycles([(i, pose) for i, pose in enumerate(poses)])[0]
+        self.assertEqual((patterns, durations, repetitions), ((1, 2, 3, 4), (5, 5, 5, 5), 3))
+        two = [1] + [2] * 5 + [3] * 5 + [1] * 5 + [2] * 5 + [3] * 2
+        self.assertEqual(anim.find_cycles([(i, pose) for i, pose in enumerate(two)])[0][1], (5, 5, 5))
+
     def test_back_and_forth_cycle(self):
         poses = [1, 2, 3, 2] * 3
         cycles = anim.find_cycles([(i, pose) for i, pose in enumerate(poses)])
@@ -321,6 +329,17 @@ class ProposalCleanupTests(unittest.TestCase):
                          {"cycles": ["spin"], "actions": ["other"]})
         self.assertIn(anim.FLAG_MERGED, found["cycles"]["spin"]["flags"])
         self.assertNotIn(anim.FLAG_MERGED, found["actions"]["other"]["flags"])
+
+    def test_a_cycle_stays_when_a_one_shot_holds_its_poses_and_more(self):
+        from pysg import animation_studio as studio
+
+        found = {kind: {} for kind in studio.KINDS}
+        found["cycles"]["walk"] = self.entry([1, 2, 3, 4])
+        found["one_shots"]["walk_off_screen"] = self.entry([1, 2, 3, 4, 9, 10])   # the walk, then cut by the edge
+        found["part_cycles"]["legs"] = self.entry([1, 2], mirror=True)          # still inside the walk cycle
+        studio.drop_contained(found)
+        self.assertEqual({kind: sorted(entries) for kind, entries in found.items() if entries},
+                         {"cycles": ["walk"], "one_shots": ["walk_off_screen"]})
 
     def test_rename_and_delete(self):
         import json

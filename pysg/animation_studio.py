@@ -26,6 +26,7 @@ from . import animations as anim
 from .i18n import tr
 
 KINDS = ("cycles", "actions", "part_cycles", "one_shots")
+REPEATING = ("cycles", "part_cycles")      # kinds that show a loop, not a sequence played once
 PROPOSALS, TRACKS, CUSTOM = "proposals", "tracks", "custom"
 TRACK_FILE, REPORT_FILE = "track.json", "report.json"
 DEFAULT_FPS = 60.0
@@ -247,13 +248,16 @@ def drop_contained(found: dict[str, dict]) -> None:
     """Across all kinds, an animation whose pictures are all in another one shows nothing new: a spinning object
     is a cycle and, when it vanishes, a one-shot of the same poses; a part cycle can repeat the poses of a whole
     cycle in another order. The richest one (most distinct pictures; then cycles, actions, part cycles, one-shots)
-    stays, marked FLAG_MERGED; the others are left out (pictures compared by fingerprint, mirrored ones too)."""
+    stays, marked FLAG_MERGED; the others are left out (pictures compared by fingerprint, mirrored ones too).
+    A cycle is never left out for an animation played once that holds its poses and more: a character walking off
+    the screen is a one-shot with the walk's poses and the ones cut by the edge, and the walk is still the cycle."""
     entries = [(kind, key, frozenset(pose_key(image) for image in entry["images"]))
                for kind in KINDS for key, entry in found[kind].items()]
     entries.sort(key=lambda item: (-len(item[2]), KINDS.index(item[0])))
     kept: list[tuple[str, str, frozenset]] = []
     for kind, key, poses in entries:
-        owner = next((other for other in kept if poses <= other[2]), None)
+        owner = next((other for other in kept if poses <= other[2]
+                      and not (kind in REPEATING and other[0] not in REPEATING)), None)
         if owner is None:
             kept.append((kind, key, poses))
             continue
