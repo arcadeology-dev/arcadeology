@@ -57,7 +57,10 @@ param(
   # with the list>; -Game is then the cartridge name (sessions and profiles use it, the manifest too: SG_SETNAME)
   [string]$Machine = "",
   [string]$Media = "cart1",
-  [string]$HashPath = ""
+  [string]$HashPath = "",
+  # -MediaFile <path>: load the cartridge from this file (e.g. "Gods (Europe).zip", recognised by its checksum)
+  # instead of looking up -Game in the software list; -Game stays the name used for sessions and the manifest
+  [string]$MediaFile = ""
 )
 $root = $PSScriptRoot      # the program: mame_probe\, mame_plugin\, games\ (community profiles)
 # The user's data: local\ (own profiles) and sessions\. The app sets SG_DATA_ROOT (portable build:
@@ -69,7 +72,8 @@ try {
 } catch {}
 try { [SG.Power]::SetThreadExecutionState(0x80000001) | Out-Null } catch {}
 if ($Machine) {
-  $margs = @($Machine, "-$Media", $Game, "-skip_gameinfo")
+  $mediaArg = if ($MediaFile) { $MediaFile } else { $Game }
+  $margs = @($Machine, "-$Media", $mediaArg, "-skip_gameinfo")
   if ($HashPath) { $margs += @("-hashpath", $HashPath) }
   $env:SG_SETNAME = $Game
 } else {

@@ -52,7 +52,7 @@ msgid "grouped and variant sheets copied to {folder}"
 msgstr "fogli raggruppati e varianti copiati in {folder}"
 
 #: pysg/__main__.py:2158
-#: pysg/animation_studio.py:88
+#: pysg/animation_studio.py:89
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr "{session}: mancano i dati Neo Geo {items}; cattura con il plugin aggiornato"
@@ -106,175 +106,181 @@ msgstr "{name}: già compressa"
 msgid "Total: {before} -> {after}"
 msgstr "Totale: {before} -> {after}"
 
-#: pysg/__main__.py:2299
+#: pysg/__main__.py:2295
+#, python-brace-format
+msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)"
+msgstr "{session}: {share} pixel identici su {shots} schermate ({exact} perfette, {missing} senza VRAM)"
+
+#: pysg/__main__.py:2314
 #, python-brace-format
 msgid "{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder}"
 msgstr "{session}: {cycles} cicli, {actions} azioni, {parts} cicli di parti, {shots} animazioni singole in {folder}"
 
-#: pysg/__main__.py:2303
+#: pysg/__main__.py:2318
 #, python-brace-format
 msgid "Duration: {seconds:.0f} s"
 msgstr "Durata: {seconds:.0f} s"
 
-#: pysg/__main__.py:2313
+#: pysg/__main__.py:2328
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
 msgstr "{poses} fotogrammi in {runs} passi: {path}"
 
-#: pysg/__main__.py:2339
+#: pysg/__main__.py:2354
 #: pysg/app.py:2314
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr "mame.exe non trovato in {folder}"
 
-#: pysg/__main__.py:2345
+#: pysg/__main__.py:2360
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr "Famiglia sconosciuta: {family}"
 
-#: pysg/__main__.py:2355
+#: pysg/__main__.py:2370
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr "Famiglia hardware senza dati di sonda: indica --ram, --coin, --start e --fire"
 
-#: pysg/__main__.py:2368
+#: pysg/__main__.py:2383
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr "{setname}: gioca con i comandi del giro automatico del profilo"
 
-#: pysg/__main__.py:2369
+#: pysg/__main__.py:2384
 msgid "MAME probes"
 msgstr "Sonde MAME"
 
-#: pysg/__main__.py:2382
+#: pysg/__main__.py:2397
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr "{setname}: {count} byte candidati per 'partita in corso' (report {path})"
 
-#: pysg/__main__.py:2385
+#: pysg/__main__.py:2400
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr "{address}: in partita {game}, in attract {attract}"
 
-#: pysg/__main__.py:2397
-#: pysg/__main__.py:2417
+#: pysg/__main__.py:2412
+#: pysg/__main__.py:2432
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr "{setname}: configurazione audio {family} non possibile: {error}"
 
-#: pysg/__main__.py:2400
-#: pysg/__main__.py:2420
+#: pysg/__main__.py:2415
+#: pysg/__main__.py:2435
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr "{setname}: configurazione audio manuale già presente ({path})"
 
-#: pysg/__main__.py:2404
+#: pysg/__main__.py:2419
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr "{setname}: audio QSound configurato (comandi in {address}, stop {stop}); {tracks} brani da {source}"
 
-#: pysg/__main__.py:2423
+#: pysg/__main__.py:2438
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr "{setname}: audio Neo Geo configurato (comando {address}, stop {stop}); {tracks} brani dalla lista M1 + {scanned} codici da scansionare come effetti"
 
-#: pysg/__main__.py:2436
+#: pysg/__main__.py:2451
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr "{game}: nessuna cartella in local/ o games/"
 
-#: pysg/__main__.py:2444
+#: pysg/__main__.py:2459
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr "{folder}: {errors} errori, {warnings} avvisi"
 
-#: pysg/__main__.py:2446
+#: pysg/__main__.py:2461
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido e condivisibile ({warnings} avvisi)"
 
-#: pysg/__main__.py:2447
+#: pysg/__main__.py:2462
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido ({warnings} avvisi)"
 
-#: pysg/__main__.py:2457
+#: pysg/__main__.py:2472
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr "{setname}: copia condivisibile in {folder}"
 
-#: pysg/__main__.py:2458
+#: pysg/__main__.py:2473
 #, python-brace-format
 msgid "included: {files}"
 msgstr "inclusi: {files}"
 
-#: pysg/__main__.py:2460
+#: pysg/__main__.py:2475
 #, python-brace-format
 msgid "left out: {files}"
 msgstr "esclusi: {files}"
 
-#: pysg/__main__.py:2465
+#: pysg/__main__.py:2480
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr "{setname}: la copia non supera il controllo ({errors} errori)"
 
-#: pysg/__main__.py:2467
+#: pysg/__main__.py:2482
 msgid "check: valid and shareable profile"
 msgstr "controllo: profilo valido e condivisibile"
 
-#: pysg/__main__.py:2475
+#: pysg/__main__.py:2490
 msgid "no scanned effect to group"
 msgstr "nessun effetto scansionato da raggruppare"
 
 #: pysg/__main__.py:900
+#: pysg/boards/sega_megadrive.py:332
 #: pysg/boards/snk_neogeo.py:362
 #, python-brace-format
 msgid "Validation {session}: screenshots"
 msgstr "Validazione {session}: schermate"
 
-#: pysg/animation_studio.py:169
-#: pysg/animation_studio.py:296
+#: pysg/animation_studio.py:170
+#: pysg/animation_studio.py:300
 #, python-brace-format
 msgid "Animations · {session}: frames"
 msgstr "Animazioni · {session}: frame"
 
-#: pysg/animation_studio.py:304
+#: pysg/animation_studio.py:308
 #, python-brace-format
 msgid "No object at {x},{y} on frame {frame}"
 msgstr "Nessun oggetto in {x},{y} al frame {frame}"
 
-#: pysg/animation_studio.py:354
+#: pysg/animation_studio.py:358
 msgid "No pose chosen"
 msgstr "Nessun fotogramma scelto"
 
-#: pysg/animation_studio.py:396
+#: pysg/animation_studio.py:400
 msgid "No frames to save"
 msgstr "Nessun fotogramma da salvare"
 
-#: pysg/animation_studio.py:434
+#: pysg/animation_studio.py:438
 msgid "Write a name."
 msgstr "Scrivi un nome."
 
-#: pysg/animation_studio.py:440
+#: pysg/animation_studio.py:444
 #, python-brace-format
 msgid "An animation named {name} exists."
 msgstr "Esiste già un'animazione chiamata {name}."
 
-#: pysg/animation_studio.py:455
+#: pysg/animation_studio.py:459
 #, python-brace-format
 msgid "{name} is not in the report of the proposals."
 msgstr "{name} non è nel report delle proposte."
 
-#: pysg/animation_studio.py:80
+#: pysg/animation_studio.py:81
 #, python-brace-format
 msgid "{session}: CPS-2 data missing {items}; capture with the updated plugin"
 msgstr "{session}: mancano i dati CPS-2 {items}; ricattura con il plugin aggiornato"
 
-#: pysg/animation_studio.py:83
+#: pysg/animation_studio.py:84
 #, python-brace-format
 msgid "{session}: animations need the object RAM of every frame (capture with -ShareEvery 1)"
 msgstr "{session}: le animazioni richiedono l'Object RAM di ogni frame (cattura con -ShareEvery 1)"
 
-#: pysg/animation_studio.py:92
+#: pysg/animation_studio.py:93
 #, python-brace-format
 msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
 msgstr "{session}: le animazioni richiedono la VRAM di ogni frame (cattura con -ShareEvery 1)"
@@ -2015,6 +2021,11 @@ msgstr "Cerca per nome o set…"
 #: pysg/app.py:971
 msgid "Only supported games and drafts"
 msgstr "Solo supportati e bozze"
+
+#: pysg/boards/sega_megadrive.py:303
+#, python-brace-format
+msgid "The session {session} lacks the Mega Drive data: {items}"
+msgstr "Alla sessione {session} mancano i dati Mega Drive: {items}"
 
 #: pysg/boards/snk_neogeo.py:319
 #, python-brace-format

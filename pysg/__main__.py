@@ -2285,6 +2285,21 @@ def cmd_neogeo_validate(args) -> None:
         (session.path / "neogeo_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
+def cmd_megadrive_validate(args) -> None:
+    from .boards.sega_megadrive import validate_session
+
+    for path in args.sessions:
+        session = Session.load(path)
+        report = validate_session(session, args.limit, args.mismatches)
+        share = report["exact_rgb_matches"] / report["screen_pixels"] if report["screen_pixels"] else 0.0
+        print(tr("{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)")
+              .format(session=session.path.name, share=f"{share:.4%}", shots=report["screenshots_validated"],
+                      exact=report["exact_screenshots"], missing=report["screenshots_skipped_without_vram"]))
+        for item in report["worst"]:
+            print(f"  frame {item['frame']}: {item['match']:.4%}")
+        (session.path / "megadrive_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+
 def cmd_animations(args) -> None:
     """Animations found automatically in dense captures, with their reasons for doubt (pysg/animation_studio.py)."""
     import time
@@ -2668,6 +2683,12 @@ def main(argv: list[str] | None = None) -> None:
     ngv.add_argument("--limit", type=int, help="at most N screenshots per session")
     ngv.add_argument("--mismatches", help="folder for side-by-side images of the screenshots that differ")
     ngv.set_defaults(func=cmd_neogeo_validate)
+    mdv = sub.add_parser("megadrive-validate",
+                         help="Mega Drive: render the captured frames and compare with the screenshots")
+    mdv.add_argument("sessions", nargs="+")
+    mdv.add_argument("--limit", type=int, help="at most N screenshots per session")
+    mdv.add_argument("--mismatches", help="folder for side-by-side images of the screenshots that differ")
+    mdv.set_defaults(func=cmd_megadrive_validate)
     pack = sub.add_parser("pack-session", help="compress captured sessions (format v2, verified, raw files removed)")
     pack.add_argument("sessions", nargs="+")
     pack.set_defaults(func=cmd_pack_session)

@@ -95,6 +95,21 @@ local FAMILIES = {
     reads = { { tag = "user_mode", cpu = ":maincpu", start = 0x10FDAF, size = 1 } },
     screen = ":screen",
   },
+  -- Sega Mega Drive / Genesis consoles (mdconsole.cpp): the VDP (sega315_5313) keeps VRAM, CRAM, VSRAM and its
+  -- registers as save items. Python renders the screen from them (pysg/boards/sega_megadrive.py).
+  megadrive = {
+    source = "mdconsole%.cpp$",
+    shares = {},
+    items = {
+      -- 64 KB per frame: with SG_SHARE_EVERY saved only every N frames
+      { tag = "vram", device = ":gen_vdp", name = "0/m_vram", sparse = true },
+      -- 128 bytes each, change rarely: unique blocks + per-frame index
+      { tag = "cram", device = ":gen_vdp", name = "0/m_cram", dedupe = true },
+      { tag = "vsram", device = ":gen_vdp", name = "0/m_vsram", dedupe = true },
+      { tag = "vdp_regs", device = ":gen_vdp", name = "0/m_regs", dedupe = true },
+    },
+    screen = ":megadriv",
+  },
 }
 
 -- A frame item that the driver does not register as a save item: read from a CPU bus, a constant, or one bit of
@@ -333,6 +348,10 @@ local function start()
   st.pal_file = assert(io.open(out .. "/palettes.bin", "wb"))
   st.frames_file = assert(io.open(out .. "/frames.jsonl", "w"))
   st.screen = cfg.screen and m.screens[cfg.screen] or nil
+  if cfg.screen and not st.screen then
+    -- other machines of the same family may name their screen differently: use the only / first one
+    for _, s in pairs(m.screens) do st.screen = s; break end
+  end
   if not st.screen then for _, s in pairs(m.screens) do st.screen = s; break end end
   emu.print_info("spritegrab: cattura attiva su " .. m.system.name .. (cfg.family and (" (famiglia " .. cfg.family .. ")") or "")
     .. " -> " .. out)
