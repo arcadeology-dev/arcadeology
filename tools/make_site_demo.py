@@ -3,7 +3,8 @@ section of the website.
 
 The demo ROM (arcadeology_demo) is a Neo Geo homebrew built with ngdevkit from its examples: CC0 art by the Open
 Pixel Project and ansimuz, LGPL code. It is never material from commercial games, so its sheets and animations can be
-shown on the site. The ROM itself is not distributed.
+shown on the site. The ROM itself is not distributed. It also writes hero.png, the animated picture at the top of the
+site (and hero-still.png, its first frame, used by tools/make_social_preview.py and tools/make_social_images.py).
 
     .venv\Scripts\python.exe tools\make_site_demo.py --sprites output\arcadeology_demo\sprites
         --animations output\arcadeology_demo\animations\<stretch session>\proposals
@@ -17,6 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +43,72 @@ def optimised_copy(source: Path, target: Path) -> None:
         shutil.copyfile(source, target)
 
 
+GRID = (80, 80, 110)   # pysg.layout grid colour
+HERO_COLUMNS = 5       # cells of the real sheet kept in the hero picture
+HERO_TOP = 46          # first line of the panel title (the long legend above it is left out)
+
+
+def cell_bounds(sheet: np.ndarray) -> tuple[list[int], list[int]]:
+    """Grid lines of a sprite sheet: x of the vertical lines of the first panel row, y of the horizontal ones."""
+    grid = np.all(sheet[..., :3] == GRID, axis=2) & (sheet[..., 3] == 255)
+    rows = [int(y) for y in np.nonzero(grid.sum(axis=1) > sheet.shape[1] // 4)[0]]
+    top, bottom = rows[0], rows[1]
+    columns = [int(x) for x in np.nonzero(grid[top + 1:bottom].all(axis=0))[0]]
+    return columns, rows
+
+
+def animation_frames(path: Path) -> tuple[list[np.ndarray], list[int]]:
+    """Frames (RGBA) and durations (ms) of an animated PNG, cropped to the box shared by all its frames."""
+    frames, durations = [], []
+    with Image.open(path) as image:
+        for index in range(getattr(image, "n_frames", 1)):
+            image.seek(index)
+            frames.append(np.asarray(image.convert("RGBA")).copy())
+            durations.append(int(image.info.get("duration", 83)))
+    alpha = np.any([frame[..., 3] > 0 for frame in frames], axis=0)
+    ys, xs = np.nonzero(alpha)
+    return [frame[ys.min():ys.max() + 1, xs.min():xs.max() + 1] for frame in frames], durations
+
+
+def make_hero(sheet_path: Path, walkers: list[Path], out: Path, scale: int = 2) -> None:
+    """The hero picture of the site: the first cells of the real sprite sheet plus one wider column of the same grid
+    where the walk cycles play (one walker per row). Animated PNG + a still copy (first frame) for the social
+    previews."""
+    sheet = np.asarray(Image.open(sheet_path).convert("RGBA"))
+    columns, rows = cell_bounds(sheet)
+    right = columns[2 * HERO_COLUMNS]  # left line of the first cell left out
+    animations = [animation_frames(path) for path in walkers]
+    width = max(frame.shape[1] for frames, _ in animations for frame in frames) + 4
+    bottom = rows[len(walkers) * 2 - 1]
+    base = sheet[HERO_TOP:bottom + 1, :right]
+    # new column: left grid line, transparent cell with the horizontal grid lines, right grid line
+    strip = np.zeros((base.shape[0], width + 2, 4), np.uint8)
+    strip[:rows[0] - HERO_TOP] = sheet[HERO_TOP:rows[0], right:right + 1]  # panel title background
+    line = np.array([*GRID, 255], np.uint8)
+    for y in rows[:len(walkers) * 2]:
+        strip[y - HERO_TOP] = line
+    for row in range(len(walkers)):
+        strip[rows[2 * row] - HERO_TOP:rows[2 * row + 1] - HERO_TOP + 1, [0, -1]] = line
+    durations = animations[0][1]
+    pictures = []
+    for index in range(len(durations)):
+        picture = np.concatenate([base, strip], axis=1)
+        for row, (frames, _) in enumerate(animations):
+            frame = frames[index % len(frames)]
+            cell_bottom = rows[2 * row + 1] - HERO_TOP - 2
+            y0 = cell_bottom - frame.shape[0] + 1
+            x0 = right + 1 + (width - frame.shape[1]) // 2
+            target = picture[y0:y0 + frame.shape[0], x0:x0 + frame.shape[1]]
+            opaque = frame[..., 3:] > 0
+            picture[y0:y0 + frame.shape[0], x0:x0 + frame.shape[1]] = np.where(opaque, frame, target)
+        image = Image.fromarray(picture, "RGBA")
+        pictures.append(image.resize((image.width * scale, image.height * scale), Image.Resampling.NEAREST))
+    pictures[0].save(out / "hero.png", save_all=True, append_images=pictures[1:], duration=durations, loop=0,
+                     disposal=1, blend=0)
+    pictures[0].save(out / "hero-still.png", optimize=True)
+    print(f"hero.png: {pictures[0].width}x{pictures[0].height}, {len(pictures)} frames")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sprites", type=Path, required=True, help="output\\arcadeology_demo\\sprites")
@@ -62,6 +130,7 @@ def main() -> None:
         # animated PNG: copied as it is (frame timing and transparency stay those of the game)
         shutil.copyfile(args.animations / entry["file"], args.out / name)
         summary[name] = {"poses": entry["poses"], "durations": entry["durations"], "count": entry.get("count")}
+    make_hero(args.sprites / "sheet_sprites_small.png", [args.out / "walk.png", args.out / "walk-twin.png"], args.out)
     for path in sorted(args.out.iterdir()):
         print(f"{path.name}: {path.stat().st_size:,} bytes")
     print(json.dumps(summary, indent=1))

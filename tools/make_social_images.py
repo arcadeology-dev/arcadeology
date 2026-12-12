@@ -63,16 +63,25 @@ for rect in ((0, 0, 1080, 81 + 2 * unit), (0, 999 - 2 * unit, 1080, 81 + 2 * uni
 p.end()
 image.save(str(OUT / "profile.png"))
 
+def demo_sheet(painter: QPainter, x: float, y: float, width: float) -> None:
+    """The real sprite sheet of the demo cartridge (tools/make_site_demo.py, CC0 art) in place of the old mock-up."""
+    sheet = QImage(str(ASSETS.parent / "img" / "demo" / "hero-still.png"))
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    painter.drawImage(QRectF(x, y, width, width * sheet.height() / sheet.width()), sheet)
+    painter.restore()
+
+
 # Facebook cover
 image, p = canvas(1640, 624)
-QSvgRenderer(str(ASSETS / "sheet.svg")).render(p, QRectF(880, 120, 538 * 0.92, 347 * 0.92))
+demo_sheet(p, 880, 120, 495)
 text(p, (300, 140, 620, 140), "Arcadeology", "#ffffff", "Segoe UI", 66, QFont.Weight.Bold)
 text(p, (304, 268, 560, 130), "Sprites, backgrounds, animations and music\nfrom arcade games running in MAME",
      "#c9cde0", "Segoe UI", 21)
 text(p, (304, 390, 600, 40), "CPS-2 · NEO GEO · FREE FOR STUDY", "#3ad6c5", "Consolas", 17, QFont.Weight.Bold)
 text(p, (304, 432, 600, 44), "arcadeology.dev", "#ffcc33", "Consolas", 22, QFont.Weight.Bold)
 p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-robot(p, 1270, 380, 9)
+robot(p, 1410, 302, 9)
 p.end()
 image.save(str(OUT / "facebook_cover.png"))
 
@@ -105,7 +114,7 @@ p.setRenderHint(QPainter.RenderHint.Antialiasing)
 text(p, (0, 215, 1080, 120), "Arcadeology", "#ffffff", "Segoe UI", 60, QFont.Weight.Bold, centre)
 text(p, (90, 335, 900, 110), "Sprites, backgrounds, animations and music\nfrom arcade games running in MAME",
      "#c9cde0", "Segoe UI", 21, flags=centre)
-QSvgRenderer(str(ASSETS / "sheet.svg")).render(p, QRectF(91, 465, 538 * 1.67, 347 * 1.67))
+demo_sheet(p, 91, 465, 898)
 card(p, 91, 1065, 590, 140)
 card(p, 701, 1065, 288, 140)
 p.setRenderHint(QPainter.RenderHint.Antialiasing, False)

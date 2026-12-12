@@ -1,6 +1,6 @@
 r"""Writes docs/assets/social-preview.png (1280x640), the picture GitHub shows when the repository is linked
-(Settings -> General -> Social preview). Original art only: the logo, the sprite sheet mock-up of the website and the
-pixel-art robot of tools/make_site_vignettes.py; no material from games.
+(Settings -> General -> Social preview). Original or free art only: the logo, the real sprite sheet of the demo cartridge (CC0 art, see
+tools/make_site_demo.py) and the pixel-art robot of tools/make_site_vignettes.py; no material from commercial games.
 
     .venv\Scripts\python.exe tools\make_social_preview.py
 """
@@ -24,7 +24,10 @@ image = QImage(1280, 640, QImage.Format.Format_ARGB32)
 image.fill(QColor("#0d0f1a"))
 p = QPainter(image)
 p.setRenderHint(QPainter.RenderHint.Antialiasing)
-QSvgRenderer(str(ASSETS / "sheet.svg")).render(p, QRectF(690, 100, 538, 347))
+# the real sprite sheet of the demo cartridge (tools/make_site_demo.py), CC0 art
+sheet = QImage(str(ASSETS.parent / "img" / "demo" / "hero-still.png"))
+p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+p.drawImage(QRectF(690, 100, 538, 538 * sheet.height() / sheet.width()), sheet)
 QSvgRenderer(str(ASSETS / "logo.svg")).render(p, QRectF(80, 110, 112, 112))
 p.setPen(QColor("#ffffff"))
 p.setFont(QFont("Segoe UI", 64, QFont.Weight.Bold))

@@ -10,7 +10,8 @@ no scripts, no trackers.
 | `it/index.html` | Italian page (`/it/`) |
 | `404.html` | Not found page (absolute paths: it is served at any URL) |
 | `assets/style.css` | The only stylesheet |
-| `assets/logo.svg`, `assets/sheet.svg` | Logo/favicon and hero illustration (original pixel art) |
+| `assets/logo.svg`, `assets/sheet.svg` | Logo/favicon (original pixel art); `sheet.svg` is the mock-up sheet of the Sprites tab vignette |
+| `img/demo/hero.png` | Hero picture: the real sprite sheet of the demo cartridge with the walk cycles playing (`tools/make_site_demo.py`); `hero-still.png` = first frame, used by the social previews |
 | `assets/social-preview.png` | Link preview (og:image) and GitHub social preview, written by `tools/make_social_preview.py` |
 | `img/` | Screenshots of the app (see below) |
 | `CNAME` | Custom domain `arcadeology.dev` |
@@ -38,14 +39,15 @@ animated cycles (APNG, the game's own timing), the cycles sheet, the sprite shee
 `arcadeology_demo`, our own Neo Geo homebrew built with ngdevkit (CC0 art by the Open Pixel Project and ansimuz;
 sources outside this repository, the ROM is not distributed). It is the only place where the site shows extracted
 material, and only because the demo contains no material from commercial games: never put sheets of real games here.
-The images are in `img/demo/`, copied by
+The images are in `img/demo/` (also `hero.png`, the animated picture at the top of both pages), copied by
 
     .venv\Scripts\python.exe tools\make_site_demo.py --sprites output\arcadeology_demo\sprites
         --animations output\arcadeology_demo\animations\<stretch session>\proposals
 
 from a Demo capture of the cartridge ("Generate sprite sheets") and a stretch of it ("Extract animations"). The
 section text is written by hand in both pages: if the numbers change (objects, tiles, times the walk was seen), update
-both captions.
+both captions. Then run `tools\make_social_preview.py` (link preview, `assets/social-preview.png`) and
+`tools\make_social_images.py` (Facebook/Instagram pictures in `dist\social`): both draw `img/demo/hero-still.png`.
 
 ## Screenshots
 
