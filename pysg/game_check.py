@@ -15,8 +15,8 @@ from pathlib import Path
 from . import game_data
 from .i18n import tr
 
-GRAPHICS = {"cps2", "neogeo", "m4", "bublbobl", "konami88"}
-FAMILY_GRAPHICS = {"cps2", "neogeo"}
+GRAPHICS = {"cps2", "neogeo", "megadrive", "m4", "bublbobl", "konami88"}
+FAMILY_GRAPHICS = {"cps2", "neogeo", "megadrive"}
 COMMUNITY_FILES = {game_data.PROFILE_FILE, game_data.CHEATS_DATA_FILE, game_data.SOUND_JSON_FILE,
                    game_data.TRACKS_FILE, game_data.NOTES_FILE}
 LOCAL_ONLY_FILES = {game_data.CHEATS_FILE, game_data.SOUND_PS1_FILE}
@@ -127,7 +127,7 @@ class GameCheck:
             return None
         if self.community and graphics not in FAMILY_GRAPHICS:
             self.warning(tr("graphics {graphics!r} is a single-game board: shared profiles are meant for the "
-                            "families (cps2, neogeo)").format(graphics=graphics))
+                            "families (cps2, neogeo, megadrive)").format(graphics=graphics))
         from .app import capture_sampling_args, family_of, with_family
 
         self.hardware = family_of({**profile, "setname": self.setname}, self.hardware_profiles)

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from pysg import megadrive_sheets as sheets
 from pysg.boards import sega_megadrive as md
 from pysg.session import Session
 
@@ -170,6 +171,73 @@ class SpriteTests(unittest.TestCase):
         pens = md.render_pens(frame)
         self.assertEqual(pens[0, 19 * 8], 1)
         self.assertEqual(pens[0, 20 * 8], 0)                 # the 21st sprite on the line is not drawn
+
+
+class SheetTests(unittest.TestCase):
+    def test_objects_are_runs_of_consecutive_touching_sprites(self):
+        frame = blank_frame()
+        put_tile(frame.vram, 1, solid(1))
+        put_sprite(frame, 0, 0, 0, 1, link=1)          # hero: two sprites one above the other
+        put_sprite(frame, 1, 0, 8, 1, link=2)
+        put_sprite(frame, 2, 100, 0, 1, link=3)        # far away: another object
+        put_sprite(frame, 3, 8, 0, 1)                  # touches the hero but comes later in the list
+        tiles = md.decode_tiles(frame.vram)
+        groups = sheets.group_sprites(sheets.visible_sprites(frame), tiles, {})
+        self.assertEqual([[sprite.index for sprite in group] for group in groups], [[0, 1], [2], [3]])
+        frame.vram[(SPRITES >> 1) + 1 * 4 + 2] = (1 << 13) | 1       # other palette line: apart
+        groups = sheets.group_sprites(sheets.visible_sprites(frame), tiles, {})
+        self.assertEqual(len(groups), 4)
+
+    def test_group_pens_put_the_first_sprite_on_top_and_trim(self):
+        frame = blank_frame()
+        dot = np.zeros((8, 8), np.uint8)
+        dot[7, 7] = 2
+        put_tile(frame.vram, 1, dot)
+        put_tile(frame.vram, 2, solid(3))
+        put_sprite(frame, 0, 10, 10, 1, link=1)
+        put_sprite(frame, 1, 10, 10, 2)
+        tiles = md.decode_tiles(frame.vram)
+        pens = sheets.group_pens(md.sprite_list(frame), tiles, {})
+        self.assertEqual(pens.shape, (8, 8))
+        self.assertEqual((pens[7, 7], pens[0, 0]), (2, 3))
+
+    def test_plane_tiles_flipped_copies_are_one_tile(self):
+        frame = blank_frame()
+        pixels = np.zeros((8, 8), np.uint8)
+        pixels[0, 0] = 5
+        put_tile(frame.vram, 1, pixels)
+        put_entry(frame, PLANE_A, 0, 0, 1)
+        put_entry(frame, PLANE_A, 1, 0, 0x0800 | 1)
+        put_entry(frame, PLANE_B, 0, 0, (2 << 13) | 1)
+        self.assertEqual(sorted(sheets.plane_entries(frame, "plane_a").tolist()), [0, 1, 0x0801])
+
+        class OneFrame:
+            def __init__(self, frame):
+                self.items = {md.ITEM_VRAM: [frame.vram]}
+                self._frame = frame
+
+            def has(self, index):
+                return True
+
+            def frame(self, index):
+                return self._frame
+
+        from unittest.mock import patch
+        with patch.object(md, "MegaDriveSessionFrames", lambda session: OneFrame(frame)):
+            collections = sheets.collect([object()])
+        collection = collections[None]
+        self.assertEqual(len(collection.planes["plane_a"]), 1)
+        self.assertEqual(len(collection.planes["plane_b"]), 1)
+
+    def test_contained_objects_are_absorbed(self):
+        big = np.zeros((4, 4), np.int32)
+        big[1:3, 1:3] = 7
+        big[0, 0] = 1
+        small = np.full((2, 2), 7, np.int32)
+        records = {sheets.pens_key(p): sheets.PatternRecord(p, (0, i), frames=1) for i, p in enumerate((big, small))}
+        self.assertEqual(sheets.drop_contained(records), 1)
+        self.assertEqual(list(records), [sheets.pens_key(big)])
+        self.assertEqual(records[sheets.pens_key(big)].frames, 2)
 
 
 class SessionTests(unittest.TestCase):

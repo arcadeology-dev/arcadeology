@@ -2285,6 +2285,93 @@ def cmd_neogeo_validate(args) -> None:
         (session.path / "neogeo_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
+MEGADRIVE_REPORT = "megadrive_report.json"
+
+
+def cmd_megadrive(args) -> None:
+    """Mega Drive sheets: objects (grouped sprites, identified by their pixels) and the tiles of the planes."""
+    import time
+
+    from .boards import sega_megadrive as md
+    from . import megadrive_sheets as sheets
+
+    started = time.time()
+    sessions = []
+    for path in args.sessions:
+        current = Session.load(path)
+        missing = [tag for tag in md.SESSION_ITEMS if not current.has_item(tag)]
+        if missing:
+            raise SystemExit(tr("{session}: Mega Drive data missing {items}; capture with the updated plugin").format(
+                session=path, items=', '.join(missing)))
+        sessions.append(current)
+    setnames = {current.manifest.get("setname") for current in sessions}
+    if len(setnames) != 1:
+        raise SystemExit(tr("Sessions of different games: {names}").format(names=', '.join(sorted(map(str, setnames)))))
+    setname = setnames.pop()
+    for item in args.level_name or []:
+        number, _, name = item.partition("=")
+        if not number.isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+            raise SystemExit(tr("invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)").format(value=item))
+        LEVEL_NAMES[int(number)] = name
+    levels = [session_levels(current, args.level_read) for current in sessions]
+    if args.level_read and all(level is None for level in levels):
+        raise SystemExit(tr("No session contains the read {read!r}").format(read=args.level_read))
+    collections = sheets.collect(sessions, args.sample_every, levels if args.level_read else None)
+    if args.level_read:
+        sheets.keep_lowest_level(collections)
+    contained = sum(sheets.drop_contained(collection.objects) for collection in collections.values())
+    print(tr("Mega Drive: {count} partial objects absorbed by bigger objects").format(count=contained))
+    output = Path(args.output_root or ROOT / "output") / str(setname) / "sprites"
+    output.mkdir(parents=True, exist_ok=True)
+    remove_neogeo_published_sheets(output)
+    files, level_report = [], {}
+    from .progress import ProgressReporter
+
+    sheets_progress = ProgressReporter(len(collections), tr("Sheets: levels"), interval=0)
+    for level in sorted(collections, key=sheets.level_order):
+        sheets_progress.advance()
+        collection = collections[level]
+        folder = level_label(level) if args.level_read else ""
+        if folder:
+            (output / folder).mkdir(exist_ok=True)
+        prefix = f"{folder}/" if folder else ""
+        heading = f"{setname} {level_title(level)}" if args.level_read else str(setname)
+        for name, sheet in (sheets.objects_sheets(collection, heading, args.scale, [])
+                            + sheets.plane_sheets(collection, heading, args.scale)):
+            files += save_sheet_pages(sheet, output, f"{prefix}{name}")
+        level_report[folder or "all"] = {
+            "level": level, "frames": collection.frames, "objects": len(collection.objects),
+            "plane_tiles": {plane: len(records) for plane, records in collection.planes.items()},
+        }
+    validation = {}
+    if args.validate:
+        for current in sessions:
+            validation[current.path.name] = entry = md.validate_session(current)
+            share = entry["exact_rgb_matches"] / max(entry["screen_pixels"], 1)
+            print(tr("{session}: Mega Drive scene {percent}% over {shots} screenshots").format(
+                session=current.path.name, percent=f"{100 * share:.2f}", shots=entry['screenshots_validated']))
+    plane_tiles: dict = {}
+    for collection in collections.values():
+        for plane, records in collection.planes.items():
+            plane_tiles[plane] = plane_tiles.get(plane, 0) + len(records)
+    report = {
+        "setname": setname,
+        "sessions": [{"session": current.path.name, "frames": current.nframes} for current in sessions],
+        "sample_every": args.sample_every,
+        "observed_objects": sum(len(c.objects) for c in collections.values()),
+        "objects_with_colour_variants": sum(
+            sum(len(r.colours) > 1 for r in c.objects.values()) for c in collections.values()),
+        "plane_tiles": plane_tiles,
+        "levels": level_report if args.level_read else {},
+        "files": files,
+        "scene_validation": validation,
+        "elapsed_seconds": round(time.time() - started, 1),
+    }
+    (output / MEGADRIVE_REPORT).write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(tr("Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}").format(
+        objects=report["observed_objects"], tiles=sum(plane_tiles.values()), files=len(files), folder=output))
+
+
 def cmd_megadrive_validate(args) -> None:
     from .boards.sega_megadrive import validate_session
 
@@ -2683,6 +2770,15 @@ def main(argv: list[str] | None = None) -> None:
     ngv.add_argument("--limit", type=int, help="at most N screenshots per session")
     ngv.add_argument("--mismatches", help="folder for side-by-side images of the screenshots that differ")
     ngv.set_defaults(func=cmd_neogeo_validate)
+    mds = sub.add_parser("megadrive", help="Mega Drive: sheets of observed objects and plane tiles")
+    mds.add_argument("sessions", nargs="+")
+    mds.add_argument("--output-root", help="output folder (sheets in <root>\\<set>\\sprites)")
+    mds.add_argument("--scale", type=int, default=2)
+    mds.add_argument("--sample-every", type=int, default=1, help="use one saved VRAM frame every N")
+    mds.add_argument("--level-read", help="per-frame CPU read with the level number - 1 (plugin 'reads')")
+    mds.add_argument("--level-name", action="append", help="folder name of a level, e.g. 8=tutorial")
+    mds.add_argument("--validate", action="store_true", help="also validate the scene against the screenshots")
+    mds.set_defaults(func=cmd_megadrive)
     mdv = sub.add_parser("megadrive-validate",
                          help="Mega Drive: render the captured frames and compare with the screenshots")
     mdv.add_argument("sessions", nargs="+")

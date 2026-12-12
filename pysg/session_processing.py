@@ -18,6 +18,7 @@ REPORTS_BY_GRAPHICS = {
     "konami88": ("88games_report.json",),
     "cps2": ("cps2_report.json",),
     "neogeo": ("neogeo_report.json",),
+    "megadrive": ("megadrive_report.json",),
 }
 
 
@@ -147,6 +148,20 @@ def summarize_graphics_report(report_name: str, report: dict[str, Any]) -> str:
                     percent=f"{100 * matched / screen:.2f}", shots=shots))
             else:
                 parts.append(tr("Scene: cannot be validated"))
+        return "; ".join(parts)
+
+    if report_name == "megadrive_report.json":
+        objects = _count(report, "observed_objects", report_name)
+        planes = report.get("plane_tiles")
+        tiles = sum(_count(planes, key, report_name) for key in planes) if isinstance(planes, dict) else 0
+        parts = [tr("Sprites: {objects} objects, {tiles} background tiles").format(objects=objects, tiles=tiles)]
+        validation = report.get("scene_validation")
+        if isinstance(validation, dict) and validation:
+            matched = sum(_count(e, "exact_rgb_matches", report_name) for e in validation.values())
+            screen = sum(_count(e, "screen_pixels", report_name) for e in validation.values())
+            shots = sum(_count(e, "screenshots_validated", report_name) for e in validation.values())
+            parts.append(tr("Scene: {percent}% over {shots} screenshots").format(
+                percent=f"{100 * matched / screen:.2f}", shots=shots) if screen else tr("Scene: cannot be validated"))
         return "; ".join(parts)
 
     if report_name == "neogeo_report.json":

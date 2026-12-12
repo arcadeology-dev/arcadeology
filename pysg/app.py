@@ -54,7 +54,7 @@ from .session_processing import (
     save_graphics_attempt,
 )
 from . import __version__, disk_space, game_data, notice, paths
-from .cartridges import Cartridge, cartridge_folders, find_cartridges
+from .cartridges import Cartridge, cartridge_files, cartridge_folders, find_cartridges
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, app_icon, svg_icon
 from .theme import THEME_LABELS, THEMES, apply_theme, set_status_state, theme_name
@@ -381,15 +381,18 @@ def choice_label(cheats: dict) -> str:
 def check_captured_session(manifest: dict, profile: dict | None) -> None:
     """Reject a capture that lacks the runtime data the profile's graphics pipeline needs."""
     graphics = (profile or {}).get("graphics")
-    if graphics == "neogeo":
-        from .boards.snk_neogeo import SESSION_ITEMS
+    if graphics in ("neogeo", "megadrive"):
+        if graphics == "neogeo":
+            from .boards.snk_neogeo import SESSION_ITEMS
+        else:
+            from .boards.sega_megadrive import SESSION_ITEMS
 
         items = manifest.get("frame_items", [])
         tags = {item.get("tag") for item in items if isinstance(item, dict)} if isinstance(items, list) else set()
         missing = set(SESSION_ITEMS) - tags
         if missing:
-            raise RuntimeError(tr("The Neo Geo capture is incomplete; missing: {items}").format(
-                items=', '.join(sorted(missing))))
+            raise RuntimeError(tr("The {family} capture is incomplete; missing: {items}").format(
+                family=GRAPHICS_LABELS[graphics], items=', '.join(sorted(missing))))
         return
     if graphics != "cps2":
         return
@@ -425,7 +428,7 @@ def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path)
     return arguments
 
 
-GRAPHICS_LABELS = {"cps2": "CPS-2", "neogeo": "Neo Geo"}
+GRAPHICS_LABELS = {"cps2": "CPS-2", "neogeo": "Neo Geo", "megadrive": "Mega Drive"}
 SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
@@ -656,9 +659,10 @@ def tour_settings(session: Path, profile: dict | None) -> dict | None:
 
 
 def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
-    """pysg arguments for a Neo Geo profile: sheets in <output_root>\\<set>\\sprites."""
+    """pysg arguments for a Neo Geo (or Mega Drive: same options) profile: sheets in <output_root>\\<set>\\sprites."""
     options = profile.get("graphics_options") or {}
-    arguments = ["neogeo", *[str(path) for path in sessions], "--output-root", str(output_root)]
+    command = "megadrive" if profile.get("graphics") == "megadrive" else "neogeo"
+    arguments = [command, *[str(path) for path in sessions], "--output-root", str(output_root)]
     if "scale" in options:
         arguments += ["--scale", str(int(options["scale"]))]
     if "sample_every" in options:
@@ -1540,9 +1544,14 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(tr("Invalid ROM folder: open Settings"))
             return
         self._save_settings()
-        self.cartridges = find_cartridges(rom_dir, self.hardware_profiles)
+        mame_dir = self.mame_path.text().strip()
+        self.cartridges = find_cartridges(rom_dir, self.hardware_profiles,
+                                          [Path(mame_dir) / "hash"] if mame_dir else [])
         holders = cartridge_folders(self.cartridges)
-        setnames = {path.stem for path in rom_dir.glob("*.zip") if path.is_file()}
+        files = cartridge_files(self.cartridges)
+        # holders inside the ROM folder are cartridge folders (not sets); the ROM folder itself is not one
+        holders.discard(rom_dir)
+        setnames = {path.stem for path in rom_dir.glob("*.zip") if path.is_file() and path not in files}
         setnames.update(path.name for path in rom_dir.iterdir() if path.is_dir() and path not in holders)
         # a machine set wins over a cartridge with the same name; the cartridge zips themselves are not sets
         for name in list(self.cartridges):
@@ -2771,7 +2780,7 @@ class MainWindow(QMainWindow):
                     # output = <root>\<set>\sprites: cps2 works in sprites\work\<batch> and publishes there
                     self._run_pysg(cps2_extraction_args(profile, sessions, output.parent.parent), log, progress,
                                    process_tree_changed)
-                elif profile["graphics"] == "neogeo":
+                elif profile["graphics"] in ("neogeo", "megadrive"):
                     self._run_pysg(neogeo_extraction_args(profile, sessions, output.parent.parent), log, progress,
                                    process_tree_changed)
                 else:

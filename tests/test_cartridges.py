@@ -2,6 +2,8 @@ import environment  # noqa: F401  (Italian texts, fixture game profiles: see tes
 import os
 import tempfile
 import unittest
+import zipfile
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,6 +20,25 @@ FAMILIES = [
                      "capture_sampling": {"share_every": 5, "share_phase": 4}}},
     {"id": "capcom_cps2", "name": "Capcom CPS-2", "sourcefiles": ["capcom/cps2.cpp"]},
 ]
+MEGADRIVE = {"id": "sega_megadrive", "name": "Sega Mega Drive", "sourcefiles": ["sega/mdconsole.cpp"],
+             "cartridges": {"software_list": "megadriv", "system": "megadriv", "media": "cart", "match": "checksum",
+                            "region_systems": {"Europe": "megadriv", "USA": "genesis", "Japan": "megadrij"},
+                            "file_extensions": [".md"]},
+             "app_profile": {"graphics": "megadrive", "audio": False,
+                             "capture_sampling": {"share_every": 5, "share_phase": 3}}}
+GAME_DATA = b"SEGA MEGA DRIVE game"
+OTHER_DATA = b"another cartridge"
+
+
+def checksum_list() -> str:
+    """A software list with ROM checksums, as MAME's hash/megadriv.xml."""
+    def entry(name, title, data):
+        return (f'<software name="{name}"><description>{title}</description><part name="cart" interface="x">'
+                f'<dataarea name="rom" size="{len(data)}"><rom name="{name}.bin" size="{len(data)}" '
+                f'crc="{zlib.crc32(data):08x}"/></dataarea></part></software>')
+    return ('<?xml version="1.0"?>\n<softwarelist name="megadriv" description="x">'
+            + entry("gods", "Gods (Europe)", GAME_DATA) + entry("other", "Other (USA, Europe)", OTHER_DATA)
+            + "</softwarelist>\n")
 
 
 def software_list(name="neogeo", entries=(("05_scrolling", "Parallax scrolling"),)):
@@ -77,6 +98,44 @@ class CartridgeScanTests(unittest.TestCase):
         self.assertTrue(profile["experimental"] and profile["cartridge"])
         self.assertFalse(app.profile_has_audio(profile))
         self.assertIsNone(app.cartridge_profile(None, FAMILIES))
+
+
+class ChecksumCartridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.roms = self.root / "roms"
+        self.hash = self.root / "hash"
+        self.roms.mkdir()
+        self.hash.mkdir()
+        (self.hash / "megadriv.xml").write_text(checksum_list(), encoding="utf-8")
+
+    def test_a_cartridge_is_recognised_by_the_checksum_whatever_its_file_name(self):
+        with zipfile.ZipFile(self.roms / "Gods (Europe).zip", "w") as archive:
+            archive.writestr("Gods (Europe).md", GAME_DATA)
+        (self.roms / "megadriv").mkdir()
+        (self.roms / "megadriv" / "Something.md").write_bytes(OTHER_DATA)
+        (self.roms / "unknown.zip").write_bytes(b"not a zip")
+        found = find_cartridges(self.roms, [MEGADRIVE], [self.hash])
+        self.assertEqual(set(found), {"gods", "other"})
+        gods = found["gods"]
+        self.assertEqual((gods.title, gods.system, gods.file), ("Gods (Europe)", "megadriv",
+                                                                 self.roms / "Gods (Europe).zip"))
+        self.assertEqual(found["other"].system, "genesis")          # the first region of "(USA, Europe)"
+        self.assertEqual(gods.capture_args(self.roms), ["-Machine", "megadriv", "-Media", "cart", "-MediaFile",
+                                                        str(self.roms / "Gods (Europe).zip"), "-RomPath",
+                                                        str(self.roms)])
+        profile = app.cartridge_profile(gods, [MEGADRIVE])
+        self.assertEqual((profile["graphics"], profile["setname"]), ("megadrive", "gods"))
+
+    def test_no_list_or_other_files_find_nothing(self):
+        with zipfile.ZipFile(self.roms / "game.zip", "w") as archive:
+            archive.writestr("game.md", b"unknown data")
+        self.assertEqual(find_cartridges(self.roms, [MEGADRIVE], [self.hash]), {})
+        with zipfile.ZipFile(self.roms / "Gods.zip", "w") as archive:
+            archive.writestr("Gods.md", GAME_DATA)
+        self.assertEqual(find_cartridges(self.roms, [MEGADRIVE], []), {})     # MAME's hash folder unknown
 
 
 class CartridgeWindowTests(unittest.TestCase):
@@ -140,6 +199,21 @@ class CartridgeWindowTests(unittest.TestCase):
                          ["-Machine", "neogeo", "-Media", "cart1", "-HashPath", str(self.homebrew),
                           "-RomPath", f"{self.homebrew};{self.roms}"])
         self.assertEqual(window._launch_args("pacman"), ["-RomPath", str(self.roms)])
+
+    def test_a_console_cartridge_file_is_a_game_not_a_set(self):
+        (self.mame / "hash").mkdir()
+        (self.mame / "hash" / "megadriv.xml").write_text(checksum_list(), encoding="utf-8")
+        with zipfile.ZipFile(self.roms / "Gods (Europe).zip", "w") as archive:
+            archive.writestr("Gods (Europe).md", GAME_DATA)
+        window = app.MainWindow()
+        window.hardware_profiles = [FAMILIES[0], MEGADRIVE]
+        window.scan_roms()
+        self.addCleanup(lambda: (window.close(), self.qt_app.processEvents()))
+        names = {window.games.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.games.count())}
+        self.assertIn("gods", names)
+        self.assertNotIn("Gods (Europe)", names)
+        self.assertEqual(window._effective_profile("gods")["graphics"], "megadrive")
+        self.assertIn("-MediaFile", window._launch_args("gods"))
 
 
 if __name__ == "__main__":

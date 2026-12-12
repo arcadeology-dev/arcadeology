@@ -24,6 +24,7 @@ STOP_GRACE_SECONDS = 30.0         # after a stop request, time for MAME to exit 
 # Bytes written per captured frame, measured on real sessions; per graphics pipeline, for the share saved at every
 # `share_every` frames plus what is saved at every frame (palettes, reads, frame index).
 NEOGEO_VRAM_BYTES = 70_000        # VRAM of one frame
+MEGADRIVE_VRAM_BYTES = 66_000     # VRAM of one frame (64 KB + CRAM, VSRAM, registers)
 CPS2_OBJECT_RAM_BYTES = 16_384    # both object RAM banks
 CPS2_GFXRAM_BYTES = 196_608       # one :gfxram sample (capture_sampling.every)
 PER_FRAME_BYTES = 1_000
@@ -76,6 +77,8 @@ def capture_bytes(profile: dict | None, frames: int, share_every: int | None = N
     graphics = profile.get("graphics")
     if graphics == "neogeo":
         per_frame = NEOGEO_VRAM_BYTES / every + PER_FRAME_BYTES
+    elif graphics == "megadrive":
+        per_frame = MEGADRIVE_VRAM_BYTES / every + PER_FRAME_BYTES
     elif graphics == "cps2":
         per_frame = (CPS2_OBJECT_RAM_BYTES / every + CPS2_GFXRAM_BYTES / max(1, int(sampling.get("every") or 60))
                      + PER_FRAME_BYTES)

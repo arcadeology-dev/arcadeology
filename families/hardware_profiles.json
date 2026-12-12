@@ -113,5 +113,40 @@
         "validate": true
       }
     }
+  },
+  {
+    "id": "sega_megadrive",
+    "name": "Sega Mega Drive / Genesis",
+    "sourcefiles": [
+      "sega/mdconsole.cpp"
+    ],
+    "status": "candidate",
+    "supported_sets": [],
+    "cartridges": {
+      "software_list": "megadriv",
+      "system": "megadriv",
+      "media": "cart",
+      "match": "checksum",
+      "region_systems": {
+        "Europe": "megadriv",
+        "Japan": "megadrij",
+        "Korea": "megadrij",
+        "USA": "genesis"
+      },
+      "file_extensions": [".md", ".bin", ".gen"]
+    },
+    "app_profile": {
+      "graphics": "megadrive",
+      "capture_frames": 12000,
+      "audio": false,
+      "capture_sampling": {
+        "share_every": 5,
+        "share_phase": 3
+      },
+      "graphics_options": {
+        "scale": 2,
+        "validate": true
+      }
+    }
   }
 ]
