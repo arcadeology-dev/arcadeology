@@ -188,6 +188,21 @@ class SheetTests(unittest.TestCase):
         groups = sheets.group_sprites(sheets.visible_sprites(frame), tiles, {})
         self.assertEqual(len(groups), 4)
 
+    def test_parts_of_one_object_use_one_block_of_vram_tiles(self):
+        def sprite(x, y, w, h, tile):
+            return md.Sprite(0, x, y, x + 128, w, h, (1 << 13) | tile)
+
+        torso = sprite(213, 112, 3, 4, 0x6B9)
+        self.assertTrue(sheets.same_object(torso, sprite(214, 144, 2, 2, 0x6C5)))     # legs: the next tiles
+        self.assertFalse(sheets.same_object(torso, sprite(232, 131, 4, 4, 0x5BC)))    # a rock beside the hero
+        self.assertFalse(sheets.same_object(sprite(214, 144, 2, 2, 0x6C5), sprite(228, 144, 2, 2, 0x478)))  # gem
+        self.assertTrue(sheets.same_object(sprite(246, 63, 2, 2, 0x284), sprite(246, 57, 2, 2, 0x284)))   # bubbles
+        self.assertTrue(sheets.same_object(sprite(64, 16, 4, 4, 0x400), sprite(96, 16, 4, 4, 0x410)))     # logo
+        self.assertTrue(sheets.same_object(sprite(40, 120, 2, 2, 0x504), sprite(56, 120, 2, 2, 0x520)))   # text
+        # two enemies whose frames were loaded one after the other, staggered: apart
+        self.assertFalse(sheets.same_object(sprite(152, 43, 4, 4, 0x372), sprite(119, 49, 4, 4, 0x382)))
+        self.assertFalse(sheets.same_object(sprite(143, 68, 3, 4, 0x288), sprite(122, 37, 3, 4, 0x294)))
+
     def test_group_pens_put_the_first_sprite_on_top_and_trim(self):
         frame = blank_frame()
         dot = np.zeros((8, 8), np.uint8)

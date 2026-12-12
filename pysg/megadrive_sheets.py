@@ -4,8 +4,8 @@ The graphics live in the 64 KB VRAM, rewritten by the game as it needs them: an 
 pixels (palette line + pen of every pixel), never by a tile number, and its colours by the CRAM content of the
 palette lines it uses.
 
-- objects: the sprites of a frame (link list) grouped when they share a palette line and their boxes touch, drawn
-  whole (also the parts outside the screen), the first sprite of the list on top;
+- objects: the sprites of a frame (link list) grouped when they share a palette line, touch and use one block of
+  VRAM tiles (`same_object`), drawn whole (also the parts outside the screen), the first sprite of the list on top;
 - planes: the distinct 8x8 tiles shown on screen by plane A, plane B and the window, with their palette line.
 """
 from __future__ import annotations
@@ -95,10 +95,28 @@ def _touch(a: tuple, b: tuple) -> bool:
             and a[1] - TOUCH_GAP <= b[3] and b[1] - TOUCH_GAP <= a[3])
 
 
+def same_object(a: md.Sprite, b: md.Sprite) -> bool:
+    """Whether two consecutive, touching sprites of the same palette line are parts of one object. A game loads an
+    object's graphics as one block of VRAM, so its parts use consecutive tiles (the torso's tiles, then the legs');
+    copies of one sprite (a ring of sparkles, a cluster of bubbles) share the tile; a row of text uses scattered
+    font tiles but letters of the same size side by side on one line. A shot, a gem or a rock next to the hero
+    uses a block of its own and stays apart. Parts fit together (stacked, overlapping for at least half of the
+    narrower one, or side by side on the same top or bottom line), while two enemies whose frames were loaded one
+    after the other stand staggered."""
+    if b.tile == a.tile + a.cells_w * a.cells_h or a.tile == b.tile + b.cells_w * b.cells_h:
+        overlap_x = min(a.x + a.cells_w * 8, b.x + b.cells_w * 8) - max(a.x, b.x)
+        return (overlap_x * 2 >= min(a.cells_w, b.cells_w) * 8
+                or a.y == b.y or a.y + a.cells_h * 8 == b.y + b.cells_h * 8)
+    if a.tile == b.tile:
+        return True
+    return ((a.cells_w, a.cells_h) == (b.cells_w, b.cells_h) and a.y == b.y
+            and abs(a.x - b.x) == a.cells_w * 8)
+
+
 def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict) -> list[list[md.Sprite]]:
     """Sprites of one object: games put an object's sprites one after the other in the link list, so a group is a
-    run of consecutive sprites with the same palette line whose opaque pixels touch. Sprites that only touch an
-    unrelated one (a shot, a coin next to the hero) stay apart."""
+    run of consecutive sprites with the same palette line whose opaque pixels touch and that belong together
+    (`same_object`). Sprites that only touch an unrelated one (a shot, a gem next to the hero) stay apart."""
     groups: list[list[md.Sprite]] = []
     previous = None
     for sprite in sprites:
@@ -110,7 +128,8 @@ def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict) -> 
             previous = None
             continue
         if previous is not None and groups and groups[-1][-1].palette == sprite.palette \
-                and any(_touch(box, other) for other in previous):
+                and any(_touch(box, other) and same_object(part, sprite)
+                        for part, other in zip(groups[-1], previous)):
             groups[-1].append(sprite)
             previous.append(box)
         else:
@@ -336,7 +355,7 @@ def objects_sheets(collection: LevelCollection, title: str, scale: int, legend_e
         panel = Panel(cells, cols, 16, 16, title=f"{title}: {len(group)} {name} objects ({size})",
                       row_labels=[f"{row * cols:04X}" for row in range(rows)], variable_cells=True)
         result.append((f"sheet_sprites_{name}.png", Sheet([panel], legend=[
-            f"One cell = one distinct object (touching sprites sharing a palette line), whole, in order of first "
+            f"One cell = one distinct object (touching sprites of one VRAM block and palette line), whole, in order of first "
             f"appearance ({len(records)} objects in all sizes).",
             "Colour = most frequent observed palette content.",
             *legend_extra,
