@@ -328,7 +328,9 @@
       <h2><span class="tag">Per iniziare</span>Cosa serve</h2>
       <ul class="checks">
         <li>Windows 10 o 11</li>
-        <li><a href="https://www.python.org/">Python 3.12</a> (64 bit)</li>
+        <li>Spazio su disco: circa 200 MB per il programma e almeno 5 GB liberi per le catture. Una cattura viene
+          scritta per intero mentre MAME gira (una demo qualche centinaio di MB, un giro automatico da 1 a 3 GB), poi
+          compressa a poche decine di MB; Arcadeology lascia sempre 2 GB liberi.</li>
         <li><a href="https://www.mamedev.org/">MAME</a>, installato a parte (provato con la 0.282)</li>
         <li>I ROM set dei giochi, <strong>che devi possedere legalmente</strong>. Arcadeology non include né scarica
           alcuna ROM.</li>
@@ -336,11 +338,15 @@
       </ul>
     </div>
     <div>
-      <h2><span class="tag">Installazione</span>Due comandi</h2>
-      <pre>py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt</pre>
-      <p>Poi doppio clic su <code>Arcadeology.cmd</code> e imposta le cartelle in <strong>Impostazioni</strong>. La
-        guida completa è nel <a href="https://github.com/arcadeology-dev/arcadeology/blob/main/LEGGIMI.md">LEGGIMI</a>.</p>
+      <h2><span class="tag">Installazione</span>Estrai e avvia</h2>
+      <ol>
+        <li>Scarica l'<a href="https://github.com/arcadeology-dev/arcadeology/releases/latest">ultima versione</a> (<code>Arcadeology-…-win64-portable.zip</code>).</li>
+        <li>Estrai lo zip in una cartella a tua scelta: nel sistema non viene installato nulla.</li>
+        <li>Avvia <code>Arcadeology.exe</code> e imposta le cartelle (MAME, ROM, output) in <strong>Impostazioni</strong>.</li>
+      </ol>
+      <p>I tuoi dati restano nella cartella <code>data</code> accanto al programma, così una nuova versione si può
+        estrarre sopra la vecchia. Per avviarlo dal codice sorgente con Python 3.12 vedi il
+        <a href="https://github.com/arcadeology-dev/arcadeology/blob/main/LEGGIMI.md">LEGGIMI</a>.</p>
     </div>
   </div>
 </section>

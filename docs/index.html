@@ -324,7 +324,9 @@
       <h2><span class="tag">Get started</span>What you need</h2>
       <ul class="checks">
         <li>Windows 10 or 11</li>
-        <li><a href="https://www.python.org/">Python 3.12</a> (64-bit)</li>
+        <li>Disk space: about 200 MB for the program, and at least 5 GB free for captures. A capture is written in
+          full while MAME runs (a demo a few hundred MB, an automatic tour 1 to 3 GB), then compressed to a few tens
+          of MB; Arcadeology always leaves 2 GB free.</li>
         <li><a href="https://www.mamedev.org/">MAME</a>, installed separately (tested with 0.282)</li>
         <li>The ROM sets of the games, <strong>which you must own legally</strong>. Arcadeology does not include or
           download any ROM.</li>
@@ -332,11 +334,15 @@
       </ul>
     </div>
     <div>
-      <h2><span class="tag">Install</span>Two commands</h2>
-      <pre>py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt</pre>
-      <p>Then double click <code>Arcadeology.cmd</code> and set your folders in <strong>Settings</strong>. The full
-        guide is in the <a href="https://github.com/arcadeology-dev/arcadeology#readme">README</a>.</p>
+      <h2><span class="tag">Install</span>Unzip and run</h2>
+      <ol>
+        <li>Download the <a href="https://github.com/arcadeology-dev/arcadeology/releases/latest">latest release</a> (<code>Arcadeology-…-win64-portable.zip</code>).</li>
+        <li>Unzip it into a folder of your choice: nothing is installed on the system.</li>
+        <li>Start <code>Arcadeology.exe</code> and set your folders (MAME, ROMs, output) in <strong>Settings</strong>.</li>
+      </ol>
+      <p>Your data stays in the <code>data</code> folder next to the program, so a new version can be unzipped over
+        the old one. To run it from the source code with Python 3.12, see the
+        <a href="https://github.com/arcadeology-dev/arcadeology#readme">README</a>.</p>
     </div>
   </div>
 </section>
