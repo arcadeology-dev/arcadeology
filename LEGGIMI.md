@@ -36,6 +36,8 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
 - 🕹️ **Famiglie di macchine**: Capcom CPS-2 e SNK Neo Geo (MVS). Qualsiasi gioco di queste famiglie si può catturare
   ed elaborare con i parametri di famiglia; un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli
   sheet divisi per livello e il giro automatico.
+- 🧪 **Cartucce homebrew** (novità della 0.2.2): i giochi homebrew Neo Geo descritti in un elenco software
+  `neogeo.xml` (per esempio quelli costruiti con ngdevkit) si catturano come qualsiasi gioco della famiglia.
 - 🎬 **Cattura**: la demo (attract mode), una partita che giochi e registri, oppure il **giro automatico**, che
   completa il gioco da solo con vite infinite.
 - 🧩 **Sheet degli sprite**: ogni pattern osservato con colori e varianti, una cartella per livello; i livelli di

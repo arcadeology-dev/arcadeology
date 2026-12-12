@@ -36,6 +36,8 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
 - 🕹️ **Machine families**: Capcom CPS-2 and SNK Neo Geo (MVS). Any game of these families can be captured and
   processed with the family settings; a small game profile (level address, cheats) adds sheets split by level and
   the automatic tour.
+- 🧪 **Homebrew cartridges** (new in 0.2.2): Neo Geo homebrew games listed in a `neogeo.xml` software list (for
+  example those built with ngdevkit) are captured like any family game.
 - 🎬 **Capture**: the attract mode (demo), a game you play and record, or an **automatic tour** that completes the
   game by itself with infinite lives.
 - 🧩 **Sprite sheets**: every observed sprite pattern with its colours and variants, one folder per level; background

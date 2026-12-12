@@ -7,6 +7,29 @@ All notable changes to Arcadeology are listed here, newest first. The format fol
 The version number lives in `pysg/__init__.py`: the app shows it in the title bar and the release package is named
 after it.
 
+## [0.2.2] - 2026-12-12
+
+Neo Geo homebrew cartridges and steadier animation cycles.
+
+### Added
+
+- **Neo Geo cartridges from software lists**: homebrew games (for example those built with ngdevkit) placed with
+  their `neogeo.xml` list in the ROM folder or in one of its subfolders are listed as **Cartridge** and captured with
+  the Neo Geo family parameters (MAME runs the `neogeo` system with the cartridge in `cart1`). Demo, game, sheets and
+  animations work as for any family game; audio extraction is not available for cartridges yet.
+- **Log** button in the status bar to show or hide the log panel.
+
+### Changed
+
+- The title bar follows the colours of the theme (Windows 11).
+
+### Fixed
+
+- A walk cycle was dropped when a one-shot animation (the character walking off the screen) contained its poses:
+  a repeating cycle is now kept.
+- The first or last pose of a cycle cut by the start or end of the capture no longer gets a too short duration
+  (for example "1f"): each pose takes its usual duration over the repetitions.
+
 ## [0.2.1] - 2026-12-10
 
 Animations from demos and a tidier game card.
