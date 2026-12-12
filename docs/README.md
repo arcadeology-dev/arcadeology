@@ -31,6 +31,22 @@ interface, edit it and run `.venv\Scripts\python.exe tools\make_site_vignettes.p
 marked "sample"; the sheet in the Sprites tab is the original `assets/sheet.svg`: they **never show sprites, sheets,
 backgrounds or other material extracted from games**. Do not edit the pages by hand: run the tool.
 
+## "Real output" section: the demo cartridge
+
+The section "Real output" / "Risultati veri" (`#demo`, `.demo` in `assets/style.css`) shows real Arcadeology output:
+animated cycles (APNG, the game's own timing), the cycles sheet, the sprite sheet and a scenery layer of
+`arcadeology_demo`, our own Neo Geo homebrew built with ngdevkit (CC0 art by the Open Pixel Project and ansimuz;
+sources outside this repository, the ROM is not distributed). It is the only place where the site shows extracted
+material, and only because the demo contains no material from commercial games: never put sheets of real games here.
+The images are in `img/demo/`, copied by
+
+    .venv\Scripts\python.exe tools\make_site_demo.py --sprites output\arcadeology_demo\sprites
+        --animations output\arcadeology_demo\animations\<stretch session>\proposals
+
+from a Demo capture of the cartridge ("Generate sprite sheets") and a stretch of it ("Extract animations"). The
+section text is written by hand in both pages: if the numbers change (objects, tiles, times the walk was seen), update
+both captions.
+
 ## Screenshots
 
 PNG files of the real app window, English in `img/`, Italian in `img/it/`. The site no longer uses them;

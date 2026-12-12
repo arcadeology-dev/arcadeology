@@ -344,3 +344,20 @@ pre {
 .v-tree li.leaf { padding-left: 40px; }
 .v-tree li.sel { background: #fff3ec; }
 .v-tree .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Real output: pictures extracted by Arcadeology from its own demo cartridge (CC0 art, never commercial games) */
+.demo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 24px; align-items: start; }
+.demo .wide { grid-column: 1 / -1; }
+@media (max-width: 860px) { .demo { grid-template-columns: minmax(0, 1fr); } }
+.demo figure { margin: 0; min-width: 0; }
+.demo figure > a { display: block; }
+.demo figure > a img, .demo-stage {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: repeating-conic-gradient(#20263f 0 25%, #191e33 0 50%) 0 0 / 24px 24px;
+}
+.demo figure > a img { width: 100%; height: auto; }
+.demo-stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px 20px; padding: 36px 16px; }
+.demo-stage img { image-rendering: pixelated; height: 256px; width: auto; }
+@media (max-width: 560px) { .demo-stage img { height: 160px; } }
+.demo figcaption { color: var(--muted); font-size: 15px; margin-top: 10px; }
+.credits { margin: 28px 0 0; font-size: 14px; color: var(--muted); }

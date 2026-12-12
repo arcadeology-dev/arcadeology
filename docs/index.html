@@ -30,6 +30,7 @@
     <nav class="nav" aria-label="Main">
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
+      <a href="#demo">Real output</a>
       <a href="#screenshots">The app</a>
       <a href="#license">License</a>
       <a class="lang" href="it/" hreflang="it" lang="it" title="Versione italiana">IT</a>
@@ -108,6 +109,46 @@
       <div class="feature"><h3>English and Italian</h3><p>The interface is translated with gettext; adding a language
         means adding one file.</p></div>
     </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <h2><span class="tag">Real output</span>Extracted by Arcadeology, not retouched</h2>
+    <p class="section-intro">These pictures come from our own demo cartridge, a small Neo Geo homebrew built with
+      ngdevkit and free CC0 art. Arcadeology captured it in MAME like any other game: what you see is its output as
+      it is, with real transparency and the game's own timing.</p>
+    <div class="demo">
+      <figure class="demo-anims">
+        <div class="demo-stage">
+          <img src="img/demo/walk.png" alt="Walk cycle of the traveller, animated" width="192" height="256">
+          <img src="img/demo/walk-twin.png" alt="Walk cycle of the blue twin, animated" width="192" height="256">
+          <img src="img/demo/idle.png" alt="Rest cycle of the traveller, animated" width="128" height="256">
+          <img src="img/demo/idle-twin.png" alt="Rest cycle of the blue twin, animated" width="128" height="256">
+        </div>
+        <figcaption>Animations found by themselves: walk and rest of the traveller and of his twin (the same art with
+          another palette). Eight poses of five frames each, played at the game's speed; the walk was seen 54
+          times in one minute of capture.</figcaption>
+      </figure>
+      <figure>
+        <a href="img/demo/cycles-sheet.png"><img src="img/demo/cycles-sheet.png" alt="The four cycles as strips of poses, each with its duration in frames" width="582" height="616" loading="lazy"></a>
+        <figcaption>The same cycles as strips, with the duration of every pose.</figcaption>
+      </figure>
+      <figure class="wide">
+        <a href="img/demo/sprites.png"><img src="img/demo/sprites.png" alt="Sprite sheet: 48 objects in a grid with hexadecimal row headers" width="1659" height="324" loading="lazy"></a>
+        <figcaption>Sprite sheet: 48 distinct objects with their colours; 609 of the 665 sprite tiles of the ROM
+          observed (91.6%). Every rebuilt scene matched MAME's screenshot on 100% of the pixels (40 screenshots).</figcaption>
+      </figure>
+      <figure class="wide">
+        <a href="img/demo/scenery-ground.png"><img src="img/demo/scenery-ground.png" alt="Background layer rebuilt as columns: mountains, grass and a tree" width="1355" height="630" loading="lazy"></a>
+        <figcaption>Background layers rebuilt as columns: read from left to right they follow the scroll. Here the
+          mountains and the ground; the sky is <a href="img/demo/scenery-sky.png">another layer</a>.</figcaption>
+      </figure>
+    </div>
+    <p class="credits">Demo art, public domain (CC0): traveller by the <a href="http://www.openpixelproject.com/">Open
+      Pixel Project</a>, countryside background by <a href="https://opengameart.org/content/country-side-platform-tiles">ansimuz</a>.
+      Demo cartridge built with <a href="https://github.com/dciabrin/ngdevkit">ngdevkit</a>. No material from
+      commercial games.</p>
   </div>
 </section>
 
