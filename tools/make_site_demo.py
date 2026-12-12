@@ -48,11 +48,12 @@ HERO_COLUMNS = 5       # cells of the real sheet kept in the hero picture
 HERO_TOP = 46          # first line of the panel title (the long legend above it is left out)
 
 
-def cell_bounds(sheet: np.ndarray) -> tuple[list[int], list[int]]:
-    """Grid lines of a sprite sheet: x of the vertical lines of the first panel row, y of the horizontal ones."""
+def cell_bounds(sheet: np.ndarray, row: int = 0) -> tuple[list[int], list[int]]:
+    """Grid lines of a sprite sheet: x of the vertical lines of one panel row (cells of different rows need not
+    line up), y of the horizontal lines (top and bottom of every row)."""
     grid = np.all(sheet[..., :3] == GRID, axis=2) & (sheet[..., 3] == 255)
     rows = [int(y) for y in np.nonzero(grid.sum(axis=1) > sheet.shape[1] // 4)[0]]
-    top, bottom = rows[0], rows[1]
+    top, bottom = rows[2 * row], rows[2 * row + 1]
     columns = [int(x) for x in np.nonzero(grid[top + 1:bottom].all(axis=0))[0]]
     return columns, rows
 
@@ -109,6 +110,29 @@ def make_hero(sheet_path: Path, walkers: list[Path], out: Path, scale: int = 2) 
     print(f"hero.png: {pictures[0].width}x{pictures[0].height}, {len(pictures)} frames")
 
 
+TAB_CELLS = (13, 19)   # cells of the real sheet shown in the Sprites tab vignette (other poses than the hero)
+
+
+def make_tab_sheet(sheet_path: Path, out: Path) -> None:
+    """A second crop of the real sprite sheet, for the Sprites tab vignette of tools/make_site_vignettes.py: the panel
+    title, the row headers and the cells TAB_CELLS of the first two rows, each row cut along its own cells (a still
+    picture, not upscaled: the vignette scales it)."""
+    sheet = np.asarray(Image.open(sheet_path).convert("RGBA"))
+    first, last = TAB_CELLS
+    bands = []
+    for row in range(2):
+        columns, rows = cell_bounds(sheet, row)
+        left, right = columns[2 * first], columns[2 * last - 1] + 1
+        top, bottom = rows[2 * row], rows[2 * row + 1] + (2 if row == 0 else 1)  # first row: with the gap below
+        bands.append(np.concatenate([sheet[top:bottom, :columns[0]], sheet[top:bottom, left:right]], axis=1))
+    width = max(band.shape[1] for band in bands)
+    bands = [np.pad(band, ((0, 0), (0, width - band.shape[1]), (0, 0))) for band in bands]
+    title = sheet[HERO_TOP:rows[0], :width]
+    picture = Image.fromarray(np.concatenate([title, *bands], axis=0), "RGBA")
+    picture.save(out / "tab-sheet.png", optimize=True)
+    print(f"tab-sheet.png: {picture.width}x{picture.height}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sprites", type=Path, required=True, help="output\\arcadeology_demo\\sprites")
@@ -131,6 +155,7 @@ def main() -> None:
         shutil.copyfile(args.animations / entry["file"], args.out / name)
         summary[name] = {"poses": entry["poses"], "durations": entry["durations"], "count": entry.get("count")}
     make_hero(args.sprites / "sheet_sprites_small.png", [args.out / "walk.png", args.out / "walk-twin.png"], args.out)
+    make_tab_sheet(args.sprites / "sheet_sprites_small.png", args.out)
     for path in sorted(args.out.iterdir()):
         print(f"{path.name}: {path.stat().st_size:,} bytes")
     print(json.dumps(summary, indent=1))

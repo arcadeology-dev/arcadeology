@@ -10,7 +10,7 @@ no scripts, no trackers.
 | `it/index.html` | Italian page (`/it/`) |
 | `404.html` | Not found page (absolute paths: it is served at any URL) |
 | `assets/style.css` | The only stylesheet |
-| `assets/logo.svg`, `assets/sheet.svg` | Logo/favicon (original pixel art); `sheet.svg` is the mock-up sheet of the Sprites tab vignette |
+| `assets/logo.svg`, `assets/sheet.svg` | Logo/favicon (original pixel art); `sheet.svg` = old mock-up sheet, no longer used by the pages (kept, written by `tools/make_site_art.py`) |
 | `img/demo/hero.png` | Hero picture: the real sprite sheet of the demo cartridge with the walk cycles playing (`tools/make_site_demo.py`); `hero-still.png` = first frame, used by the social previews |
 | `assets/social-preview.png` | Link preview (og:image) and GitHub social preview, written by `tools/make_social_preview.py` |
 | `img/` | Screenshots of the app (see below) |
@@ -29,7 +29,8 @@ sessions table, log panel, status bar), progress of a job, Settings, Sprites tab
 (English source / Italian translation) and the activity bar uses the app's icons (`pysg/icons`). Both pages are
 written by `tools/make_site_vignettes.py` (texts of both languages in one place): after visible changes to the
 interface, edit it and run `.venv\Scripts\python.exe tools\make_site_vignettes.py`. Numbers come from real runs or are
-marked "sample"; the sheet in the Sprites tab is the original `assets/sheet.svg`: they **never show sprites, sheets,
+marked "sample"; the sheet in the Sprites tab is `img/demo/tab-sheet.png`, a crop of the real sheet of the demo
+cartridge (see below, CC0 art): apart from it they **never show sprites, sheets,
 backgrounds or other material extracted from games**. Do not edit the pages by hand: run the tool.
 
 ## "Real output" section: the demo cartridge
@@ -39,7 +40,8 @@ animated cycles (APNG, the game's own timing), the cycles sheet, the sprite shee
 `arcadeology_demo`, our own Neo Geo homebrew built with ngdevkit (CC0 art by the Open Pixel Project and ansimuz;
 sources outside this repository, the ROM is not distributed). It is the only place where the site shows extracted
 material, and only because the demo contains no material from commercial games: never put sheets of real games here.
-The images are in `img/demo/` (also `hero.png`, the animated picture at the top of both pages), copied by
+The images are in `img/demo/` (also `hero.png`, the animated picture at the top of both pages, and `tab-sheet.png`, the sheet of the Sprites tab
+vignette), copied by
 
     .venv\Scripts\python.exe tools\make_site_demo.py --sprites output\arcadeology_demo\sprites
         --animations output\arcadeology_demo\animations\<stretch session>\proposals
