@@ -25,6 +25,8 @@ ITEM_CRAM = "cram"
 ITEM_VSRAM = "vsram"
 ITEM_REGS = "vdp_regs"
 SESSION_ITEMS = (ITEM_VRAM, ITEM_CRAM, ITEM_VSRAM, ITEM_REGS)
+# frame read written by the plugin: 1 if the display was on at any moment of the frame
+DISPLAY_SEEN = "display_seen"
 
 SCREENSHOT_LAG_FRAMES = 2
 VRAM_WORDS = 0x8000
@@ -55,6 +57,9 @@ class MegaDriveFrame:
     cram: np.ndarray        # uint16[64]
     vsram: np.ndarray       # uint16[40+] (MAME keeps 64)
     regs: np.ndarray        # uint16[24+] VDP registers
+    # True / False when the capture recorded whether the display was on at any moment of the frame (frame read
+    # DISPLAY_SEEN): some games switch it off during the vertical blank only. None: register 1 at the frame end.
+    display_seen: bool | None = None
 
     def reg(self, number: int) -> int:
         return int(self.regs[number]) & 0xFF
@@ -73,6 +78,8 @@ class MegaDriveFrame:
 
     @property
     def display_enabled(self) -> bool:
+        if self.display_seen is not None:
+            return self.display_seen
         return bool(self.reg(1) & 0x40)
 
     @property
@@ -304,6 +311,9 @@ class MegaDriveSessionFrames:
                 session=session.path.name, items=', '.join(missing)))
         self.session = session
         self.items = {tag: session.item_frames(tag) for tag in SESSION_ITEMS}
+        # captures made before the plugin recorded it have no DISPLAY_SEEN: register 1 decides, as before
+        reads = {read["tag"] for read in session.manifest.get("frame_reads", [])}
+        self.display_seen = session.read_frames(DISPLAY_SEEN)[:, 0] if DISPLAY_SEEN in reads else None
 
     def has(self, index: int) -> bool:
         """True if frame index (0 = frame 1) has its VRAM saved (sparse captures keep 1 frame every N)."""
@@ -313,7 +323,8 @@ class MegaDriveSessionFrames:
 
     def frame(self, index: int) -> MegaDriveFrame:
         words = lambda tag: np.asarray(self.items[tag][index]).view("<u2")
-        return MegaDriveFrame(words(ITEM_VRAM), words(ITEM_CRAM), words(ITEM_VSRAM), words(ITEM_REGS))
+        seen = None if self.display_seen is None else bool(self.display_seen[index])
+        return MegaDriveFrame(words(ITEM_VRAM), words(ITEM_CRAM), words(ITEM_VSRAM), words(ITEM_REGS), seen)
 
 
 def screenshot_rgb(argb: np.ndarray) -> np.ndarray:

@@ -108,6 +108,12 @@ local FAMILIES = {
       { tag = "vsram", device = ":gen_vdp", name = "0/m_vsram", dedupe = true },
       { tag = "vdp_regs", device = ":gen_vdp", name = "0/m_regs", dedupe = true },
     },
+    -- Some games (Gunstar Heroes) switch the display off during the vertical blank, for faster DMA, and back on
+    -- before the visible lines: at the end of the frame register 1 says "off" although the screen shows a
+    -- picture. Frame read "display_seen": 1 if the display was on at any moment of the frame (register 1 bit 6,
+    -- at the frame start or written through the VDP control port).
+    display_tap = { cpu = ":maincpu", lo = 0xC00004, hi = 0xC00007, vdp = ":gen_vdp", regs = "0/m_regs",
+                    reg = 1, bit = 0x40, tag = "display_seen" },
     screen = ":megadriv",
   },
 }
@@ -307,6 +313,37 @@ local function start()
       emu.print_error("spritegrab: CPU non trovata per la lettura " .. r.tag .. ": " .. r.cpu)
     end
   end
+  local tap = cfg.display_tap
+  if tap then
+    local cpu = m.devices[tap.cpu]
+    local vdp = m.devices[tap.vdp]
+    local index = vdp and vdp.items and vdp.items[tap.regs]
+    if cpu and index then
+      local regs = emu.item(index)
+      local function display_on() return (regs:read(tap.reg) & tap.bit) ~= 0 end
+      local filename = "read_" .. tap.tag .. ".bin"
+      local entry = {
+        tag = tap.tag, cpu = tap.vdp, start = tap.reg, size = 1, file = filename,
+        handle = assert(io.open(out .. "/" .. filename, "wb")), seen = display_on(),
+      }
+      -- a register write is the word 100r rrrr dddd dddd
+      entry.tap = cpu.spaces["program"]:install_write_tap(tap.lo, tap.hi, "sg_display", function(offset, data, mask)
+        if mask == 0xffff and (data & 0xE000) == 0x8000 and ((data >> 8) & 0x1F) == tap.reg
+            and (data & tap.bit) ~= 0 then
+          entry.seen = true
+        end
+      end)
+      -- value of the frame just ended; the next frame starts with the display as it is now
+      entry.value = function()
+        local seen = entry.seen and 1 or 0
+        entry.seen = display_on()
+        return seen
+      end
+      st.read_files[#st.read_files + 1] = entry
+    else
+      emu.print_error("spritegrab: VDP non trovato per " .. tap.tag)
+    end
+  end
   st.items = {}
   for _, it in ipairs(cfg.items or {}) do
     local dev = m.devices[it.device]
@@ -378,15 +415,21 @@ local function on_frame()
   end
   for _, r in ipairs(st.read_files) do
     local b = {}
-    for address = r.start, r.start + r.size - 1 do
-      b[#b + 1] = r.space:read_u8(address)
-      if #b == 4096 then
-        r.handle:write(string.char(table.unpack(b)))
-        b = {}
+    if r.value then
+      -- a value computed by the plugin (e.g. the Mega Drive display_seen), one byte per frame
+      r.last = r.value()
+      r.handle:write(string.char(r.last))
+    else
+      for address = r.start, r.start + r.size - 1 do
+        b[#b + 1] = r.space:read_u8(address)
+        if #b == 4096 then
+          r.handle:write(string.char(table.unpack(b)))
+          b = {}
+        end
       end
+      if #b > 0 then r.handle:write(string.char(table.unpack(b))) end
+      if r.size == 1 then r.last = b[1] end
     end
-    if #b > 0 then r.handle:write(string.char(table.unpack(b))) end
-    if r.size == 1 then r.last = b[1] end
   end
   for _, it in ipairs(st.items) do
     if not it.sparse or sparse_frame then
@@ -465,7 +508,10 @@ local function stop()
   local m = manager.machine
   for _, f in pairs(st.share_files) do f:close() end
   for _, f in pairs(st.sampled_share_files) do f:close() end
-  for _, r in ipairs(st.read_files) do r.handle:close() end
+  for _, r in ipairs(st.read_files) do
+    r.handle:close()
+    if r.tap then r.tap:remove() end
+  end
   local items = {}
   for _, it in ipairs(st.items) do
     it.handle:close()

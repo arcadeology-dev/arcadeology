@@ -71,6 +71,16 @@ class DecodeTests(unittest.TestCase):
         frame.regs[1] |= 0x08
         self.assertEqual((frame.width, frame.height), (256, 240))
 
+    def test_display_seen_during_the_frame_wins_over_register_1_at_its_end(self):
+        frame = blank_frame()
+        frame.regs[1] &= 0xFFBF           # switched off in the vertical blank (Gunstar Heroes)
+        self.assertFalse(frame.display_enabled)
+        frame.display_seen = True        # but on while the visible lines were drawn
+        self.assertTrue(frame.display_enabled)
+        frame.regs[1] |= 0x40
+        frame.display_seen = False       # really blank for the whole frame
+        self.assertFalse(frame.display_enabled)
+
 
 class PlaneTests(unittest.TestCase):
     def test_plane_tile_palette_and_flip(self):
