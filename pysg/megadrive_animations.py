@@ -8,6 +8,8 @@ relative to the entity's feet. The VRAM of a frame is on screen two frames later
 """
 from __future__ import annotations
 
+from collections import Counter
+
 import numpy as np
 
 from . import megadrive_sheets as ms
@@ -42,6 +44,11 @@ class MegaDriveObjects:
         self.grouping = grouping or ms.profile_grouping(str(session.manifest.get("setname")))
         self.layouts: list[np.ndarray] = []
         self._ids: dict[tuple, int] = {}
+        # colours of each pattern: how many frames showed it with each CRAM content. A pose is drawn with its most
+        # frequent colours, as in the sprite sheets: the frame of its first example may be in a fade (an intro
+        # fading in from black) or in a flash.
+        self._cram = self.frames.items[md.ITEM_CRAM]
+        self._colours: dict[int, Counter] = {}
 
     def indexes(self) -> list[int]:
         vram = self.frames.items[md.ITEM_VRAM]
@@ -73,11 +80,15 @@ class MegaDriveObjects:
             tiles = md.decode_tiles(frame.vram)
             images: dict = {}
             items = []
+            colours = self._cram.block_id(index) if hasattr(self._cram, "block_id") else None
             for group in ms.group_sprites(ms.visible_sprites(frame), tiles, images, self.grouping,
                                           self.frames.owners(index)):
                 item = self._item(group, tiles, images)
                 if item is not None:
                     items.append(item)
+                    if colours is not None:
+                        for pattern in (item.pattern, *(part[0] for part in item.parts)):
+                            self._colours.setdefault(pattern, Counter())[colours] += 1
             yield index, items
 
     def _item(self, group: list, tiles: np.ndarray, images: dict) -> Item | None:
@@ -96,8 +107,10 @@ class MegaDriveObjects:
         return Item(self.pattern(pens), x0, y0, w, h, lines, tuple(parts))
 
     def render(self, pattern: int, index: int) -> np.ndarray:
-        """(h, w) ARGB of a pattern with the colours (CRAM) of frame `index`."""
+        """(h, w) ARGB of a pattern with its most frequent colours (CRAM); those of frame `index` if never counted."""
         pens = self.layouts[pattern]
-        rgb = md.cram_rgb(self.frames.frame(index).cram).astype(np.uint32)
+        counts = self._colours.get(pattern)
+        cram = self._cram.blocks[counts.most_common(1)[0][0]] if counts else self.frames.frame(index).cram
+        rgb = md.cram_rgb(np.asarray(cram).view("<u2")).astype(np.uint32)
         table = 0xFF000000 | (rgb[:, 0] << 16) | (rgb[:, 1] << 8) | rgb[:, 2]
         return np.where(pens % 16 != 0, table[pens % 64], 0).astype(np.uint32)
