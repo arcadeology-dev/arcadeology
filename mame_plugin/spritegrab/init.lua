@@ -14,6 +14,11 @@
 --                  PHASE, PHASE+EVERY, ... (0 = ogni frame); il manifest riporta "every"/"phase"
 --   SG_READS       letture CPU per frame dal profilo del gioco, "tag@cpu:indirizzo:byte[,...]"
 --                  (es. "level@:maincpu:0x10E3B7:1"); sostituiscono quelle con lo stesso tag
+--   SG_SPRITE_OWNER "cpu:table:entries:stride:register" (from the game profile's sprite_owner, e.g.
+--                  ":maincpu:0xFFE000:80:8:A5"): the game builds its sprite list in RAM at `table`; when it
+--                  writes the first word of an entry, `register` points to the game object drawing it. Frame read
+--                  "sprite_owner": one uint32 LE per entry (0 = never written), the owners as they are at the
+--                  end of the frame (the list the VDP receives in that frame's vertical blank).
 --
 -- Output in SG_OUT:
 --   manifest.json            scritto all'uscita
@@ -344,6 +349,36 @@ local function start()
       emu.print_error("spritegrab: VDP non trovato per " .. tap.tag)
     end
   end
+  local owner_cpu, owner_table, owner_entries, owner_stride, owner_register =
+    string.match(os.getenv("SG_SPRITE_OWNER") or "", "^(.-):(%w+):(%d+):(%d+):(%w+)$")
+  if owner_cpu then
+    local cpu = m.devices[owner_cpu]
+    local register = cpu and cpu.state[owner_register]
+    if register then
+      local first, entries, stride = tonumber(owner_table), tonumber(owner_entries), tonumber(owner_stride)
+      local owners = {}
+      for slot = 1, entries do owners[slot] = 0 end
+      local filename = "read_sprite_owner.bin"
+      local entry = {
+        tag = "sprite_owner", cpu = owner_cpu, start = first, size = entries * 4, file = filename,
+        handle = assert(io.open(out .. "/" .. filename, "wb")),
+      }
+      entry.tap = cpu.spaces["program"]:install_write_tap(first, first + entries * stride - 1, "sg_owner",
+        function(offset, data, mask)
+          local relative = offset - first
+          if relative % stride == 0 then owners[relative // stride + 1] = register.value & 0xFFFFFFFF end
+        end)
+      entry.blob = function()
+        local parts = {}
+        for slot = 1, entries do parts[slot] = string.pack("<I4", owners[slot]) end
+        return table.concat(parts)
+      end
+      st.read_files[#st.read_files + 1] = entry
+      emu.print_info("spritegrab: sprite owners from " .. owner_register .. " at " .. owner_table)
+    else
+      emu.print_error("spritegrab: SG_SPRITE_OWNER non valido: " .. os.getenv("SG_SPRITE_OWNER"))
+    end
+  end
   st.items = {}
   for _, it in ipairs(cfg.items or {}) do
     local dev = m.devices[it.device]
@@ -415,7 +450,9 @@ local function on_frame()
   end
   for _, r in ipairs(st.read_files) do
     local b = {}
-    if r.value then
+    if r.blob then
+      r.handle:write(r.blob())     -- bytes computed by the plugin (sprite_owner)
+    elseif r.value then
       -- a value computed by the plugin (e.g. the Mega Drive display_seen), one byte per frame
       r.last = r.value()
       r.handle:write(string.char(r.last))

@@ -73,7 +73,8 @@ class MegaDriveObjects:
             tiles = md.decode_tiles(frame.vram)
             images: dict = {}
             items = []
-            for group in ms.group_sprites(ms.visible_sprites(frame), tiles, images, self.grouping):
+            for group in ms.group_sprites(ms.visible_sprites(frame), tiles, images, self.grouping,
+                                          self.frames.owners(index)):
                 item = self._item(group, tiles, images)
                 if item is not None:
                     items.append(item)

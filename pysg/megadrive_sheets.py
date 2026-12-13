@@ -118,9 +118,13 @@ def same_object(a: md.Sprite, b: md.Sprite) -> bool:
 #                (`same_object`: one block of VRAM tiles...). Gods: the hero stays apart from gems and bubbles.
 #   "contact":   consecutive touching sprites of one palette line. Gunstar Heroes builds its jointed enemies from
 #                single sprites whose tiles lie in different places of the VRAM (head, body, each ball).
+#   "owner":     touching sprites written by the same game object (capture with the profile's sprite_owner): two
+#                soldiers that touch stay apart. Sprites of unknown owner, and sessions without the data, use "contact".
 GROUPING_VRAM_BLOCK = "vram_block"
 GROUPING_CONTACT = "contact"
-GROUPINGS = (GROUPING_VRAM_BLOCK, GROUPING_CONTACT)
+GROUPING_OWNER = "owner"
+GROUPINGS = (GROUPING_VRAM_BLOCK, GROUPING_CONTACT, GROUPING_OWNER)
+OWNER_LEGEND = "game object, read from the RAM"
 
 
 def profile_grouping(setname: str) -> str:
@@ -139,12 +143,14 @@ def profile_grouping(setname: str) -> str:
 
 
 def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict,
-                  grouping: str = GROUPING_VRAM_BLOCK) -> list[list[md.Sprite]]:
+                  grouping: str = GROUPING_VRAM_BLOCK, owners: np.ndarray | None = None) -> list[list[md.Sprite]]:
     """Sprites of one object: games put an object's sprites one after the other in the link list, so a group is a
     run of consecutive sprites with the same palette line whose opaque pixels touch and, with the default
     grouping, that belong together (`same_object`): sprites that only touch an unrelated one (a shot, a gem next
     to the hero) stay apart."""
-    contact = grouping == GROUPING_CONTACT
+    if grouping == GROUPING_OWNER and owners is not None:
+        return _group_by_owner(sprites, tiles, images, owners)
+    contact = grouping in (GROUPING_CONTACT, GROUPING_OWNER)
     groups: list[list[md.Sprite]] = []
     previous = None
     for sprite in sprites:
@@ -164,6 +170,49 @@ def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict,
             groups.append([sprite])
             previous = [box]
     return groups
+
+
+def _group_by_owner(sprites: list[md.Sprite], tiles: np.ndarray, images: dict,
+                    owners: np.ndarray) -> list[list[md.Sprite]]:
+    """Sprites of one game object whose opaque pixels touch (directly or through other sprites of the object): a
+    game object may also draw things far from it (the hero and an icon at the other end of the screen, a menu and
+    all its texts). Groups in the order of their first sprite in the list; sprites of unknown owner are grouped by
+    contact among themselves; sprites without opaque pixels are left out."""
+    by_owner: dict = {}
+    unknown: list[md.Sprite] = []
+    for sprite in sprites:
+        owner = int(owners[sprite.index]) if sprite.index < len(owners) else 0
+        if not owner:
+            unknown.append(sprite)
+            continue
+        image = images.get(sprite.index)
+        if image is None:
+            image = images[sprite.index] = md.sprite_pixels(sprite, tiles)
+        box = opaque_box(sprite, image)
+        if box is not None:
+            by_owner.setdefault(owner, []).append((sprite, box))
+    groups: list[list[md.Sprite]] = []
+    for members in by_owner.values():
+        # connected components of the "touch" relation
+        component = list(range(len(members)))
+
+        def root(i):
+            while component[i] != i:
+                component[i] = component[component[i]]
+                i = component[i]
+            return i
+
+        for i in range(len(members)):
+            for j in range(i + 1, len(members)):
+                if _touch(members[i][1], members[j][1]):
+                    component[root(j)] = root(i)
+        parts: dict = {}
+        for i, (sprite, _) in enumerate(members):
+            parts.setdefault(root(i), []).append(sprite)
+        groups.extend(parts.values())
+    position = {id(sprite): order for order, sprite in enumerate(sprites)}
+    groups.sort(key=lambda group: position[id(group[0])])
+    return groups + group_sprites(unknown, tiles, images, GROUPING_CONTACT)
 
 
 def group_pens(group: list[md.Sprite], tiles: np.ndarray, images: dict) -> np.ndarray:
@@ -267,7 +316,7 @@ def collect(sessions: list, sample_every: int = 1, levels_by_session: list | Non
             line_bytes = [rgb[line * 16:line * 16 + 16].tobytes() for line in range(4)]
             vram = np.asarray(frame.vram, dtype=np.uint16)
             images: dict = {}
-            for group in group_sprites(visible_sprites(frame), tiles, images, grouping):
+            for group in group_sprites(visible_sprites(frame), tiles, images, grouping, frames.owners(index)):
                 pens = group_pens(group, tiles, images)
                 if not pens.size:
                     continue
@@ -391,7 +440,7 @@ def objects_sheets(collection: LevelCollection, title: str, scale: int, legend_e
                       row_labels=[f"{row * cols:04X}" for row in range(rows)], variable_cells=True)
         result.append((f"sheet_sprites_{name}.png", Sheet([panel], legend=[
             f"One cell = one distinct object (touching sprites of one "
-            f"{'palette line' if grouping == GROUPING_CONTACT else 'VRAM block and palette line'}), whole, in order of first "
+            f"{OWNER_LEGEND if grouping == GROUPING_OWNER else 'palette line' if grouping == GROUPING_CONTACT else 'VRAM block and palette line'}), whole, in order of first "
             f"appearance ({len(records)} objects in all sizes).",
             "Colour = most frequent observed palette content.",
             *legend_extra,

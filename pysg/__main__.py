@@ -2781,7 +2781,7 @@ def main(argv: list[str] | None = None) -> None:
     mds.add_argument("--level-read", help="per-frame CPU read with the level number - 1 (plugin 'reads')")
     mds.add_argument("--level-name", action="append", help="folder name of a level, e.g. 8=tutorial")
     mds.add_argument("--validate", action="store_true", help="also validate the scene against the screenshots")
-    mds.add_argument("--grouping", choices=("vram_block", "contact"),
+    mds.add_argument("--grouping", choices=("vram_block", "contact", "owner"),
                      help="how sprites form one object (default: the game profile's graphics_options.object_grouping)")
     mds.set_defaults(func=cmd_megadrive)
     mdv = sub.add_parser("megadrive-validate",

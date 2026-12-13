@@ -116,6 +116,17 @@ function Get-ProfileReads {
   return ""
 }
 
+# Owner of every sprite (plugin SG_SPRITE_OWNER) from the profile's sprite_owner: the game's sprite list in RAM
+# and the CPU register pointing to the object that writes each entry (Gunstar Heroes: 0xFFE000, 80 x 8, A5).
+function Get-ProfileSpriteOwner {
+  $profilePath = Find-GameFile "profile.json"
+  if (-not $profilePath) { return "" }
+  $owner = (Get-Content $profilePath -Raw | ConvertFrom-Json).sprite_owner
+  if (-not $owner) { return "" }
+  $cpu = if ($owner.cpu) { $owner.cpu } else { ":maincpu" }
+  return "${cpu}:$($owner.table):$($owner.entries):$($owner.stride):$($owner.register)"
+}
+
 # Deterministic cheats: cheats.lua (hand-written, only in local\) or cheats.txt (data, applied by
 # mame_probe\sg_cheats.lua; the format community profiles use).
 function Set-AutoCheat([hashtable]$cfg) {
@@ -207,6 +218,8 @@ $env:SG_SHARE_EVERY = "$ShareEvery"
 $env:SG_SHARE_PHASE = "$SharePhase"
 $env:SG_READS = if ($PSBoundParameters.ContainsKey("Reads")) { $Reads } else { Get-ProfileReads }
 if ($env:SG_READS) { Write-Host "Letture per frame dal profilo: $($env:SG_READS)" }
+$env:SG_SPRITE_OWNER = Get-ProfileSpriteOwner
+if ($env:SG_SPRITE_OWNER) { Write-Host "Proprietari degli sprite dal profilo: $($env:SG_SPRITE_OWNER)" }
 # -Script: script Lua eseguito durante la cattura (es. tour automatico); -Super gli passa SG_SUPER=1
 if ($Script) {
   if (-not $Playback) { $env:SG_SUPER = if ($Super) { "1" } else { "0" } }

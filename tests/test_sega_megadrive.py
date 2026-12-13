@@ -209,6 +209,25 @@ class SheetTests(unittest.TestCase):
         self.assertEqual(len(sheets.group_sprites(sprites, tiles, {})), 2)
         self.assertEqual(len(sheets.group_sprites(sprites, tiles, {}, sheets.GROUPING_CONTACT)), 1)
 
+    def test_owner_grouping_keeps_touching_game_objects_apart(self):
+        frame = blank_frame()
+        put_tile(frame.vram, 1, solid(1))
+        put_sprite(frame, 0, 0, 0, 1, link=1)          # soldier A: two sprites
+        put_sprite(frame, 1, 0, 8, 1, link=2)
+        put_sprite(frame, 2, 8, 0, 1, link=3)          # soldier B touches A
+        put_sprite(frame, 3, 200, 0, 1, link=4)        # drawn by soldier A, far away: apart
+        put_sprite(frame, 4, 100, 100, 1)              # unknown owner
+        tiles = md.decode_tiles(frame.vram)
+        sprites = sheets.visible_sprites(frame)
+        owners = np.zeros(80, np.uint32)
+        owners[[0, 1, 3]] = 0xFFCB00
+        owners[2] = 0xFFCB60
+        groups = sheets.group_sprites(sprites, tiles, {}, sheets.GROUPING_OWNER, owners)
+        self.assertEqual([[sprite.index for sprite in group] for group in groups], [[0, 1], [2], [3], [4]])
+        # without the data the owner grouping falls back to contact: A and B fused
+        groups = sheets.group_sprites(sprites, tiles, {}, sheets.GROUPING_OWNER, None)
+        self.assertEqual([[sprite.index for sprite in group] for group in groups], [[0, 1, 2], [3], [4]])
+
     def test_parts_of_one_object_use_one_block_of_vram_tiles(self):
         def sprite(x, y, w, h, tile):
             return md.Sprite(0, x, y, x + 128, w, h, (1 << 13) | tile)
@@ -257,6 +276,9 @@ class SheetTests(unittest.TestCase):
 
             def frame(self, index):
                 return self._frame
+
+            def owners(self, index):
+                return None
 
         from unittest.mock import patch
         with patch.object(md, "MegaDriveSessionFrames", lambda session: OneFrame(frame)):

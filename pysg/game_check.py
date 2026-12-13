@@ -25,7 +25,7 @@ SOUND_KEYS = {"protocol", "cmd", "irq", "qs_cmd", "qs_wait", "qs_wait_max", "boo
               "halt", "kick", "source"}
 PROFILE_KEYS = {"setname", "title", "graphics", "hardware_profile", "capture_frames", "audio", "audio_auto",
                 "capture_sampling", "auto_cheats", "auto_tour", "graphics_options", "level_addr", "notes",
-                "controls_note"}
+                "controls_note", "sprite_owner"}
 TRACK_RE = re.compile(r"^(music|sfx|voice)_[A-Za-z0-9_]+\.wav$")
 CHEAT_DIRECTIVES = {"start", "cpu", "write", "setbits", "level", "choice", "player"}
 
@@ -160,9 +160,20 @@ class GameCheck:
                 self.error(tr("graphics_options.level_names: invalid entry {number!r}: {name!r}").format(
                     number=number, name=name))
         grouping = options.get("object_grouping")
-        if grouping is not None and grouping not in ("vram_block", "contact"):
-            self.error(tr("graphics_options.object_grouping: {value!r} is not vram_block or contact").format(
+        if grouping is not None and grouping not in ("vram_block", "contact", "owner"):
+            self.error(tr("graphics_options.object_grouping: {value!r} is not vram_block, contact or owner").format(
                 value=grouping))
+        owner = profile.get("sprite_owner")
+        if owner is not None:
+            if not isinstance(owner, dict) or not re.fullmatch(r"[AD][0-7]", str(owner.get("register", ""))) \
+                    or not all(isinstance(owner.get(key), int) and owner[key] > 0 for key in ("entries", "stride")):
+                self.error(tr("sprite_owner: write {example}").format(
+                    example='{"table": "0xFFE000", "entries": 80, "stride": 8, "register": "A5"}'))
+            else:
+                self.address(owner.get("table"), tr("sprite list"))
+        if grouping == "owner" and owner is None:
+            self.warning(tr("graphics_options.object_grouping = \"owner\" without sprite_owner: the captures "
+                            "cannot record the sprites' owners, the grouping falls back to contact"))
 
     def check_cheats_and_tour(self, profile: dict, effective: dict) -> None:
         cheats = profile.get("auto_cheats")

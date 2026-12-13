@@ -27,6 +27,9 @@ ITEM_REGS = "vdp_regs"
 SESSION_ITEMS = (ITEM_VRAM, ITEM_CRAM, ITEM_VSRAM, ITEM_REGS)
 # frame read written by the plugin: 1 if the display was on at any moment of the frame
 DISPLAY_SEEN = "display_seen"
+# frame read written by the plugin when the profile has sprite_owner: per sprite list entry, the game object
+# (a RAM address, uint32 LE; 0 = unknown) that wrote it
+SPRITE_OWNER = "sprite_owner"
 
 SCREENSHOT_LAG_FRAMES = 2
 VRAM_WORDS = 0x8000
@@ -314,12 +317,19 @@ class MegaDriveSessionFrames:
         # captures made before the plugin recorded it have no DISPLAY_SEEN: register 1 decides, as before
         reads = {read["tag"] for read in session.manifest.get("frame_reads", [])}
         self.display_seen = session.read_frames(DISPLAY_SEEN)[:, 0] if DISPLAY_SEEN in reads else None
+        self.sprite_owners = session.read_frames(SPRITE_OWNER) if SPRITE_OWNER in reads else None
 
     def has(self, index: int) -> bool:
         """True if frame index (0 = frame 1) has its VRAM saved (sparse captures keep 1 frame every N)."""
         from ..session import share_has_frame
 
         return all(share_has_frame(frames, index) for frames in self.items.values())
+
+    def owners(self, index: int) -> np.ndarray | None:
+        """Game object of every sprite list entry in frame `index` (0 = unknown), None without the data."""
+        if self.sprite_owners is None:
+            return None
+        return np.asarray(self.sprite_owners[index]).view("<u4")
 
     def frame(self, index: int) -> MegaDriveFrame:
         words = lambda tag: np.asarray(self.items[tag][index]).view("<u2")
