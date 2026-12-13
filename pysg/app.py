@@ -267,8 +267,9 @@ def remove_partial(root: Path, path: Path, log: Callable[[str], None] | None = N
 
 
 def stretch_available(profile: dict | None) -> bool:
-    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo, CPS-2)."""
-    return bool(profile) and profile.get("graphics") in ("neogeo", "cps2")
+    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo, CPS-2,
+    Mega Drive)."""
+    return bool(profile) and profile.get("graphics") in ("neogeo", "cps2", "megadrive")
 
 
 def stretch_origin(session: Path) -> Path:
@@ -2370,11 +2371,17 @@ class MainWindow(QMainWindow):
             "If the keys do not match, open the menu with Tab and check \"Input (this Machine)\"."
         ) + "\n\n"
         if cheat_args:
-            level = cheat_args[cheat_args.index("-Level") + 1]
-            controls += tr(
-                "Automatic cheats active: infinite lives and invincibility, starting from level {level}. "
-                "They are reapplied identically in the replay."
-            ).format(level=level) + "\n\n"
+            if int((profile.get("auto_cheats") or {}).get("levels", 1)) > 1:
+                level = cheat_args[cheat_args.index("-Level") + 1]
+                controls += tr(
+                    "Automatic cheats active: infinite lives and invincibility, starting from level {level}. "
+                    "They are reapplied identically in the replay."
+                ).format(level=level) + "\n\n"
+            else:
+                controls += tr(
+                    "Automatic cheats active: infinite lives and invincibility. "
+                    "They are reapplied identically in the replay."
+                ) + "\n\n"
         answer = QMessageBox.question(
             self,
             tr("Game recording"),
@@ -2466,15 +2473,17 @@ class MainWindow(QMainWindow):
         if not isinstance(cheats, dict):
             return []
         levels = int(cheats.get("levels", 1))
-        level, accepted = QInputDialog.getInt(
-            self,
-            tr("Automatic cheats"),
-            tr("The game will use infinite lives and invincibility, so you can reach every level.\n"
-               "Starting level (1-{levels}):").format(levels=levels),
-            1,
-            1,
-            levels,
-        )
+        level, accepted = 1, True
+        if levels > 1:                      # no starting-level cheat (e.g. Gods: passwords): nothing to ask
+            level, accepted = QInputDialog.getInt(
+                self,
+                tr("Automatic cheats"),
+                tr("The game will use infinite lives and invincibility, so you can reach every level.\n"
+                   "Starting level (1-{levels}):").format(levels=levels),
+                1,
+                1,
+                levels,
+            )
         if not accepted:
             return None
         plane = None

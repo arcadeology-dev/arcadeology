@@ -10,7 +10,8 @@ Output of a session, all in <root>/<set>/animations/<session>/:
     proposals/   (replaced at each run) <kind>/NNN.png, sheet_<kind>.png, report.json
     tracks/<frame>_<x>_<y>/   pose_NNN.png, track.json
     custom/      <name>.png (animated), <name>_strip.png, <name>.json
-Neo Geo and CPS-2 sessions (the objects come from `neogeo_animations` / `cps2_animations`).
+Neo Geo, CPS-2 and Mega Drive sessions (the objects come from `neogeo_animations` / `cps2_animations` /
+`megadrive_animations`).
 """
 from __future__ import annotations
 
@@ -37,7 +38,7 @@ REPLAY_MAX_DIFFERING = 0.1     # share of compared frames allowed to differ (a f
 
 def replay_differences(original: Path, copy: Path) -> tuple[int, list[int], int | None]:
     """Compares a session played again (a stretch of an automatic tour) with the original on the frames both
-    saved: their sprites (Neo Geo video RAM, CPS-2 object RAM). Returns how many frames were compared, the frame
+    saved: their sprites (Neo Geo and Mega Drive video RAM, CPS-2 object RAM). Returns how many frames were compared, the frame
     indexes that differ and the last frame index compared."""
     from .boards import capcom_cps2 as cps2
     from .session import Session, share_has_frame
@@ -48,8 +49,9 @@ def replay_differences(original: Path, copy: Path) -> tuple[int, list[int], int 
     for tag in cps2.OBJECT_RAM_SHARES:
         if first.has_share(tag) and second.has_share(tag):
             pairs.append((first.share_frames(tag), second.share_frames(tag)))
-    if not pairs and first.has_item("videoram") and second.has_item("videoram"):
-        pairs.append((first.item_frames("videoram"), second.item_frames("videoram")))
+    for tag in ("videoram", "vram"):            # Neo Geo, Mega Drive video RAM
+        if not pairs and first.has_item(tag) and second.has_item(tag):
+            pairs.append((first.item_frames(tag), second.item_frames(tag)))
     if not pairs:
         return 0, [], None
     compared, differing, last = 0, [], None
@@ -71,10 +73,21 @@ def same_game(compared: int, differing: list[int], last_compared: int | None) ->
 
 
 def require_dense(session) -> None:
-    """Animations need the sprites of every frame: a stretch captured with -ShareEvery 1 (Neo Geo or CPS-2)."""
+    """Animations need the sprites of every frame: a stretch captured with -ShareEvery 1 (Neo Geo, CPS-2 or Mega
+    Drive)."""
     from . import cps2_animations as cps2a
+    from . import megadrive_animations as mda
     from .boards import snk_neogeo as ng
 
+    if mda.is_megadrive_session(session):
+        missing = mda.missing_data(session)
+        if missing:
+            raise SystemExit(tr("{session}: Mega Drive data missing {items}; capture with the updated plugin").format(
+                session=session.path, items=', '.join(missing)))
+        if not mda.dense(session):
+            raise SystemExit(tr("{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)")
+                             .format(session=session.path))
+        return
     if cps2a.is_cps2_session(session):
         missing = cps2a.missing_data(session)
         if missing:
@@ -101,6 +114,10 @@ def session_objects(session):
 
     if cps2a.is_cps2_session(session):
         return cps2a.Cps2Objects(session)
+    from . import megadrive_animations as mda
+
+    if mda.is_megadrive_session(session):
+        return mda.MegaDriveObjects(session)
     from .neogeo_animations import NeoGeoObjects
 
     return NeoGeoObjects(session)
@@ -162,10 +179,18 @@ def save_strips(path: Path, animations: list[tuple[str, list[np.ndarray], list[i
 
 
 # ------------------------------------------------------------------------------------------------------- proposals
-def find_proposals(session, output_root: Path, scale: int = 2, fps: float = DEFAULT_FPS, limit: int = 200,
+def session_fps(session) -> float:
+    """Frames a second of the game: the screen's refresh of the session (a European Mega Drive runs at 50 Hz)."""
+    refresh = (session.manifest.get("screen") or {}).get("refresh")
+    return round(float(refresh), 3) if isinstance(refresh, (int, float)) and refresh > 0 else DEFAULT_FPS
+
+
+def find_proposals(session, output_root: Path, scale: int = 2, fps: float | None = None, limit: int = 200,
                    min_count: int = 1) -> dict[str, int]:
     """The animations found automatically in a dense session, written to <session folder>/proposals (replaced).
-    Returns how many of each kind."""
+    Returns how many of each kind. `fps` None = the session's refresh."""
+    if fps is None:
+        fps = session_fps(session)
     objects = session_objects(session)
     label = tr("Animations · {session}: frames").format(session=session.path.name)
     results = anim.collect(objects.iter_frames(label=label), screen_size(session))
@@ -327,7 +352,7 @@ def track_poses(session, frame: int, x: int, y: int, output_root: Path) -> Path:
         runs.append({"pose": poses[key], "frames": count, "first": first + shown, "x": box.x, "y": box.y,
                      "w": box.w, "h": box.h})
     data = {"setname": session.manifest.get("setname"), "session": session.path.name, "frame": frame, "x": x, "y": y,
-            "screen": screen_size(session), "poses": pose_list, "runs": runs}
+            "screen": screen_size(session), "fps": session_fps(session), "poses": pose_list, "runs": runs}
     (folder / TRACK_FILE).write_text(json.dumps(data, indent=2), encoding="utf-8")
     return folder / TRACK_FILE
 
@@ -345,7 +370,7 @@ def load_track(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def export_animation(track_file: Path, runs: list[int], name: str, scale: int = 2, fps: float = DEFAULT_FPS
+def export_animation(track_file: Path, runs: list[int], name: str, scale: int = 2, fps: float | None = None
                      ) -> list[Path]:
     """The animation made of the chosen runs of a track (indexes into track.json "runs", in that order): written
     to <session folder>/custom/<name>.png (animated, the game's timing), <name>_strip.png and <name>.json.
@@ -354,6 +379,8 @@ def export_animation(track_file: Path, runs: list[int], name: str, scale: int = 
 
     track_file = Path(track_file)
     data = load_track(track_file)
+    if fps is None:
+        fps = float(data.get("fps") or DEFAULT_FPS)     # the session's refresh, saved by track_poses
     if not runs:
         raise ValueError(tr("No pose chosen"))
     chosen = [data["runs"][number] for number in runs]

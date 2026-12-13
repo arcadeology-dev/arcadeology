@@ -61,11 +61,16 @@ def nearest_shot(shots: list[int], frame: int) -> int | None:
 # Times and memory of a stretch, measured 2026-12-09: Giga Wing 1,201 and 20,001 frames (capture 208 s up to frame
 # 24,000 with 20,000 dense: about 5 times real time before the stretch, 2 inside it; analysis 39 s and 132 s, memory
 # +830 MB and +1,065 MB: almost all fixed, graphics and the pictures of the proposals), mslug2 4,873 frames (31 s,
-# +390 MB), mslug_dense_test 8,760 frames (131 s, +910 MB)
-CAPTURE_SPEED = {"neogeo": 7.0, "cps2": 5.0}      # times real time: the game played again up to the stretch
-DENSE_SPEED = {"neogeo": 3.0, "cps2": 2.0}        # times real time inside the stretch (every frame saved)
-ANALYSIS_FPS = {"neogeo": 110.0, "cps2": 190.0}   # frames a second: objects followed, animations found
-ANALYSIS_START = {"neogeo": 10, "cps2": 25}       # seconds: graphics decoded, pictures of the proposals written
+# +390 MB), mslug_dense_test 8,760 frames (131 s, +910 MB); Gods (Mega Drive) 1,501 frames: capture 16 s up to frame
+# 5,800, analysis 8 s
+# times real time: the game played again up to the stretch
+CAPTURE_SPEED = {"neogeo": 7.0, "cps2": 5.0, "megadrive": 7.0}
+# times real time inside the stretch (every frame saved)
+DENSE_SPEED = {"neogeo": 3.0, "cps2": 2.0, "megadrive": 3.0}
+# frames a second: objects followed, animations found
+ANALYSIS_FPS = {"neogeo": 110.0, "cps2": 190.0, "megadrive": 180.0}
+# seconds: graphics decoded, pictures of the proposals written
+ANALYSIS_START = {"neogeo": 10, "cps2": 25, "megadrive": 3}
 START_SECONDS = 15                                 # MAME start, packing the session
 ANALYSIS_BYTES_PER_FRAME = 15_000                  # memory that grows with the stretch (patterns, long tracks)
 ANALYSIS_BASE_BYTES = 900_000_000                  # graphics, pictures of the proposals, session, Python
@@ -74,7 +79,8 @@ DEFAULT_SECONDS = 60                               # stretch first proposed
 LONG_WAIT = 30 * 60                                # seconds: above, the summary says the wait is long
 
 
-FAMILY_REFRESH = {"neogeo": 59.185606, "cps2": 59.637405}   # Hz, for sessions captured before "refresh"
+# Hz, for sessions captured before "refresh" (Mega Drive sessions always have it: 50 or 60 Hz by region)
+FAMILY_REFRESH = {"neogeo": 59.185606, "cps2": 59.637405, "megadrive": 59.922743}
 TIMECODE_RE = re.compile(r"^\s*(?:(\d+):)?(\d{1,2}):(\d{1,2})\s*$")
 
 

@@ -294,6 +294,48 @@ class SessionTests(unittest.TestCase):
             self.assertEqual((report["screenshots_validated"], report["exact_screenshots"]), (1, 1))
             self.assertEqual(md.validate_session(session, lag=1)["exact_screenshots"], 0)
 
+    def test_animation_objects_follow_the_sprite_frame_by_frame(self):
+        from pysg import animation_studio as studio
+        from pysg.megadrive_animations import MegaDriveObjects
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.write_session(root)
+            session = Session.load(root)
+            studio.require_dense(session)                   # every frame saved: no error
+            objects = studio.session_objects(session)
+            self.assertIsInstance(objects, MegaDriveObjects)
+            self.assertEqual(objects.shot_lag, 2)
+            frames = list(objects.iter_frames())
+            self.assertEqual([(index, [(item.x, item.y, item.w, item.h) for item in items])
+                              for index, items in frames],
+                             [(0, [(5, 0, 8, 8)]), (1, [(6, 0, 8, 8)]), (2, [(7, 0, 8, 8)])])
+            pattern = frames[0][1][0].pattern
+            self.assertEqual(frames[2][1][0].pattern, pattern)     # the same picture: one pattern
+            image = objects.render(pattern, 0)
+            self.assertEqual(image.shape, (8, 8))
+            self.assertEqual(int(image[0, 0]), 0xFFFFFFFF)           # CRAM 0x0EEE = white
+            self.assertEqual(studio.session_fps(session), studio.DEFAULT_FPS)
+            del objects, frames, image, session             # memory-mapped files: closed before the folder goes
+            import gc
+
+            gc.collect()
+
+    def test_animations_need_the_vram_of_every_frame(self):
+        from pysg import animation_studio as studio
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.write_session(root)
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+            manifest["frame_items"][0]["every"] = 5
+            manifest["screen"]["refresh"] = 49.701459
+            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            session = Session.load(root)
+            with self.assertRaises(SystemExit):
+                studio.require_dense(session)
+            self.assertEqual(studio.session_fps(session), 49.701)
+
     def test_missing_items(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

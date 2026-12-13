@@ -2738,7 +2738,8 @@ def main(argv: list[str] | None = None) -> None:
     an.add_argument("sessions", nargs="+")
     an.add_argument("--output-root", help="output folder (default: output)")
     an.add_argument("--scale", type=int, default=2)
-    an.add_argument("--fps", type=float, default=60.0, help="frames per second of the game (durations)")
+    an.add_argument("--fps", type=float, default=None,
+                    help="frames per second of the game (durations); default: the screen refresh of the session")
     an.add_argument("--max", type=int, default=200, help="at most N animations per kind and session")
     an.add_argument("--min-count", type=int, default=1, help="animations seen fewer times are left out")
     an.set_defaults(func=cmd_animations)
@@ -2754,7 +2755,7 @@ def main(argv: list[str] | None = None) -> None:
     ae.add_argument("--steps", required=True, help="steps (runs) in order, e.g. 0-5,8")
     ae.add_argument("--name", required=True)
     ae.add_argument("--scale", type=int, default=2)
-    ae.add_argument("--fps", type=float, default=60.0)
+    ae.add_argument("--fps", type=float, default=None, help="default: the frame rate saved in the track")
     ae.set_defaults(func=cmd_animation_export)
     ngs = sub.add_parser("neogeo", help="Neo Geo: sheets of observed objects and scenery columns")
     ngs.add_argument("sessions", nargs="+")

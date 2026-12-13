@@ -140,6 +140,11 @@ def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict) -> 
 
 def group_pens(group: list[md.Sprite], tiles: np.ndarray, images: dict) -> np.ndarray:
     """Pens of a group drawn whole: the first sprite of the list on top; trimmed to its opaque pixels."""
+    return placed_group_pens(group, tiles, images)[0]
+
+
+def placed_group_pens(group: list[md.Sprite], tiles: np.ndarray, images: dict) -> tuple[np.ndarray, int, int]:
+    """`group_pens` and the screen place (left, top) of its first pixel."""
     left = min(s.x for s in group)
     top = min(s.y for s in group)
     right = max(s.x + s.cells_w * 8 for s in group)
@@ -156,8 +161,8 @@ def group_pens(group: list[md.Sprite], tiles: np.ndarray, images: dict) -> np.nd
     rows = np.nonzero((pens % 16 != 0).any(axis=1))[0]
     columns = np.nonzero((pens % 16 != 0).any(axis=0))[0]
     if not len(rows):
-        return pens[:0, :0]
-    return pens[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1]
+        return pens[:0, :0], left, top
+    return pens[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1], left + int(columns[0]), top + int(rows[0])
 
 
 # ------------------------------------------------------------------------------------------------- planes
