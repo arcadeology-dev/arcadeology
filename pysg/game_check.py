@@ -159,6 +159,10 @@ class GameCheck:
             if _number(number) is None or not isinstance(name, str) or not name:
                 self.error(tr("graphics_options.level_names: invalid entry {number!r}: {name!r}").format(
                     number=number, name=name))
+        grouping = options.get("object_grouping")
+        if grouping is not None and grouping not in ("vram_block", "contact"):
+            self.error(tr("graphics_options.object_grouping: {value!r} is not vram_block or contact").format(
+                value=grouping))
 
     def check_cheats_and_tour(self, profile: dict, effective: dict) -> None:
         cheats = profile.get("auto_cheats")

@@ -2316,7 +2316,8 @@ def cmd_megadrive(args) -> None:
     levels = [session_levels(current, args.level_read) for current in sessions]
     if args.level_read and all(level is None for level in levels):
         raise SystemExit(tr("No session contains the read {read!r}").format(read=args.level_read))
-    collections = sheets.collect(sessions, args.sample_every, levels if args.level_read else None)
+    grouping = args.grouping or sheets.profile_grouping(str(setname))
+    collections = sheets.collect(sessions, args.sample_every, levels if args.level_read else None, grouping)
     if args.level_read:
         sheets.keep_lowest_level(collections)
     contained = sum(sheets.drop_contained(collection.objects) for collection in collections.values())
@@ -2336,7 +2337,7 @@ def cmd_megadrive(args) -> None:
             (output / folder).mkdir(exist_ok=True)
         prefix = f"{folder}/" if folder else ""
         heading = f"{setname} {level_title(level)}" if args.level_read else str(setname)
-        for name, sheet in (sheets.objects_sheets(collection, heading, args.scale, [])
+        for name, sheet in (sheets.objects_sheets(collection, heading, args.scale, [], grouping)
                             + sheets.plane_sheets(collection, heading, args.scale)):
             files += save_sheet_pages(sheet, output, f"{prefix}{name}")
         level_report[folder or "all"] = {
@@ -2358,6 +2359,7 @@ def cmd_megadrive(args) -> None:
         "setname": setname,
         "sessions": [{"session": current.path.name, "frames": current.nframes} for current in sessions],
         "sample_every": args.sample_every,
+        "object_grouping": grouping,
         "observed_objects": sum(len(c.objects) for c in collections.values()),
         "objects_with_colour_variants": sum(
             sum(len(r.colours) > 1 for r in c.objects.values()) for c in collections.values()),
@@ -2779,6 +2781,8 @@ def main(argv: list[str] | None = None) -> None:
     mds.add_argument("--level-read", help="per-frame CPU read with the level number - 1 (plugin 'reads')")
     mds.add_argument("--level-name", action="append", help="folder name of a level, e.g. 8=tutorial")
     mds.add_argument("--validate", action="store_true", help="also validate the scene against the screenshots")
+    mds.add_argument("--grouping", choices=("vram_block", "contact"),
+                     help="how sprites form one object (default: the game profile's graphics_options.object_grouping)")
     mds.set_defaults(func=cmd_megadrive)
     mdv = sub.add_parser("megadrive-validate",
                          help="Mega Drive: render the captured frames and compare with the screenshots")

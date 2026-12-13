@@ -113,10 +113,38 @@ def same_object(a: md.Sprite, b: md.Sprite) -> bool:
             and abs(a.x - b.x) == a.cells_w * 8)
 
 
-def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict) -> list[list[md.Sprite]]:
+# How the sprites of one object are recognised (profile graphics_options.object_grouping):
+#   "vram_block" (default): consecutive touching sprites of one palette line that also belong together
+#                (`same_object`: one block of VRAM tiles...). Gods: the hero stays apart from gems and bubbles.
+#   "contact":   consecutive touching sprites of one palette line. Gunstar Heroes builds its jointed enemies from
+#                single sprites whose tiles lie in different places of the VRAM (head, body, each ball).
+GROUPING_VRAM_BLOCK = "vram_block"
+GROUPING_CONTACT = "contact"
+GROUPINGS = (GROUPING_VRAM_BLOCK, GROUPING_CONTACT)
+
+
+def profile_grouping(setname: str) -> str:
+    """The object grouping of a game: its profile (local, then community) or the default."""
+    from .game_data import load_game_profiles
+
+    try:
+        profile = load_game_profiles().get(setname) or {}
+    except (OSError, ValueError):
+        profile = {}
+    value = (profile.get("graphics_options") or {}).get("object_grouping") or GROUPING_VRAM_BLOCK
+    if value not in GROUPINGS:
+        raise ValueError(tr("Unknown object grouping {value!r} in the profile of {setname}: use {choices}").format(
+            value=value, setname=setname, choices=", ".join(GROUPINGS)))
+    return value
+
+
+def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict,
+                  grouping: str = GROUPING_VRAM_BLOCK) -> list[list[md.Sprite]]:
     """Sprites of one object: games put an object's sprites one after the other in the link list, so a group is a
-    run of consecutive sprites with the same palette line whose opaque pixels touch and that belong together
-    (`same_object`). Sprites that only touch an unrelated one (a shot, a gem next to the hero) stay apart."""
+    run of consecutive sprites with the same palette line whose opaque pixels touch and, with the default
+    grouping, that belong together (`same_object`): sprites that only touch an unrelated one (a shot, a gem next
+    to the hero) stay apart."""
+    contact = grouping == GROUPING_CONTACT
     groups: list[list[md.Sprite]] = []
     previous = None
     for sprite in sprites:
@@ -128,7 +156,7 @@ def group_sprites(sprites: list[md.Sprite], tiles: np.ndarray, images: dict) -> 
             previous = None
             continue
         if previous is not None and groups and groups[-1][-1].palette == sprite.palette \
-                and any(_touch(box, other) and same_object(part, sprite)
+                and any(_touch(box, other) and (contact or same_object(part, sprite))
                         for part, other in zip(groups[-1], previous)):
             groups[-1].append(sprite)
             previous.append(box)
@@ -208,7 +236,8 @@ class LevelCollection:
     frames: int = 0
 
 
-def collect(sessions: list, sample_every: int = 1, levels_by_session: list | None = None) -> dict:
+def collect(sessions: list, sample_every: int = 1, levels_by_session: list | None = None,
+            grouping: str = GROUPING_VRAM_BLOCK) -> dict:
     """Scan the saved frames of the sessions; returns {level: LevelCollection}."""
     from .progress import ProgressReporter
 
@@ -238,7 +267,7 @@ def collect(sessions: list, sample_every: int = 1, levels_by_session: list | Non
             line_bytes = [rgb[line * 16:line * 16 + 16].tobytes() for line in range(4)]
             vram = np.asarray(frame.vram, dtype=np.uint16)
             images: dict = {}
-            for group in group_sprites(visible_sprites(frame), tiles, images):
+            for group in group_sprites(visible_sprites(frame), tiles, images, grouping):
                 pens = group_pens(group, tiles, images)
                 if not pens.size:
                     continue
@@ -335,7 +364,8 @@ def drop_contained(records: dict) -> int:
 
 
 # ------------------------------------------------------------------------------------------------- sheets
-def objects_sheets(collection: LevelCollection, title: str, scale: int, legend_extra: list[str]) -> list:
+def objects_sheets(collection: LevelCollection, title: str, scale: int, legend_extra: list[str],
+                   grouping: str = GROUPING_VRAM_BLOCK) -> list:
     """[(file name, Sheet)]: one sheet per size class (sheet_sprites_small/medium/large.png)."""
     from .layout import Cell, Panel, Sheet
 
@@ -360,7 +390,8 @@ def objects_sheets(collection: LevelCollection, title: str, scale: int, legend_e
         panel = Panel(cells, cols, 16, 16, title=f"{title}: {len(group)} {name} objects ({size})",
                       row_labels=[f"{row * cols:04X}" for row in range(rows)], variable_cells=True)
         result.append((f"sheet_sprites_{name}.png", Sheet([panel], legend=[
-            f"One cell = one distinct object (touching sprites of one VRAM block and palette line), whole, in order of first "
+            f"One cell = one distinct object (touching sprites of one "
+            f"{'palette line' if grouping == GROUPING_CONTACT else 'VRAM block and palette line'}), whole, in order of first "
             f"appearance ({len(records)} objects in all sizes).",
             "Colour = most frequent observed palette content.",
             *legend_extra,

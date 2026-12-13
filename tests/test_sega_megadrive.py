@@ -198,6 +198,17 @@ class SheetTests(unittest.TestCase):
         groups = sheets.group_sprites(sheets.visible_sprites(frame), tiles, {})
         self.assertEqual(len(groups), 4)
 
+    def test_contact_grouping_joins_touching_sprites_of_different_vram_blocks(self):
+        frame = blank_frame()
+        put_tile(frame.vram, 1, solid(1))
+        put_tile(frame.vram, 40, solid(1))
+        put_sprite(frame, 0, 0, 0, 1, link=1)          # head (tile 1)
+        put_sprite(frame, 1, 0, 8, 40)                 # body touching it, tiles elsewhere in the VRAM (tile 40)
+        tiles = md.decode_tiles(frame.vram)
+        sprites = sheets.visible_sprites(frame)
+        self.assertEqual(len(sheets.group_sprites(sprites, tiles, {})), 2)
+        self.assertEqual(len(sheets.group_sprites(sprites, tiles, {}, sheets.GROUPING_CONTACT)), 1)
+
     def test_parts_of_one_object_use_one_block_of_vram_tiles(self):
         def sprite(x, y, w, h, tile):
             return md.Sprite(0, x, y, x + 128, w, h, (1 << 13) | tile)

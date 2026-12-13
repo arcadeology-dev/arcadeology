@@ -35,9 +35,11 @@ class MegaDriveObjects:
 
     shot_lag = md.SCREENSHOT_LAG_FRAMES     # a screenshot of frame index i shows the VRAM of index i - shot_lag
 
-    def __init__(self, session):
+    def __init__(self, session, grouping: str | None = None):
         self.session = session
         self.frames = md.MegaDriveSessionFrames(session)
+        # the game's profile decides how sprites form one object, as for its sprite sheets
+        self.grouping = grouping or ms.profile_grouping(str(session.manifest.get("setname")))
         self.layouts: list[np.ndarray] = []
         self._ids: dict[tuple, int] = {}
 
@@ -71,7 +73,7 @@ class MegaDriveObjects:
             tiles = md.decode_tiles(frame.vram)
             images: dict = {}
             items = []
-            for group in ms.group_sprites(ms.visible_sprites(frame), tiles, images):
+            for group in ms.group_sprites(ms.visible_sprites(frame), tiles, images, self.grouping):
                 item = self._item(group, tiles, images)
                 if item is not None:
                     items.append(item)
