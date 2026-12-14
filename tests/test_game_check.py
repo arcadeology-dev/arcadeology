@@ -72,6 +72,17 @@ class GameCheckTests(unittest.TestCase):
 
         self.assertTrue(any("fuori dalla RAM di lavoro" in f.message and f.level == "warning" for f in findings))
 
+    def test_mailbox_sound_config_is_known(self):
+        profile = {"setname": "gods", "title": "Gods", "graphics": "megadrive", "audio": True}
+        sound = {"protocol": "mailbox", "mb_cpu": ":genesis_snd_z80", "mb_music": "0x1F81", "mb_sfx": "0x1F83",
+                 "mb_ready": "0x1FAD=0", "poke16": "0xA11100=0x0000", "halt": ":maincpu:scan", "stop": "10"}
+        folder = self.folder("local", "gods", {"profile.json": json.dumps(profile), "sound.json": json.dumps(sound),
+                                               "tracks.txt": "0|music_000.wav|330\n1|sfx_001.wav|8\n"})
+
+        findings = check_game_folder(folder, None, HARDWARE)
+
+        self.assertEqual([f.message for f in findings if "sound.json" in f.message], [])
+
 
 if __name__ == "__main__":
     unittest.main()

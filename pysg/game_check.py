@@ -22,7 +22,7 @@ COMMUNITY_FILES = {game_data.PROFILE_FILE, game_data.CHEATS_DATA_FILE, game_data
 LOCAL_ONLY_FILES = {game_data.CHEATS_FILE, game_data.SOUND_PS1_FILE}
 CODE_SUFFIXES = {".lua", ".ps1", ".psm1", ".py", ".pyw", ".cmd", ".bat", ".exe", ".dll", ".js", ".vbs", ".sh"}
 SOUND_KEYS = {"protocol", "cmd", "irq", "qs_cmd", "qs_wait", "qs_wait_max", "boot", "gap", "stop", "idle", "patch",
-              "halt", "kick", "source"}
+              "halt", "kick", "source", "mb_cpu", "mb_music", "mb_sfx", "mb_ready", "poke16"}
 PROFILE_KEYS = {"setname", "title", "graphics", "hardware_profile", "capture_frames", "audio", "audio_auto",
                 "capture_sampling", "auto_cheats", "auto_tour", "graphics_options", "level_addr", "notes",
                 "controls_note", "sprite_owner"}

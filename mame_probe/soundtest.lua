@@ -25,6 +25,12 @@
 -- parameter bytes are left as the game's last command set them, so SG_QS_WAIT (68000 address of the trigger, e.g.
 -- 0x61801E) makes the test start only after the game has sent its first sound command (or after SG_QS_WAIT_MAX
 -- frames). Codes and stop as in the M1 lists (stop 0xFF00).
+-- Mailbox protocol (Mega Drive drivers such as Gods'), SG_PROTOCOL=mailbox: the audio CPU (SG_MB_CPU, e.g.
+-- ":genesis_snd_z80") reads command bytes from its own RAM, where the main CPU leaves them. Music codes and the stop
+-- codes go to SG_MB_MUSIC, the tracks named sfx_* to SG_MB_SFX; the audio CPU sets them back to 0xFF itself.
+-- SG_MB_READY "addr=value" is written to the audio CPU RAM every frame once the test runs (the main CPU's "new
+-- commands" handshake: Gods' Z80 waits in its interrupt until 0x1FAD is 0). SG_POKE16 "addr=value[,...]": 16-bit
+-- writes to the main CPU space, once after SG_HALT (e.g. release the Z80 bus the halted 68000 may hold).
 -- SG_HALT ":tag:scan": stops the CPU cleanly on the first "bra *" (0x60FE) of its decrypted opcode space, with
 -- interrupts masked (SR 0x2700): no exception handler runs (CPS-2 cannot execute a loop written in work RAM).
 local OUT = assert(os.getenv("SG_OUT"), "SG_OUT mancante")
@@ -47,7 +53,24 @@ local GAP = tonumber(os.getenv("SG_GAP") or "60")
 local EARLY = os.getenv("SG_EARLY") == "1"
 local IDLE = os.getenv("SG_IDLE") and tonumber(os.getenv("SG_IDLE"))
 local idle_pending = false
-local function send(v)
+local MB_MUSIC = os.getenv("SG_MB_MUSIC") and tonumber(os.getenv("SG_MB_MUSIC"))
+local MB_SFX = os.getenv("SG_MB_SFX") and tonumber(os.getenv("SG_MB_SFX"))
+local MB_READY_ADDR, MB_READY_VALUE
+do
+  local a, v = (os.getenv("SG_MB_READY") or ""):match("^%s*([^=]+)=([^=]+)%s*$")
+  if a then MB_READY_ADDR, MB_READY_VALUE = tonumber(a), tonumber(v) end
+end
+local mb_ready = false     -- the handshake starts with the test, after the boot
+local function mailbox_space()
+  return manager.machine.devices[os.getenv("SG_MB_CPU") or ":audiocpu"].spaces["program"]
+end
+local function send(v, effect)
+  if PROTOCOL == "mailbox" then
+    local slot = effect and MB_SFX or MB_MUSIC
+    assert(slot, "SG_MB_MUSIC / SG_MB_SFX mancante")
+    mailbox_space():write_u8(slot, v)
+    return
+  end
   if PROTOCOL == "qsound" then
     local audio = manager.machine.devices[":audiocpu"].spaces["program"]
     audio:write_u8(QS_CMD, (v >> 8) & 0xFF)
@@ -62,7 +85,9 @@ local function send(v)
 end
 local CHUNK_S = tonumber(os.getenv("SG_CHUNK") or "5")
 local m = manager.machine
-local FPS = 1 / m.screens[":screen"].frame_period
+local screen = m.screens[":screen"]
+if not screen then for _, sc in pairs(m.screens) do screen = sc; break end end
+local FPS = 1 / screen.frame_period
 
 local tracks = {}
 for line in io.lines((assert(os.getenv("SG_TRACKS"), "SG_TRACKS mancante"))) do
@@ -120,6 +145,11 @@ local function patch()
       end
     end
   end
+  for a, v in (os.getenv("SG_POKE16") or ""):gmatch("([^=,%s]+)=([^=,%s]+)") do
+    space:write_u16(tonumber(a), tonumber(v))
+    p("poke16 0x%x = 0x%x", tonumber(a), tonumber(v))
+  end
+  mb_ready = MB_READY_ADDR ~= nil
 end
 
 ---------------------------------------------------------------- analisi dei blocchi (interruzione anticipata)
@@ -187,6 +217,7 @@ local function chunk_path(no) return string.format("%s/chunks/%s.part%03d.wav", 
 sg_st_sub = emu.add_machine_frame_notifier(function()
   frame = frame + 1
   for _, a in ipairs(KICK) do space:write_u8(a, 0) end
+  if mb_ready then mailbox_space():write_u8(MB_READY_ADDR, MB_READY_VALUE) end
   if idle_pending then space:write_u8(CMD, IDLE); idle_pending = false; return end
   if phase == "boot" then
     if game_sent_sound and QS_WAIT and not logged_wait then
@@ -214,7 +245,7 @@ sg_st_sub = emu.add_machine_frame_notifier(function()
       env, chunk_no, loop_found = {}, 0, nil
       target_frames = math.floor(tr.max_s * FPS)
       if EARLY then m.sound:start_recording(chunk_path(0)) else m.sound:start_recording(OUT .. "/" .. tr.name) end
-      send(tr.code)
+      send(tr.code, tr.name:match("^sfx_") ~= nil)
       phase, t0, chunk_t0 = "rec", frame, frame
     end
     return

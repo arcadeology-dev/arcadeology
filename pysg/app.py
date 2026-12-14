@@ -329,8 +329,8 @@ def experimental_family_profile(
 
 def cartridge_profile(cartridge: Cartridge | None, hardware_profiles: list[dict]) -> dict | None:
     """Family defaults for a cartridge (homebrew from a software list): its family is known from the list, so there is
-    no ROM check or hardware analysis; marked `experimental` like a draft matched to a family. No audio for now:
-    the sound test runs machine sets only."""
+    no ROM check or hardware analysis; marked `experimental` like a draft matched to a family. No audio from the family:
+    a game profile with sound.json + tracks.txt turns it on."""
     if cartridge is None:
         return None
     for hardware in hardware_profiles:
@@ -3066,10 +3066,8 @@ class MainWindow(QMainWindow):
             raw_name,
             "-Mame",
             str(mame),
+            *self._launch_args(game),
         ]
-        rom_path = self.rom_path.text().strip()
-        if rom_path:
-            command.extend(["-RomPath", rom_path])
         raw_dir = ROOT / "sessions" / raw_name
         track_file = game_dir / game_data.TRACKS_FILE
 

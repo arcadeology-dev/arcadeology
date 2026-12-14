@@ -12,7 +12,12 @@ param(
   [string]$Tracks = "",
   [string]$Mame = (Join-Path (Split-Path $PSScriptRoot -Parent) "MAME"),   # default: a MAME folder next to the project
   [string]$RomPath = "",
-  [string]$Stop = ""            # overrides the configured stop codes (e.g. "0x03,0x30": reset, then the SFX bank)
+  [string]$Stop = "",           # overrides the configured stop codes (e.g. "0x03,0x30": reset, then the SFX bank)
+  # A cartridge (as in capture.ps1): -Machine megadriv -Media cart -MediaFile "<file>" or -HashPath <software list folder>
+  [string]$Machine = "",
+  [string]$Media = "cart",
+  [string]$MediaFile = "",
+  [string]$HashPath = ""
 )
 $root = $PSScriptRoot      # the program: mame_probe\, mame_plugin\, games\ (community profiles)
 # The user's data: local\ (own profiles) and sessions\. The app sets SG_DATA_ROOT (portable build:
@@ -59,6 +64,11 @@ $env:SG_QS_CMD = $SoundCfg.qs_cmd
 $env:SG_QS_WAIT = $SoundCfg.qs_wait
 $env:SG_QS_WAIT_MAX = $SoundCfg.qs_wait_max
 if ($SoundCfg.irq) { $env:SG_IRQ = $SoundCfg.irq } else { Remove-Item Env:SG_IRQ -ErrorAction SilentlyContinue }
+# Mailbox (Mega Drive drivers such as Gods'): command bytes left in the audio CPU RAM, see soundtest.lua
+foreach ($key in "mb_cpu", "mb_music", "mb_sfx", "mb_ready", "poke16") {
+  $envName = "SG_" + $key.ToUpper()
+  if ($SoundCfg[$key]) { Set-Item "Env:$envName" $SoundCfg[$key] } else { Remove-Item "Env:$envName" -ErrorAction SilentlyContinue }
+}
 $env:SG_BOOT = $SoundCfg.boot
 $env:SG_GAP = $SoundCfg.gap
 $env:SG_STOP = if ($Stop) { $Stop } else { $SoundCfg.stop }
@@ -72,7 +82,13 @@ $env:SG_EARLY = if ($Early) { "1" } else { "0" }
 $t = Measure-Command {
   Push-Location $Mame
   $romArg = if ($RomPath) { "-rompath `"$RomPath`"" } else { "" }
-  try { cmd /c ".\mame.exe $Game $romArg -skip_gameinfo -autoboot_script `"$root\mame_probe\soundtest.lua`" -video none -sound none -nothrottle 2>&1" | Select-Object -Last 1 | Out-Host }
+  $system = $Game
+  if ($Machine) {
+    $mediaArg = if ($MediaFile) { $MediaFile } else { $Game }
+    $system = "$Machine -$Media `"$mediaArg`""
+    if ($HashPath) { $system += " -hashpath `"$HashPath`"" }
+  }
+  try { cmd /c ".\mame.exe $system $romArg -skip_gameinfo -autoboot_script `"$root\mame_probe\soundtest.lua`" -video none -sound none -nothrottle 2>&1" | Select-Object -Last 1 | Out-Host }
   finally { Pop-Location }
 }
 Write-Host ("Tempo MAME: {0:N1} s  -> {1}" -f $t.TotalSeconds, $out)
