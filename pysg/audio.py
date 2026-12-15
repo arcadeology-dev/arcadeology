@@ -32,6 +32,25 @@ def read_wav(path: Path):
     return a.astype(np.float32), rate
 
 
+def remove_dc(a: np.ndarray) -> np.ndarray:
+    """Silence at a constant level other than 0 (MAME's Mega Drive YM2612 rests around +250): the most frequent
+    sample value of each channel is its rest level, and it becomes 0, so silence is found and trimmed as for the
+    other boards. Recordings that rest at 0 (CPS-2, Neo Geo...) are not touched."""
+    if a.ndim == 1:
+        return remove_dc(a[:, None])[:, 0]
+    out = a
+    for channel in range(a.shape[1]):
+        values = np.round(a[:, channel]).astype(np.int64) + 32768
+        if not len(values):
+            continue
+        rest = int(np.bincount(values, minlength=65536).argmax()) - 32768
+        if abs(rest) > SILENCE:
+            if out is a:
+                out = a.copy()
+            out[:, channel] -= rest
+    return out
+
+
 def mono(a: np.ndarray) -> np.ndarray:
     return a.mean(axis=1) if a.ndim == 2 else a
 
@@ -164,6 +183,7 @@ def process(raw_dir: Path, out_dir: Path) -> dict:
     results, clips = {}, {}
     for f in sorted(raw_dir.glob("*.wav")):
         a, rate = read_wav(f)
+        a = remove_dc(a)
         b = sound_bounds(a, rate)
         if b is None:
             results[f.name] = {"status": "silent (skipped)"}
