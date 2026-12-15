@@ -58,8 +58,13 @@ class AppProgressTests(unittest.TestCase):
     def test_status_text_shows_elapsed_and_estimated_end(self):
         from pysg import app
 
+        from pysg import power
+
         with patch.object(app.MainWindow, "scan_roms"), patch.object(app.MainWindow, "_save_settings"):
             window = app.MainWindow()
+        mains = patch("pysg.power.power_state", return_value=power.PowerState(on_battery=False, saver=False))
+        mains.start()
+        self.addCleanup(mains.stop)
         try:
             window.worker = object()          # pretend a job is running
             with patch("pysg.app.time.monotonic", return_value=100.0):
@@ -73,6 +78,10 @@ class AppProgressTests(unittest.TestCase):
             self.assertFalse(window.progress.isTextVisible())     # text only once, in the status bar
             self.assertEqual(window.statusBar().currentMessage(), text)
             self.assertEqual(app.MainWindow._format_duration(3725), "1:02:05")
+            # on battery the note appears at the next check (every POWER_CHECK_SECONDS)
+            with patch("pysg.power.power_state", return_value=power.PowerState(on_battery=True, saver=False)), \
+                    patch("pysg.app.time.monotonic", return_value=170.0):
+                self.assertIn("trascorso 1:10 · a batteria: più lento", window.job_status_text())
         finally:
             window.worker = None
             window.close()

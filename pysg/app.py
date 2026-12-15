@@ -53,7 +53,7 @@ from .session_processing import (
     load_graphics_status,
     save_graphics_attempt,
 )
-from . import __version__, disk_space, game_data, notice, paths
+from . import __version__, disk_space, game_data, notice, paths, power
 from .cartridges import Cartridge, cartridge_files, cartridge_folders, find_cartridges
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, app_icon, svg_icon
@@ -677,6 +677,16 @@ def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Pat
     return arguments
 
 
+POWER_CHECK_SECONDS = 5
+
+
+def power_message(state: power.PowerState | None) -> str:
+    if state is not None and state.on_battery:
+        return tr("The PC is running on battery: Windows slows the processor down to save power, and this job can "
+                  "take up to ten times longer.")
+    return tr("Battery saver is on: Windows slows the processor down, and this job can take much longer.")
+
+
 def parse_soundtest_completion(line: str) -> tuple[int, str] | None:
     match = SOUNDTEST_TRACK_RE.match(line)
     return (int(match.group(1)), match.group(2)) if match else None
@@ -729,6 +739,55 @@ CREATE_NO_WINDOW = 0x08000000
 
 
 
+class WavSpeedMeter:
+    """MAME's speed during a sound test (1.0 = real time), from the growth of the WAV it is recording: measured over
+    SPEED_WINDOW seconds, so a short pause between two tracks does not show."""
+
+    SPEED_WINDOW = 3.0
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.sample: tuple[Path, int, float] | None = None
+        self.speed: float | None = None
+
+    def update(self, now: float | None = None) -> float | None:
+        now = time.monotonic() if now is None else now
+        try:
+            newest = max(self.folder.glob("*.wav"), key=lambda path: path.stat().st_mtime, default=None)
+            size = newest.stat().st_size if newest is not None else 0
+        except OSError:
+            return self.speed
+        if newest is None:
+            return self.speed
+        if self.sample is None or self.sample[0] != newest:
+            self.sample = (newest, size, now)
+            return self.speed
+        path, before, since = self.sample
+        if now - since < self.SPEED_WINDOW:
+            return self.speed
+        channels, rate = wav_format(path)
+        speed = power.wav_speed(before, size, now - since, channels, rate)
+        if speed is not None:
+            self.speed = round(speed, 1)
+        self.sample = (path, size, now)
+        return self.speed
+
+
+def wav_format(path: Path) -> tuple[int, int]:
+    """(channels, sample rate) from a WAV header; (2, 48000) when it cannot be read yet (MAME's sound test)."""
+    try:
+        with path.open("rb") as handle:
+            header = handle.read(28)
+        if len(header) == 28 and header[:4] == b"RIFF" and header[8:12] == b"WAVE":
+            channels = int.from_bytes(header[22:24], "little")
+            rate = int.from_bytes(header[24:28], "little")
+            if channels > 0 and rate > 0:
+                return channels, rate
+    except OSError:
+        pass
+    return 2, 48000
+
+
 def run_process(
     command: list[str],
     cwd: Path,
@@ -778,24 +837,35 @@ def run_process(
     assert process.stdout is not None
     stop_monitor = Event()
     reported_tracks = 0
+    last_track = ""
+    speed_meter = WavSpeedMeter(audio_log.parent) if audio_log is not None else None
+    shown_speed: float | None = None
 
     def report_audio_progress() -> None:
-        nonlocal reported_tracks
+        nonlocal reported_tracks, last_track, shown_speed
         if audio_log is None or progress is None or audio_total <= 0:
             return
         try:
             lines = audio_log.read_text(encoding="utf-8", errors="replace").splitlines()
         except FileNotFoundError:
             return
+        changed = False
         for line in lines:
             completion = parse_soundtest_completion(line)
             if completion is None:
                 continue
             completed, track_name = completion
             if completed > reported_tracks:
-                reported_tracks = completed
-                progress(min(completed, audio_total), audio_total,
-                         tr("Audio tracks · {track}").format(track=track_name))
+                reported_tracks, last_track, changed = completed, track_name, True
+        speed = speed_meter.update() if speed_meter is not None else None
+        if speed is not None and speed != shown_speed:
+            shown_speed, changed = speed, True
+        if changed:
+            label = (tr("Audio tracks · {track}").format(track=last_track) if last_track
+                     else tr("Audio tracks"))
+            if shown_speed is not None:
+                label += " · " + tr("speed {speed}x").format(speed=f"{shown_speed:.1f}")
+            progress(min(reported_tracks, audio_total), audio_total, label)
 
     monitor: Thread | None = None
     if audio_log is not None and progress is not None and audio_total > 0:
@@ -2356,6 +2426,8 @@ class MainWindow(QMainWindow):
         if not self._confirm_disk_space(tr("Game recording"),
                                         disk_space.capture_bytes(profile, disk_space.RECORDING_FRAMES)):
             return
+        if not self._confirm_power(tr("Game recording")):
+            return
         cheat_args = self._ask_auto_cheats(profile)
         if cheat_args is None:
             return
@@ -2515,6 +2587,8 @@ class MainWindow(QMainWindow):
         frames = self.frame_count.value()
         if not self._confirm_disk_space(tr("Demo capture"), disk_space.capture_bytes(profile, frames)):
             return
+        if not self._confirm_power(tr("Demo capture")):
+            return
         name = f"{game}_capture_{datetime.now():%Y%m%d_%H%M%S}"
         command = [
             "powershell.exe",
@@ -2604,6 +2678,8 @@ class MainWindow(QMainWindow):
             return
         if not self._confirm_disk_space(tr("Automatic tour"),
                                         disk_space.capture_bytes(profile, disk_space.TOUR_FRAMES)):
+            return
+        if not self._confirm_power(tr("Automatic tour")):
             return
         players_suffix = "2p_" if players == 2 else ""
         name = f"{game}_tour_{players_suffix}{suffix}_{datetime.now():%Y%m%d_%H%M%S}"
@@ -2818,6 +2894,8 @@ class MainWindow(QMainWindow):
             return None
 
         label = tr("Graphics generation of {setname}").format(setname=game)
+        if not self._confirm_power(label):
+            return
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
         self._start_job(label, operation, result_view="sprites")
 
@@ -2881,6 +2959,8 @@ class MainWindow(QMainWindow):
             return
         first, last = dialog.stretch()
         if not self._confirm_disk_space(tr("Extract animations"), (last - first + 1) * per_frame):
+            return
+        if not self._confirm_power(tr("Extract animations")):
             return
         name = f"{source.name}_stretch_{first}-{last}"
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(APP_DIR / "capture.ps1"),
@@ -3052,6 +3132,8 @@ class MainWindow(QMainWindow):
                   if (game_dir / game_data.TRACKS_FILE).is_file() else disk_space.AUDIO_DEFAULT_BYTES)
         if not self._confirm_disk_space(tr("Audio extraction"), needed):
             return
+        if not self._confirm_power(tr("Audio extraction")):
+            return
         raw_name = f"{game}_audio_{datetime.now():%Y%m%d_%H%M%S}"
         command = [
             "powershell.exe",
@@ -3137,6 +3219,32 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No,
         )
         return answer == QMessageBox.StandardButton.Yes
+
+    def _confirm_power(self, title: str) -> bool:
+        """Before a long job on a laptop running on battery (or with battery saver on): Windows slows the processor
+        down and MAME can run ten times slower. A warning the user can turn off ("Do not show again"); the log always
+        notes it, and the status bar says it while the job runs."""
+        state = power.power_state()
+        if not power.slowed(state):
+            return True
+        message = power_message(state)
+        self._log(message)
+        if self.settings.value("power_warning_hidden", False, type=bool):
+            return True
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(title)
+        box.setText(message + "\n\n" + tr("Plug in the charger for full speed: the job speeds up by itself, even "
+                                            "after it has started."))
+        hide = QCheckBox(tr("Do not show again"))
+        box.setCheckBox(hide)
+        start = box.addButton(tr("Continue"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(start)
+        box.exec()
+        if hide.isChecked():
+            self.settings.setValue("power_warning_hidden", True)
+        return box.clickedButton() is start
 
     @classmethod
     def _pack_session(
@@ -3264,6 +3372,8 @@ class MainWindow(QMainWindow):
             done = self._phase_done
             parts.append(f"{done}/{total} ({done * 100 // total}%)")
         parts.append(tr("elapsed {time}").format(time=self._format_duration(now - self._job_started)))
+        if self._power_slowed(now):
+            parts.append(tr("on battery: slower"))
         if self._job_phase is not None:
             advanced = self._phase_done - self._phase_start_done
             phase_elapsed = now - self._phase_started
@@ -3271,6 +3381,14 @@ class MainWindow(QMainWindow):
                 remaining = (self._job_phase[1] - self._phase_done) * phase_elapsed / advanced
                 parts.append(tr("phase ends in {time}").format(time=self._format_duration(remaining)))
         return " · ".join(part for part in parts if part)
+
+    def _power_slowed(self, now: float) -> bool:
+        """Whether the PC runs on battery (or battery saver), asked of Windows at most every POWER_CHECK_SECONDS."""
+        checked = getattr(self, "_power_checked", None)
+        if checked is None or now - checked >= POWER_CHECK_SECONDS:
+            self._power_checked = now
+            self._power_is_slowed = power.slowed(power.power_state())
+        return bool(getattr(self, "_power_is_slowed", False))
 
     def _update_job_status(self) -> None:
         if self.worker is None:
