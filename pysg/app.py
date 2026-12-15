@@ -173,6 +173,7 @@ def capture_sampling_args(profile: dict | None) -> list[str]:
 
 # family audio_auto -> (pysg command writing local/<set>/sound.json + tracks.txt, label)
 AUDIO_SETUP = {
+    "cps1_latch": ("cps1-audio-setup", "CPS-1"),
     "cps2_qsound": ("cps2-audio-setup", "CPS-2"),
     "neogeo_latch": ("neogeo-audio-setup", "Neo Geo"),
 }

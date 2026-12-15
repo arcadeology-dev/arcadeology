@@ -2591,6 +2591,29 @@ def cmd_neogeo_audio_setup(args) -> None:
             tracks=result['tracks'], scanned=result['scanned']))
 
 
+def cmd_cps1_audio_setup(args) -> None:
+    from .cps1_audio import setup_cps1_audio
+    from .cps2_audio import AudioSetupError
+
+    try:
+        game_dir = Path(args.dir) if args.dir else game_data.local_game_dir(args.setname)
+        result = setup_cps1_audio(args.setname, Path(args.m1), game_dir, args.parent, scan=not args.no_scan)
+    except AudioSetupError as exc:
+        raise SystemExit(tr("{setname}: {family} audio configuration not possible: {error}").format(
+            setname=args.setname, family="CPS-1", error=exc)) from exc
+    if result["status"] == "manual":
+        print(tr("{setname}: hand-written audio configuration already present ({path})").format(
+            setname=args.setname, path=result['config']))
+    elif result["qsound"]:
+        print(tr("{setname}: CPS-1 QSound audio configured (stop {stop}); {tracks} tracks from the M1 list").format(
+            setname=args.setname, stop=result['config']['stop'], tracks=result['tracks']))
+    else:
+        print(tr("{setname}: CPS-1 audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 "
+                 "list + {scanned} codes to scan as effects").format(
+            setname=args.setname, address=result['config']['cmd'], stop=result['config']['stop'],
+            tracks=result['tracks'], scanned=result['scanned']))
+
+
 def cmd_check_game(args) -> None:
     from .game_check import check_game_folder
 
@@ -2761,6 +2784,17 @@ def main(argv: list[str] | None = None) -> None:
     neogeo_audio.add_argument("--dir", help="destination game folder (default: local/<set>)")
     neogeo_audio.add_argument("--no-scan", action="store_true", help="only the listed tracks, no effect scan")
     neogeo_audio.set_defaults(func=cmd_neogeo_audio_setup)
+    cps1_audio = sub.add_parser(
+        "cps1-audio-setup",
+        help="CPS-1: generate the sound-test config (local/<set>/sound.json + tracks.txt): BridgeM1 tracks and stop "
+        "+ scan of every other code as a sound effect",
+    )
+    cps1_audio.add_argument("setname")
+    cps1_audio.add_argument("--m1", required=True, help="BridgeM1 folder (m1.xml, lists\\en)")
+    cps1_audio.add_argument("--parent", help="parent set, used when the clone has no list of its own")
+    cps1_audio.add_argument("--dir", help="destination game folder (default: local/<set>)")
+    cps1_audio.add_argument("--no-scan", action="store_true", help="only the listed tracks, no effect scan")
+    cps1_audio.set_defaults(func=cmd_cps1_audio_setup)
     check = sub.add_parser("check-game", help="check a game folder (games/<set> or local/<set>) before using or "
                            "sharing it")
     check.add_argument("game", help="set name (looked up in local/, then games/) or path of a game folder")

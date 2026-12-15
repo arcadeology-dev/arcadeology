@@ -35,6 +35,9 @@
 -- SG_PROTOCOL=call: the code goes to the driver's request byte SG_CALL_QUEUE (main CPU space); after SG_HALT the
 -- main CPU runs only the driver: every frame it is sent to a stub written at SG_CALL_STUB (default 0xFF0000,
 -- "jsr SG_CALL; bra *") with its stack at SG_CALL_STACK (default 0xFFF000) and interrupts masked.
+-- SG_LEARN_STOP=1 (latch protocol): the boot waits for the game's own first sound command (any value but SG_IDLE,
+-- up to SG_QS_WAIT_MAX frames) and adds it to the stop codes: CPS-1 games silence everything with it at power on
+-- (Final Fight 0xF0), while the stop of the M1 lists (0xF7) ends the music only and leaves looping effects playing.
 -- SG_HALT ":tag:scan": stops the CPU cleanly on the first "bra *" (0x60FE) of its decrypted opcode space, with
 -- interrupts masked (SR 0x2700): no exception handler runs (CPS-2 cannot execute a loop written in work RAM).
 local OUT = assert(os.getenv("SG_OUT"), "SG_OUT mancante")
@@ -44,7 +47,9 @@ local IRQ = os.getenv("SG_IRQ") and tonumber(os.getenv("SG_IRQ"))
 local QS_CMD = tonumber(os.getenv("SG_QS_CMD") or "0xC000")
 local QS_WAIT = os.getenv("SG_QS_WAIT") and tonumber(os.getenv("SG_QS_WAIT"))
 local QS_WAIT_MAX = tonumber(os.getenv("SG_QS_WAIT_MAX") or "3600")
-local game_sent_sound = QS_WAIT == nil
+local LEARN_STOP = PROTOCOL == "latch" and os.getenv("SG_LEARN_STOP") == "1"
+local game_sent_sound = QS_WAIT == nil and not LEARN_STOP
+local learned_stop
 local RESET = os.getenv("SG_RESET") and tonumber(os.getenv("SG_RESET"))
 local function list(env)
   local t = {}
@@ -127,6 +132,16 @@ wait_tap = nil
 if QS_WAIT then
   wait_tap = space:install_write_tap(QS_WAIT, QS_WAIT + 1, "sg_qs_wait", function()
     game_sent_sound = true
+  end)
+end
+if LEARN_STOP then
+  -- the latch is one byte of a 16-bit word (CPS-1: 0x800181, the low byte)
+  wait_tap = space:install_write_tap(CMD & ~1, CMD | 1, "sg_learn_stop", function(offset, data, mask)
+    local value = (CMD & 1 == 1) and (data & 0xFF) or ((data >> 8) & 0xFF)
+    if learned_stop == nil and value ~= IDLE then
+      learned_stop = value
+      game_sent_sound = true
+    end
   end)
 end
 p("tracce: %d, fps %.3f, early=%s", #tracks + #lives, FPS, tostring(EARLY))
@@ -284,6 +299,12 @@ sg_st_sub = emu.add_machine_frame_notifier(function()
     if frame >= BOOT and (game_sent_sound or frame >= QS_WAIT_MAX) then
       if not game_sent_sound then p("nessun comando audio del gioco entro %d frame: si procede comunque", QS_WAIT_MAX) end
       if wait_tap then wait_tap:remove(); wait_tap = nil end
+      if learned_stop then
+        local known = false
+        for _, v in ipairs(STOP) do known = known or v == learned_stop end
+        if not known then STOP[#STOP + 1] = learned_stop end
+        p("primo comando del gioco 0x%02x: usato anche come stop", learned_stop)
+      end
       patch(); phase = "next"
     end
     return

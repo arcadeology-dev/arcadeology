@@ -66,7 +66,8 @@ $env:SG_QS_WAIT_MAX = $SoundCfg.qs_wait_max
 if ($SoundCfg.irq) { $env:SG_IRQ = $SoundCfg.irq } else { Remove-Item Env:SG_IRQ -ErrorAction SilentlyContinue }
 # Mailbox (Mega Drive drivers such as Gods'): command bytes left in the audio CPU RAM; call (drivers run by the main
 # CPU, such as Gunstar Heroes'): the main CPU runs only the driver, see soundtest.lua
-foreach ($key in "mb_cpu", "mb_music", "mb_sfx", "mb_ready", "poke16", "call", "call_queue", "call_stub", "call_stack") {
+foreach ($key in "mb_cpu", "mb_music", "mb_sfx", "mb_ready", "poke16", "call", "call_queue", "call_stub", "call_stack",
+             "learn_stop") {
   $envName = "SG_" + $key.ToUpper()
   if ($SoundCfg[$key]) { Set-Item "Env:$envName" $SoundCfg[$key] } else { Remove-Item "Env:$envName" -ErrorAction SilentlyContinue }
 }

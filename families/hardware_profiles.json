@@ -11,6 +11,7 @@
       "graphics": "cps1",
       "capture_frames": 12000,
       "audio": false,
+      "audio_auto": "cps1_latch",
       "capture_sampling": {
         "every": 60,
         "phase": 59,
