@@ -183,7 +183,10 @@ def load_cps2_sessions(paths: list[str]) -> list[Session]:
         if current.path.resolve() in seen:
             raise SystemExit(f"{path}: sessione indicata più volte")
         seen.add(current.path.resolve())
-        missing = [tag for tag in board.OBJECT_RAM_SHARES if not current.has_share(tag)]
+        if current.manifest.get("family") == "cps1":
+            missing = [] if current.has_item("buffered_obj") else ["buffered_obj"]
+        else:
+            missing = [tag for tag in board.OBJECT_RAM_SHARES if not current.has_share(tag)]
         if missing:
             raise SystemExit(
                 f"{path}: mancano le share runtime {', '.join(missing)}; "
@@ -394,6 +397,7 @@ def cps2_grouped_sheet(
     scale: int,
     coverage: str | None = None,
     variant_name: str = CPS2_VARIANT_SHEET,
+    family_label: str = "CPS-2",
 ):
     from .layout import HIGHLIGHT, Cell, Panel, Sheet
 
@@ -412,13 +416,13 @@ def cps2_grouped_sheet(
                 cols,
                 16,
                 16,
-                title=f"{game_label}: {len(pattern_records)} observed CPS-2 object patterns",
+                title=f"{game_label}: {len(pattern_records)} observed {family_label} object patterns",
                 row_labels=[f"{row * cols:04X}" for row in range(rows)],
                 variable_cells=True,
             )
         ],
         legend=[
-            "One cell = one distinct multi-tile object pattern observed in CPS-2 object RAM "
+            f"One cell = one distinct multi-tile object pattern observed in {family_label} object RAM "
             "(pattern index = row + column, hex).",
             "Colour = most frequent observed palette; grey + RED frame = unknown colour "
             f"({unknown}). Variants: {variant_name}.",
@@ -434,6 +438,7 @@ def cps2_variant_sheet(
     game_label: str,
     scale: int,
     grouped_name: str = "sheet_sprites_grouped.png",
+    family_label: str = "CPS-2",
 ):
     """Standard variants layout: one row per pattern (label = its index in the grouped sheet),
     first cell (*) = version shown in the grouped sheet, captions cN PM."""
@@ -466,7 +471,7 @@ def cps2_variant_sheet(
                 vcols,
                 16,
                 16,
-                title=f"{game_label}: observed CPS-2 palette variants per object pattern",
+                title=f"{game_label}: observed {family_label} palette variants per object pattern",
                 row_labels=labels,
                 variable_cells=True,
                 hide_empty=True,
@@ -1616,6 +1621,17 @@ def cmd_cps2(args) -> None:
         LEVEL_NAMES[int(number)] = name.strip()
     sessions = load_cps2_sessions(args.sessions)
     session = sessions[0]
+    cps1 = session.manifest.get("family") == "cps1"
+    if cps1:
+        # CPS-1: same graphics and sheets, the sprite list item and the game's CPS-B / bank mapper (capcom_cps1)
+        from .boards import capcom_cps1
+
+        board = capcom_cps1.board_for_session(session)
+        if not board.config.supported:
+            raise SystemExit(tr("{set}: CPS-1 bootleg or hack that MAME draws with special corrections; not supported "
+                                "yet").format(set=session.manifest.get("setname")))
+    family_label = "CPS-1" if cps1 else "CPS-2"
+    report_name = "cps1_report.json" if cps1 else "cps2_report.json"
     graphics = session.region(board.GFX_REGION)
     decoded = gfx.decode(graphics, board.SPRITE_LAYOUT)
     nonempty = np.any(decoded != board.TRANSPARENT, axis=(1, 2))
@@ -1644,12 +1660,16 @@ def cmd_cps2(args) -> None:
         LEVEL_NAMES.setdefault(ATTRACT_LEVEL_NUMBER, "attract")
     session_records = []
     for current, palette_map, levels in zip(sessions, palette_maps, level_maps):
-        object_rams = [current.share_frames(tag) for tag in board.OBJECT_RAM_SHARES]
-        output_frames = current.share_frames(":output") if current.has_share(":output") else None
-        try:
-            bank_watch = current.watch(*board.OBJECT_RAM_BANK_WATCH)
-        except KeyError:
-            bank_watch = None
+        if cps1:
+            object_rams = [current.item_frames(capcom_cps1.SPRITE_LIST_ITEM)]
+            output_frames = bank_watch = None
+        else:
+            object_rams = [current.share_frames(tag) for tag in board.OBJECT_RAM_SHARES]
+            output_frames = current.share_frames(":output") if current.has_share(":output") else None
+            try:
+                bank_watch = current.watch(*board.OBJECT_RAM_BANK_WATCH)
+            except KeyError:
+                bank_watch = None
         available_frames = [current.nframes, *(len(ram) for ram in object_rams)]
         if output_frames is not None:
             available_frames.append(len(output_frames))
@@ -1690,9 +1710,10 @@ def cmd_cps2(args) -> None:
                 ram_frames = object_rams[bank_index]
                 if not share_has_frame(ram_frames, frame_index):
                     continue
-                sprites = board.iter_sprite_objects(
-                    ram_frames[frame_index],
-                    output_registers,
+                sprites = (
+                    board.iter_sprite_objects(ram_frames[frame_index])
+                    if cps1
+                    else board.iter_sprite_objects(ram_frames[frame_index], output_registers)
                 )
                 for sprite in sprites:
                     codes = tuple(code % len(decoded) for code in sprite.tile_codes)
@@ -1932,14 +1953,16 @@ def cmd_cps2(args) -> None:
             else:
                 grouped_name, variant_name, title = "sheet_sprites_grouped.png", CPS2_VARIANT_SHEET, game_label
             written = save_sheet_pages(
-                cps2_grouped_sheet(records, cols, title, args.scale, coverage, Path(variant_name).name),
+                cps2_grouped_sheet(records, cols, title, args.scale, coverage, Path(variant_name).name,
+                                   family_label),
                 output,
                 grouped_name,
             )
             grouped_sheets.extend(written)
             sheet_files.extend(written)
             files = list(written)
-            variant_sheet = cps2_variant_sheet(records, cols, title, args.scale, Path(grouped_name).name)
+            variant_sheet = cps2_variant_sheet(records, cols, title, args.scale, Path(grouped_name).name,
+                                               family_label)
             if variant_sheet is not None:
                 written = save_sheet_pages(variant_sheet, output, variant_name)
                 variant_sheets.extend(written)
@@ -1962,7 +1985,7 @@ def cmd_cps2(args) -> None:
             scroll2=decoded,
             scroll3=gfx.decode(graphics, board.SCROLL3_LAYOUT),
         )
-        usage = cps2_tilemaps.collect_tilemap_usage(sessions, palette_maps, tile_graphics, level_maps)
+        usage = cps2_tilemaps.collect_tilemap_usage(sessions, palette_maps, tile_graphics, level_maps, board)
         tilemap_report = {
             "status": "sampled",
             "samples": usage.samples,
@@ -1989,7 +2012,8 @@ def cmd_cps2(args) -> None:
             files = []
             for label, title, selected in parts:
                 main_sheet, layer_variants, stats = cps2_tilemaps.build_layer_sheets(
-                    tile_graphics, layer, usage.counts[layer], palettes, title, args.scale, stable_palettes, selected
+                    tile_graphics, layer, usage.counts[layer], palettes, title, args.scale, stable_palettes, selected,
+                    board,
                 )
                 folder = f"{label}/" if label else ""
                 if label:
@@ -2028,6 +2052,20 @@ def cmd_cps2(args) -> None:
                 scene_validation[current.path.name] = {"status": "unavailable", "reason": "no_gfxram_samples"}
                 continue
             validation_dir = output / f"validation_{current.path.name}"
+            if cps1:
+                result = capcom_cps1.validate_session(current)
+                validation_dir.mkdir(parents=True, exist_ok=True)
+                (validation_dir / "cps1_validation.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+                pixels = result["screen_pixels"]
+                scene_validation[current.path.name] = {
+                    "status": result["status"],
+                    "screenshots_validated": result["screenshots_validated"],
+                    "exact_rgb_matches": result["exact_rgb_matches"],
+                    "screen_pixels": pixels,
+                    "match_pct": round(100 * result["exact_rgb_matches"] / pixels, 4) if pixels else 0.0,
+                    "report": str(validation_dir / "cps1_validation.json"),
+                }
+                continue
             try:
                 result = run_cps2_layer_validation(
                     current,
@@ -2081,9 +2119,12 @@ def cmd_cps2(args) -> None:
         "observed_object_visual_variants": sum(
             len(record["variants"]) for record in pattern_records
         ),
-        "object_ram_word_endianness": "big",
-        "object_ram_banks": list(board.OBJECT_RAM_SHARES),
-        "object_ram_bank_watch": [f"0x{address:06X}" for address in board.OBJECT_RAM_BANK_WATCH],
+        **({"family": "cps1", "sprite_list_item": capcom_cps1.SPRITE_LIST_ITEM,
+            "cps1_config": board.config.setname} if cps1 else {
+            "object_ram_word_endianness": "big",
+            "object_ram_banks": list(board.OBJECT_RAM_SHARES),
+            "object_ram_bank_watch": [f"0x{address:06X}" for address in board.OBJECT_RAM_BANK_WATCH],
+        }),
         "grouped_sheets": grouped_sheets,
         "variant_sheets": variant_sheets,
         "tilemap_sheets": tilemap_sheets,
@@ -2105,7 +2146,7 @@ def cmd_cps2(args) -> None:
         ),
     }
     save_cps2_palette_origins(output / CPS2_PALETTE_ORIGINS, palette_origins)
-    (output / "cps2_report.json").write_text(
+    (output / report_name).write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
@@ -2115,11 +2156,11 @@ def cmd_cps2(args) -> None:
         output,
         session,
         # ROM pages are diagnostic (raw ROM, shared with the scroll layers): they stay in the work folder only
-        grouped_sheets + variant_sheets + tilemap_sheets + ["cps2_report.json"],
+        grouped_sheets + variant_sheets + tilemap_sheets + [report_name],
         cps2_publish_dir(args, session),
     )
-    print(tr("CPS-2: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated").format(
-        tiles=report['observed_nonempty_elements'], patterns=report['observed_object_patterns'], sheets=len(sheet_files)))
+    print(tr("{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated").format(
+        family=family_label, tiles=report['observed_nonempty_elements'], patterns=report['observed_object_patterns'], sheets=len(sheet_files)))
     print(tr("output in {folder}").format(folder=output))
     if published_sheets is not None and (grouped_sheets or variant_sheets):
         print(tr("grouped and variant sheets copied to {folder}").format(folder=published_sheets))
@@ -2387,6 +2428,22 @@ def cmd_megadrive_validate(args) -> None:
         for item in report["worst"]:
             print(f"  frame {item['frame']}: {item['match']:.4%}")
         (session.path / "megadrive_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+
+def cmd_cps1_validate(args) -> None:
+    from .boards.capcom_cps1 import validate_session
+
+    for path in args.sessions:
+        session = Session.load(path)
+        report = validate_session(session, args.limit, args.mismatches)
+        share = report["exact_rgb_matches"] / report["screen_pixels"] if report["screen_pixels"] else 0.0
+        print(tr("{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without the "
+                 "captured state)").format(session=session.path.name, share=f"{share:.4%}",
+                                           shots=report["screenshots_validated"], exact=report["exact_screenshots"],
+                                           missing=report["screenshots_skipped_without_state"]))
+        for item in report["worst"]:
+            print(f"  frame {item['frame']}: {item['match']:.4%}")
+        (session.path / "cps1_validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
 def cmd_animations(args) -> None:
@@ -2790,6 +2847,11 @@ def main(argv: list[str] | None = None) -> None:
     mdv.add_argument("--limit", type=int, help="at most N screenshots per session")
     mdv.add_argument("--mismatches", help="folder for side-by-side images of the screenshots that differ")
     mdv.set_defaults(func=cmd_megadrive_validate)
+    c1v = sub.add_parser("cps1-validate", help="CPS-1: render the captured frames and compare with the screenshots")
+    c1v.add_argument("sessions", nargs="+")
+    c1v.add_argument("--limit", type=int, help="at most N screenshots per session")
+    c1v.add_argument("--mismatches", help="folder for side-by-side images of the screenshots that differ")
+    c1v.set_defaults(func=cmd_cps1_validate)
     pack = sub.add_parser("pack-session", help="compress captured sessions (format v2, verified, raw files removed)")
     pack.add_argument("sessions", nargs="+")
     pack.set_defaults(func=cmd_pack_session)

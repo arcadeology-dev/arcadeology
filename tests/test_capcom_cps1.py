@@ -1,0 +1,141 @@
+import environment  # noqa: F401  (Italian texts, fixture game profiles: see tests/environment.py)
+
+import json
+import unittest
+
+import numpy as np
+
+from pysg.boards import capcom_cps1 as cps1
+from pysg.boards import capcom_cps2 as cps2
+
+
+def ffight():
+    return cps1.game_config("ffight")
+
+
+def sprite_list(*entries, end=True):
+    words = []
+    for x, y, code, attr in entries:
+        words += [x, y, code, attr]
+    if end:
+        words += [0, 0, 0, 0xFF00]
+    words += [0] * (cps1.OBJECT_SIZE // 2 - len(words))
+    return np.array(words, dtype="<u2").view(np.uint8)
+
+
+def blank_graphics(tiles=0x8000):
+    empty16 = np.full((tiles, 16, 16), cps1.TRANSPARENT, dtype=np.uint8)
+    return cps2.Cps2TileGraphics(
+        scroll1=np.full((tiles * 2, 8, 8), cps1.TRANSPARENT, dtype=np.uint8),
+        scroll1_right=np.full((tiles * 2, 8, 8), cps1.TRANSPARENT, dtype=np.uint8),
+        scroll2=empty16,
+        scroll3=np.full((tiles // 4, 32, 32), cps1.TRANSPARENT, dtype=np.uint8),
+    )
+
+
+class Cps1ConfigTest(unittest.TestCase):
+    def test_every_game_names_a_known_board_and_mapper(self):
+        data = json.loads(cps1.config_file().read_text(encoding="utf-8"))
+        self.assertIn("ffight", data["games"])
+        for game in data["games"].values():
+            self.assertIn(game["board"], data["boards"])
+            self.assertIn(game["mapper"], data["mappers"])
+
+    def test_final_fight_uses_cps_b_04_and_the_s224b_mapper(self):
+        config = ffight()
+        self.assertEqual(config.layer_control, 0x2E)
+        self.assertEqual(config.priority, (0x26, 0x30, 0x28, 0x32))
+        self.assertEqual(config.palette_control, 0x2A)
+        self.assertEqual(config.layer_enable[:3], (0x02, 0x04, 0x08))
+        self.assertTrue(config.supported)
+
+    def test_a_clone_without_its_own_entry_takes_the_parent_configuration(self):
+        self.assertEqual(cps1.game_config("no_such_clone", "ffight").setname, "ffight")
+        with self.assertRaises(KeyError):
+            cps1.game_config("no_such_game")
+
+    def test_bank_mapper_keeps_each_layer_inside_its_ranges(self):
+        config = ffight()
+        # S224B: sprites 0x0000-0x43FF (codes shifted by 1), scroll1 0x4400-0x4BFF, scroll2 0x6000-0x7FFF (shift 1)
+        self.assertEqual(cps1.map_code(config, "sprites", 0x1000), 0x1000)
+        self.assertEqual(cps1.map_code(config, "sprites", 0x2200), -1)
+        self.assertEqual(cps1.map_code(config, "scroll1", 0x4400), 0x4400)
+        self.assertEqual(cps1.map_code(config, "scroll1", 0x4000), -1)
+        self.assertEqual(cps1.map_code(config, "scroll2", 0x3000), 0x3000)
+        self.assertEqual(cps1.map_code(config, "scroll2", 0x1000), -1)
+        table = cps1.code_table(config, "scroll2")
+        self.assertEqual(int(table[0x3000]), 0x3000)
+        self.assertEqual(int(table[0x1000]), -1)
+
+
+class Cps1SpriteTest(unittest.TestCase):
+    def test_sprite_list_stops_at_the_end_marker(self):
+        sprites = cps1.sprite_list(sprite_list((100, 50, 7, 3), (200, 60, 8, 4)))
+        self.assertEqual([(s.x, s.y, s.code, s.attr) for s in sprites], [(100, 50, 7, 3), (200, 60, 8, 4)])
+
+    def test_blocks_wrap_the_code_inside_its_16_column_row_and_flip(self):
+        sprite = cps1.Cps1Sprite(0, 64 + 10, 16 + 20, 0x10E, 0x0100)       # 2x1 block, codes 0x10E, 0x10F
+        self.assertEqual(cps1.sprite_tiles(sprite, 0x10E), [(0x10E, 10, 20), (0x10F, 26, 20)])
+        wrapped = cps1.Cps1Sprite(0, 64, 16, 0x10F, 0x0100)              # 0x10F + 1 wraps to 0x100
+        self.assertEqual([tile for tile, _, _ in cps1.sprite_tiles(wrapped, 0x10F)], [0x10F, 0x100])
+        flipped = cps1.Cps1Sprite(0, 64, 16, 0x10E, 0x0120)              # x flip: the right tile comes first
+        self.assertEqual([tile for tile, _, _ in cps1.sprite_tiles(flipped, 0x10E)], [0x10F, 0x10E])
+
+    def test_first_entry_is_drawn_on_top(self):
+        graphics = blank_graphics()
+        graphics.scroll2[1][:] = 1
+        graphics.scroll2[2][:] = 2
+        objects = sprite_list((64, 16, 1, 0), (64 + 8, 16, 2, 0))
+        pens, _, owner = cps1.sprite_pens(graphics, ffight(), objects, 64, 32)
+        self.assertEqual(int(pens[0, 10]), 1)
+        self.assertEqual(int(owner[0, 10]), 0)
+        self.assertEqual(int(pens[0, 20]), 2)
+
+
+class Cps1RenderTest(unittest.TestCase):
+    def test_high_pens_of_the_layer_below_cover_the_sprites(self):
+        config = ffight()
+        graphics = blank_graphics()
+        graphics.scroll2[1][:] = 5                           # sprite tile 1, pen 5
+        tile = 0x6000 >> 1                                   # first scroll2 tile allowed by S224B
+        graphics.scroll2[tile][:, :8] = 3                    # left half pen 3, right half pen 4
+        graphics.scroll2[tile][:, 8:] = 4
+        gfxram = np.zeros(cps2.GFXRAM_SIZE, dtype=np.uint8)
+        words = gfxram.view(">u2")
+        scroll2_base = 0x4000
+        words[scroll2_base // 2:scroll2_base // 2 + 0x2000:2] = tile        # every scroll2 tile, group 0
+        regs_a = np.zeros(0x40, dtype=np.uint8)
+        a = regs_a.view(">u2")
+        a[2] = scroll2_base >> 8                             # scroll2 base
+        a[0x10 // 2] = 0                                     # scroll x
+        a[0x22 // 2] = 0x0E                                  # video control: scroll2 and scroll3 on
+        regs_b = np.zeros(0x40, dtype=np.uint8)
+        b = regs_b.view(">u2")
+        # order: scroll2 (2) below, then sprites (0), then scroll1 and scroll3 (disabled)
+        b[config.layer_control // 2] = (2 << 6) | (0 << 8) | (1 << 10) | (3 << 12) | config.layer_enable[1]
+        b[config.priority[0] // 2] = 1 << 4                  # group 0: pen 4 is "high"
+        palette = np.arange(0xC00, dtype=np.uint32)
+        objects = sprite_list((64, 16, 1, 0))
+        screen = cps1.render_frame(graphics, config, gfxram, regs_a, regs_b, objects, palette, 32, 16)
+        self.assertEqual(int(screen[0, 0]) & 0xFFF, 5)        # sprite over pen 3
+        self.assertEqual(int(screen[0, 12]) & 0xFFF, 0x400 + 4)   # pen 4 (high) covers the sprite
+
+
+class Cps1BoardTest(unittest.TestCase):
+    def test_out_of_range_tilemap_codes_are_beyond_every_decoded_set(self):
+        board = cps1.Cps1Board(ffight())
+        gfxram = np.zeros(cps2.GFXRAM_SIZE, dtype=np.uint8)
+        regs = np.zeros(0x40, dtype=np.uint8)
+        view = board.tilemap_view(gfxram, regs, 2, 16, 16)    # code 0 is outside scroll2's range in S224B
+        self.assertTrue(np.all(view.code == board.OUT_OF_RANGE))
+
+    def test_sprite_descriptors_carry_mapped_rom_tiles(self):
+        board = cps1.Cps1Board(ffight())
+        sprites = board.iter_sprite_objects(sprite_list((80, 40, 0x10E, 0x0105)))
+        self.assertEqual(len(sprites), 1)
+        self.assertEqual(sprites[0].tile_codes, (0x10E, 0x10F))
+        self.assertEqual((sprites[0].width, sprites[0].height, sprites[0].color_group), (2, 1, 5))
+
+
+if __name__ == "__main__":
+    unittest.main()

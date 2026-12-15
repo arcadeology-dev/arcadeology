@@ -74,6 +74,21 @@ local FAMILIES = {
     screen = ":screen",
     watch = { { ":maincpu", 0x8040e0, 0x8040e1 } },   -- object RAM bank selector
   },
+  -- Capcom CPS-1 (cps1.cpp): the sprite list lives in the graphics RAM and is copied by the driver at every vblank
+  -- (m_buffered_obj, the list drawn in the next frame); the palette is copied from the graphics RAM only when the
+  -- game writes the palette base register, so the palette device is dumped like CPS-2 (its m_save_pen save item
+  -- is only filled when a state is saved).
+  cps1 = {
+    source = "cps1%.cpp$",
+    shares = { ":cps_b_regs" },
+    sampled_shares = { ":gfxram", ":cps_a_regs" },
+    items = {
+      -- 2 KB per frame: with SG_SHARE_EVERY saved only every N frames, like the CPS-2 object RAM
+      { tag = "buffered_obj", device = ":", name = "0/m_buffered_obj", sparse = true },
+    },
+    palette = ":palette",
+    screen = ":screen",
+  },
   -- SNK Neo Geo: sprite VRAM and palette RAM are device save state items, not memory shares. The palette device
   -- is not dumped (16384 pens per frame would be slow): Python converts the palette RAM itself.
   neogeo = {

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .boards import capcom_cps2 as board
+from .boards import capcom_cps2 as cps2_board
 from .layout import HIGHLIGHT, Cell, Panel, Sheet, gray_pens, tile_image
 
 BLOCK_CODES = 256
@@ -40,13 +40,13 @@ class TilemapUsage:
     levels: dict[int, dict[int, int]] | None = None
 
 
-def element_index(layer: int, code: int, gfx_set: int) -> int:
+def element_index(layer: int, code: int, gfx_set: int, board=cps2_board) -> int:
     """Sheet element for a tile: code relative to the layer's ROM offset (scroll1: two halves per code)."""
     relative = code - board.TILEMAP_CODE_OFFSET[layer]
     return relative * 2 + gfx_set if layer == 1 else relative
 
 
-def element_pixels(graphics: board.Cps2TileGraphics, layer: int, element: int) -> np.ndarray:
+def element_pixels(graphics: cps2_board.Cps2TileGraphics, layer: int, element: int, board=cps2_board) -> np.ndarray:
     sets = board.tilemap_decoded_sets(graphics, layer)
     if layer == 1:
         code, gfx_set = divmod(element, 2)
@@ -55,7 +55,7 @@ def element_pixels(graphics: board.Cps2TileGraphics, layer: int, element: int) -
     return sets[gfx_set][code + board.TILEMAP_CODE_OFFSET[layer]]
 
 
-def element_count(graphics: board.Cps2TileGraphics, layer: int) -> int:
+def element_count(graphics: cps2_board.Cps2TileGraphics, layer: int, board=cps2_board) -> int:
     sets = board.tilemap_decoded_sets(graphics, layer)
     codes = len(sets[0]) - board.TILEMAP_CODE_OFFSET[layer]
     codes = min(codes, 0x4000 if layer == 3 else 0x10000)
@@ -68,7 +68,7 @@ def session_has_tilemap_samples(session) -> bool:
 
 
 def collect_tilemap_usage(
-    sessions, palette_maps, graphics: board.Cps2TileGraphics, level_maps=None
+    sessions, palette_maps, graphics: cps2_board.Cps2TileGraphics, level_maps=None, board=cps2_board
 ) -> TilemapUsage:
     """Count, per sample, every non-empty tile visible in each enabled scroll layer.
 
@@ -117,7 +117,7 @@ def collect_tilemap_usage(
                     flags = nonempty[layer][gfx_set]
                     if code >= len(flags) or not flags[code]:
                         continue
-                    element = element_index(layer, code, gfx_set)
+                    element = element_index(layer, code, gfx_set, board)
                     counts[layer][(element, group, palette_id)] += 1
                     if level is not None and level < levels[layer].get(element, level + 1):
                         levels[layer][element] = level
@@ -125,7 +125,7 @@ def collect_tilemap_usage(
 
 
 def build_layer_sheets(
-    graphics: board.Cps2TileGraphics,
+    graphics: cps2_board.Cps2TileGraphics,
     layer: int,
     usage: Counter,
     palettes: np.ndarray,
@@ -133,6 +133,7 @@ def build_layer_sheets(
     scale: int,
     stable_palettes: set[int] | None = None,
     selected: set[int] | None = None,
+    board=cps2_board,
 ):
     """Return (main sheet, variants sheet or None, stats) for one scroll layer, or (None, None, stats).
 
@@ -150,7 +151,7 @@ def build_layer_sheets(
     def image(element: int, group: int, palette_id: int) -> np.ndarray:
         base = (color_base + group) * board.COLOR_GRANULARITY
         pens = palettes[palette_id][base:base + board.COLOR_GRANULARITY]
-        return tile_image(element_pixels(graphics, layer, element), pens, board.TRANSPARENT)
+        return tile_image(element_pixels(graphics, layer, element, board), pens, board.TRANSPARENT)
 
     def all_black(picture: np.ndarray) -> bool:
         opaque = (picture >> 24) != 0
@@ -179,7 +180,7 @@ def build_layer_sheets(
 
     shown_elements = set(variants) if selected is None else set(variants) & selected
     stats = {
-        "elements_addressable": element_count(graphics, layer),
+        "elements_addressable": element_count(graphics, layer, board),
         "elements_observed": len(shown_elements),
         "elements_with_variants": sum(len(variants[element]) > 1 for element in shown_elements),
         "elements_seen_only_with_transient_palettes": only_transient,
@@ -198,7 +199,7 @@ def build_layer_sheets(
             code = row_start // 2 if layer == 1 else row_start
             labels.append(f"{code:04X}")
             for element in range(row_start, row_start + cols):
-                pixels = element_pixels(graphics, layer, element)
+                pixels = element_pixels(graphics, layer, element, board)
                 if not np.any(pixels != board.TRANSPARENT):
                     cells.append(Cell(None))
                     continue

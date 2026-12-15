@@ -15,8 +15,8 @@ from pathlib import Path
 from . import game_data
 from .i18n import tr
 
-GRAPHICS = {"cps2", "neogeo", "megadrive", "m4", "bublbobl", "konami88"}
-FAMILY_GRAPHICS = {"cps2", "neogeo", "megadrive"}
+GRAPHICS = {"cps1", "cps2", "neogeo", "megadrive", "m4", "bublbobl", "konami88"}
+FAMILY_GRAPHICS = {"cps1", "cps2", "neogeo", "megadrive"}
 COMMUNITY_FILES = {game_data.PROFILE_FILE, game_data.CHEATS_DATA_FILE, game_data.SOUND_JSON_FILE,
                    game_data.TRACKS_FILE, game_data.NOTES_FILE}
 LOCAL_ONLY_FILES = {game_data.CHEATS_FILE, game_data.SOUND_PS1_FILE}

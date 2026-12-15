@@ -26,6 +26,7 @@ STOP_GRACE_SECONDS = 30.0         # after a stop request, time for MAME to exit 
 NEOGEO_VRAM_BYTES = 70_000        # VRAM of one frame
 MEGADRIVE_VRAM_BYTES = 66_000     # VRAM of one frame (64 KB + CRAM, VSRAM, registers)
 CPS2_OBJECT_RAM_BYTES = 16_384    # both object RAM banks
+CPS1_SPRITE_LIST_BYTES = 2_048    # the buffered sprite list
 CPS2_GFXRAM_BYTES = 196_608       # one :gfxram sample (capture_sampling.every)
 PER_FRAME_BYTES = 1_000
 OTHER_FRAME_BYTES = 8_000         # single-board games (gng, bublbobl, 88games): small shares at every frame
@@ -79,8 +80,9 @@ def capture_bytes(profile: dict | None, frames: int, share_every: int | None = N
         per_frame = NEOGEO_VRAM_BYTES / every + PER_FRAME_BYTES
     elif graphics == "megadrive":
         per_frame = MEGADRIVE_VRAM_BYTES / every + PER_FRAME_BYTES
-    elif graphics == "cps2":
-        per_frame = (CPS2_OBJECT_RAM_BYTES / every + CPS2_GFXRAM_BYTES / max(1, int(sampling.get("every") or 60))
+    elif graphics in ("cps2", "cps1"):
+        objects = CPS1_SPRITE_LIST_BYTES if graphics == "cps1" else CPS2_OBJECT_RAM_BYTES
+        per_frame = (objects / every + CPS2_GFXRAM_BYTES / max(1, int(sampling.get("every") or 60))
                      + PER_FRAME_BYTES)
     else:
         per_frame = OTHER_FRAME_BYTES

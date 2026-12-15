@@ -1,0 +1,406 @@
+"""Capcom CPS-1 video decoding, derived from MAME 0.282 cps1_v.cpp (BSD-3-Clause, Paul Leaman).
+
+The CPS-1 shares the CPS-2 graphics: the same tile layouts, the same three scroll maps in the graphics RAM, the same
+12-bit colours with brightness (MAME's palette device gives them ready). What changes:
+
+- the sprite list is in the graphics RAM, and the driver copies it at every vblank (`m_buffered_obj`, a save item
+  the capture plugin reads at every frame): entries of 4 words x, y, code, attribute, the first one on top, the
+  table ends at an attribute 0xFFxx;
+- every game has its CPS-B board (which registers hold the layer control, the four priority masks and the palette
+  control, which bits enable each layer) and its graphics ROM bank mapper (which tile codes each layer may use, out of
+  range = transparent tile): families/cps1_games.json, generated from MAME by tools/make_cps1_configs.py;
+- layer order: four 2-bit fields of the layer control (0 = sprites); the pens of the layer just below the sprites
+  whose bit is set in the priority mask of their tile group are drawn over the sprites;
+- background pen 0xBFF.
+
+Validated pixel-perfect on Final Fight (ffight): the screenshot of frame N shows the sprite list, graphics RAM and
+CPS-A / CPS-B registers of the end of frame N - 1 and the palette of frame N.
+Not handled yet: the star field (Forgotten Worlds, Strider...), flip screen, the bootleg corrections (`kludge`).
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from . import capcom_cps2 as cps2
+
+CONFIG_FILE = "cps1_games.json"
+SCREEN_ORIGIN_X = cps2.SCREEN_ORIGIN_X
+SCREEN_ORIGIN_Y = cps2.SCREEN_ORIGIN_Y
+TRANSPARENT = cps2.TRANSPARENT
+BACKGROUND_PEN = 0xBFF
+OBJECT_SIZE = 0x800
+SPRITE_LIST_ITEM = "buffered_obj"
+SESSION_ITEMS = (SPRITE_LIST_ITEM,)
+# State of the end of frame N - 1 is on the screenshot of frame N; the palette is the one of frame N.
+STATE_LAG_FRAMES = 1
+PALETTE_LAG_FRAMES = 0
+GFX_SHIFT = {"sprites": 1, "scroll1": 0, "scroll2": 1, "scroll3": 3}
+LAYER_GFX = {1: "scroll1", 2: "scroll2", 3: "scroll3"}
+
+
+@dataclass(frozen=True)
+class Cps1Config:
+    """CPS-B registers (byte offsets) and graphics ROM mapper of one game."""
+
+    setname: str
+    layer_control: int
+    priority: tuple[int, int, int, int]
+    palette_control: int
+    layer_enable: tuple[int, int, int, int, int]
+    bank_sizes: tuple[int, int, int, int]
+    ranges: tuple[tuple[frozenset, int, int, int], ...]
+    kludge: int
+
+    @property
+    def supported(self) -> bool:
+        return self.kludge == 0
+
+
+def config_file() -> Path:
+    from ..paths import APP_DIR
+
+    return APP_DIR / "families" / CONFIG_FILE
+
+
+@lru_cache(maxsize=None)
+def _configs(path: str) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def game_config(setname: str, parent: str | None = None, path: Path | None = None) -> Cps1Config:
+    data = _configs(str(path or config_file()))
+    name = setname if setname in data["games"] else parent
+    if not name or name not in data["games"]:
+        raise KeyError(f"No CPS-1 configuration for {setname}")
+    game = data["games"][name]
+    board = data["boards"][game["board"]]
+    mapper = data["mappers"][game["mapper"]]
+    return Cps1Config(
+        setname=name,
+        layer_control=board["layer_control"],
+        priority=tuple(board["priority"]),
+        palette_control=board["palette_control"],
+        layer_enable=tuple(board["layer_enable"]),
+        bank_sizes=tuple(mapper["bank_sizes"]),
+        ranges=tuple((frozenset(r["types"]), r["start"], r["end"], r["bank"]) for r in mapper["ranges"]),
+        kludge=game["kludge"],
+    )
+
+
+def map_codes(config: Cps1Config, kind: str, codes) -> np.ndarray:
+    """MAME's gfxrom_bank_mapper: the ROM tile of each code of a layer, -1 when the code is out of the layer's
+    ranges (drawn as a transparent tile)."""
+    shift = GFX_SHIFT[kind]
+    shifted = np.asarray(codes, dtype=np.int64) << shift
+    result = np.full(shifted.shape, -1, dtype=np.int64)
+    done = np.zeros(shifted.shape, dtype=bool)
+    for types, start, end, bank in config.ranges:
+        if kind not in types:
+            continue
+        inside = ~done & (shifted >= start) & (shifted <= end)   # the first range of the layer decides
+        if inside.any():
+            done |= inside
+            base = sum(config.bank_sizes[:bank])
+            size = config.bank_sizes[bank]
+            result[inside] = (base + (shifted[inside] & (size - 1))) >> shift
+    return result
+
+
+_CODE_CACHE: dict[tuple[str, str, int], int] = {}
+
+
+def map_code(config: Cps1Config, kind: str, code: int) -> int:
+    """map_codes for one code (cached: the sprite lists repeat the same codes frame after frame)."""
+    key = (config.setname, kind, code)
+    mapped = _CODE_CACHE.get(key)
+    if mapped is None:
+        mapped = _CODE_CACHE[key] = int(map_codes(config, kind, code))
+    return mapped
+
+
+@lru_cache(maxsize=None)
+def code_table(config: Cps1Config, kind: str) -> np.ndarray:
+    """map_codes of every 16-bit code of a layer, computed once per game: a lookup per pixel afterwards."""
+    return map_codes(config, kind, np.arange(0x10000, dtype=np.int64))
+
+
+@dataclass(frozen=True)
+class LayerPens:
+    pens: np.ndarray     # (h, w) uint8, 15 = transparent
+    color: np.ndarray    # (h, w) palette colour (16 pens each)
+    group: np.ndarray    # (h, w) tile group 0-3 (priority mask)
+
+
+def layer_pens(graphics: cps2.Cps2TileGraphics, config: Cps1Config, gfxram: np.ndarray, cps_a_regs: np.ndarray,
+               layer: int, width: int, height: int) -> LayerPens:
+    view = cps2.tilemap_view(gfxram, cps_a_regs, layer, width, height)
+    code = code_table(config, LAYER_GFX[layer])[view.code - cps2.TILEMAP_CODE_OFFSET[layer]]
+    pens = np.full((height, width), TRANSPARENT, dtype=np.uint8)
+    for gfx_set, decoded in enumerate(cps2.tilemap_decoded_sets(graphics, layer)):
+        valid = (code >= 0) & (code < len(decoded)) & (view.gfx_set == gfx_set)
+        if valid.any():
+            pens[valid] = decoded[code[valid], view.pixel_y[valid], view.pixel_x[valid]]
+    color = cps2.TILEMAP_COLOR_BASE[layer] + (view.attr & 0x1F).astype(np.int64)
+    group = ((view.attr >> 7) & 3).astype(np.int64)
+    return LayerPens(pens, color, group)
+
+
+@dataclass(frozen=True)
+class Cps1Sprite:
+    index: int
+    x: int
+    y: int
+    code: int       # before the bank mapper
+    attr: int
+
+
+def sprite_list(objects: np.ndarray) -> list[Cps1Sprite]:
+    """Entries of the buffered sprite list (save item: little-endian words) up to the end marker."""
+    words = np.asarray(objects, dtype=np.uint8).view("<u2").tolist()     # Python ints once
+    sprites = []
+    for index in range(len(words) // 4):
+        x, y, code, attr = words[index * 4:index * 4 + 4]
+        if attr & 0xFF00 == 0xFF00:
+            break
+        sprites.append(Cps1Sprite(index, x, y, code, attr))
+    return sprites
+
+
+def sprite_tiles(sprite: Cps1Sprite, code: int) -> list[tuple[int, int, int]]:
+    """(ROM tile, screen x, screen y) of every 16x16 tile of a sprite block (MAME cps1_render_sprites)."""
+    attr = sprite.attr
+    if not attr & 0xFF00:
+        return [(code, (sprite.x & 0x1FF) - SCREEN_ORIGIN_X, (sprite.y & 0x1FF) - SCREEN_ORIGIN_Y)]
+    nx, ny = ((attr >> 8) & 0x0F) + 1, ((attr >> 12) & 0x0F) + 1
+    flipx, flipy = bool(attr & 0x20), bool(attr & 0x40)
+    tiles = []
+    for nys in range(ny):
+        for nxs in range(nx):
+            column = nx - 1 - nxs if flipx else nxs
+            row = ny - 1 - nys if flipy else nys
+            tile = (code & ~0x0F) + ((code + column) & 0x0F) + 0x10 * row
+            tiles.append((tile, ((sprite.x + nxs * 16) & 0x1FF) - SCREEN_ORIGIN_X,
+                          ((sprite.y + nys * 16) & 0x1FF) - SCREEN_ORIGIN_Y))
+    return tiles
+
+
+def sprite_pens(graphics: cps2.Cps2TileGraphics, config: Cps1Config, objects: np.ndarray, width: int,
+                height: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Pen, palette colour and owning entry of the topmost opaque sprite pixel (the first entry wins, like MAME's
+    priority bitmap); pixels without sprites have pen 15 and entry -1."""
+    pens = np.full((height, width), TRANSPARENT, dtype=np.uint8)
+    color = np.zeros((height, width), dtype=np.int64)
+    owner = np.full((height, width), -1, dtype=np.int64)
+    tiles = graphics.scroll2   # the 16x16 layout of the sprites
+    for sprite in reversed(sprite_list(objects)):   # last entry first: earlier ones overwrite it
+        code = map_code(config, "sprites", sprite.code)
+        if code < 0:
+            continue
+        flipx, flipy = bool(sprite.attr & 0x20), bool(sprite.attr & 0x40)
+        for tile, sx, sy in sprite_tiles(sprite, code):
+            if tile >= len(tiles) or sx >= width or sy >= height or sx <= -16 or sy <= -16:
+                continue
+            image = tiles[tile]
+            if flipx:
+                image = image[:, ::-1]
+            if flipy:
+                image = image[::-1, :]
+            x0, y0 = max(sx, 0), max(sy, 0)
+            x1, y1 = min(sx + 16, width), min(sy + 16, height)
+            part = image[y0 - sy:y1 - sy, x0 - sx:x1 - sx]
+            opaque = part != TRANSPARENT
+            pens[y0:y1, x0:x1][opaque] = part[opaque]
+            color[y0:y1, x0:x1][opaque] = sprite.attr & 0x1F
+            owner[y0:y1, x0:x1][opaque] = sprite.index
+    return pens, color, owner
+
+
+def enabled_layers(config: Cps1Config, layer_control: int, video_control: int) -> dict[int, bool]:
+    return {
+        1: bool(layer_control & config.layer_enable[0]),
+        2: bool(layer_control & config.layer_enable[1] and video_control & 4),
+        3: bool(layer_control & config.layer_enable[2] and video_control & 8),
+    }
+
+
+def render_frame(graphics: cps2.Cps2TileGraphics, config: Cps1Config, gfxram: np.ndarray, cps_a_regs: np.ndarray,
+                 cps_b_regs: np.ndarray, objects: np.ndarray, palette: np.ndarray, width: int = 384,
+                 height: int = 224) -> np.ndarray:
+    """The visible screen as ARGB (MAME 0.282 screen_update_cps1 without stars and flip screen)."""
+    regs_a = np.asarray(cps_a_regs, dtype=np.uint8).view(">u2")
+    regs_b = np.asarray(cps_b_regs, dtype=np.uint8).view(">u2")
+    layer_control = int(regs_b[config.layer_control // 2])
+    enabled = enabled_layers(config, layer_control, int(regs_a[0x22 // 2]))
+    masks = np.array([int(regs_b[offset // 2]) if offset >= 0 else 0 for offset in config.priority], dtype=np.int64)
+    out = np.full((height, width), int(palette[BACKGROUND_PEN]) | 0xFF000000, dtype=np.uint32)
+    layers = {layer: layer_pens(graphics, config, gfxram, cps_a_regs, layer, width, height)
+              for layer in (1, 2, 3) if enabled[layer]}
+    order = [(layer_control >> shift) & 3 for shift in (6, 8, 10, 12)]
+    for position, layer in enumerate(order):
+        if layer == 0:
+            pens, color, _ = sprite_pens(graphics, config, objects, width, height)
+            visible = pens != TRANSPARENT
+            below = order[position - 1] if position > 0 else 0
+            if below in layers:      # the "high" pens of the layer just below cover the sprites
+                under = layers[below]
+                visible &= ((masks[under.group] >> under.pens.astype(np.int64)) & 1) == 0
+            out[visible] = palette[(color * 16 + pens)[visible]] | 0xFF000000
+        elif layer in layers:
+            current = layers[layer]
+            opaque = current.pens != TRANSPARENT
+            out[opaque] = palette[(current.color * 16 + current.pens)[opaque]] | 0xFF000000
+    return out
+
+
+class Cps1SessionFrames:
+    """CPS-1 state of a captured session: sprite list and CPS-B registers per frame, graphics RAM and CPS-A
+    registers at the sampled frames, palette per frame."""
+
+    def __init__(self, session, config: Cps1Config | None = None):
+        self.session = session
+        manifest = session.manifest
+        self.config = config or game_config(manifest["setname"], manifest.get("parent"))
+        self.objects = session.item_frames(SPRITE_LIST_ITEM)
+        self.cps_b = session.share_frames(":cps_b_regs")
+        frames, self.gfxram = session.sampled_share_frames(":gfxram")
+        _, self.cps_a = session.sampled_share_frames(":cps_a_regs")
+        self.sample_index = {int(frame) - 1: index for index, frame in enumerate(frames)}
+
+    def has(self, index: int) -> bool:
+        """Frame index (0 = frame 1) whose whole state was saved."""
+        from ..session import share_has_frame
+
+        return index in self.sample_index and share_has_frame(self.objects, index)
+
+    def palette(self, index: int) -> np.ndarray:
+        return self.session.palettes[self.session.frames[index]["pal"]]
+
+    def render(self, index: int, palette_index: int | None = None) -> np.ndarray:
+        sample = self.sample_index[index]
+        screen = self.session.manifest["screen"]
+        return render_frame(self.graphics, self.config, self.gfxram[sample], self.cps_a[sample], self.cps_b[index],
+                            self.objects[index], self.palette(index if palette_index is None else palette_index),
+                            screen["width"], screen["height"])
+
+    @property
+    def graphics(self) -> cps2.Cps2TileGraphics:
+        if not hasattr(self, "_graphics"):
+            self._graphics = cps2.decode_tile_graphics(self.session.region(cps2.GFX_REGION))
+        return self._graphics
+
+
+def validate_session(session, limit: int | None = None, mismatch_dir=None) -> dict:
+    """Render the state of the frame before every screenshot and compare it pixel by pixel with MAME's screen."""
+    from ..i18n import tr
+    from ..progress import ProgressReporter
+
+    frames = Cps1SessionFrames(session)
+    shots = [index for index, entry in enumerate(session.frames) if entry.get("shot")]
+    progress = ProgressReporter(len(shots), tr("Validation {session}: screenshots").format(session=session.path.name))
+    checked = skipped = exact_shots = matched = total = 0
+    worst: list[tuple[float, int]] = []
+    for index in shots:
+        progress.advance()
+        state = index - STATE_LAG_FRAMES
+        if state < 0 or not frames.has(state):
+            skipped += 1
+            continue
+        if limit is not None and checked >= limit:
+            break
+        expected = np.asarray(session.screen(index), dtype=np.uint32) & 0xFFFFFF
+        rendered = frames.render(state, index - PALETTE_LAG_FRAMES) & 0xFFFFFF
+        same = rendered == expected.reshape(rendered.shape)
+        checked += 1
+        matched += int(same.sum())
+        total += same.size
+        ratio = float(same.mean())
+        if ratio == 1.0:
+            exact_shots += 1
+        else:
+            worst.append((ratio, index + 1))
+            if mismatch_dir is not None:
+                from PIL import Image
+
+                from .sega_megadrive import screenshot_rgb
+
+                folder = Path(mismatch_dir)
+                folder.mkdir(parents=True, exist_ok=True)
+                Image.fromarray(np.concatenate([screenshot_rgb(expected.reshape(rendered.shape)),
+                                                screenshot_rgb(rendered)], axis=1)).save(
+                    folder / f"mismatch_{index + 1:06d}.png")
+    worst.sort()
+    return {
+        "status": "validated" if checked else "no_comparable_screenshots",
+        "screenshots": len(shots),
+        "screenshots_validated": checked,
+        "screenshots_skipped_without_state": skipped,
+        "exact_screenshots": exact_shots,
+        "exact_rgb_matches": matched,
+        "screen_pixels": total,
+        "worst": [{"frame": frame, "match": round(ratio, 6)} for ratio, frame in worst[:10]],
+    }
+
+
+class Cps1Board:
+    """The CPS-2 decoder interface used by the shared CPS sheet pipeline (pysg cps2, cps2_tilemaps), for one CPS-1
+    game: same layouts and scroll maps, codes through the game's bank mapper, the game's CPS-B layer control."""
+
+    family = "cps1"
+    GFX_REGION = cps2.GFX_REGION
+    SPRITE_LAYOUT = cps2.SPRITE_LAYOUT
+    SCROLL1_LAYOUT = cps2.SCROLL1_LAYOUT
+    SCROLL1_RIGHT_LAYOUT = cps2.SCROLL1_RIGHT_LAYOUT
+    SCROLL3_LAYOUT = cps2.SCROLL3_LAYOUT
+    Cps2TileGraphics = cps2.Cps2TileGraphics
+    TRANSPARENT = cps2.TRANSPARENT
+    COLOR_GRANULARITY = cps2.COLOR_GRANULARITY
+    TILEMAP_LAYERS = cps2.TILEMAP_LAYERS
+    TILEMAP_TILE_SIZE = cps2.TILEMAP_TILE_SIZE
+    TILEMAP_COLOR_BASE = cps2.TILEMAP_COLOR_BASE
+    TILEMAP_CODE_OFFSET = {1: 0, 2: 0, 3: 0}     # codes are ROM tiles after the bank mapper
+    TILEMAP_LAG_FRAMES = STATE_LAG_FRAMES
+    SPRITE_LAG_FRAMES = STATE_LAG_FRAMES
+    OUT_OF_RANGE = 1 << 30                       # mapped code of out of range tiles: beyond every decoded set
+    tilemap_decoded_sets = staticmethod(cps2.tilemap_decoded_sets)
+
+    def __init__(self, config: Cps1Config):
+        self.config = config
+        self.LAYER_CONTROL_OFFSET = config.layer_control
+
+    def enabled_tilemap_layers(self, layer_control: int, video_control: int) -> dict[int, bool]:
+        return enabled_layers(self.config, layer_control, video_control)
+
+    def tilemap_view(self, gfxram, cps_a_regs, layer: int, width: int, height: int) -> cps2.Cps2TilemapView:
+        view = cps2.tilemap_view(gfxram, cps_a_regs, layer, width, height)
+        code = code_table(self.config, LAYER_GFX[layer])[view.code - cps2.TILEMAP_CODE_OFFSET[layer]]
+        code[code < 0] = self.OUT_OF_RANGE
+        return cps2.Cps2TilemapView(code, view.attr, view.gfx_set, view.pixel_x, view.pixel_y)
+
+    def iter_sprite_objects(self, objects) -> list[cps2.Cps2Sprite]:
+        """The sprite list as CPS-2 sprite descriptors (ROM tile codes, screen origin like CPS-2)."""
+        result = []
+        for sprite in sprite_list(objects):
+            if not (sprite.x or sprite.y or sprite.code or sprite.attr):
+                continue
+            code = map_code(self.config, "sprites", sprite.code)
+            if code < 0:
+                continue
+            attr = sprite.attr
+            width, height = (((attr >> 8) & 0x0F) + 1, ((attr >> 12) & 0x0F) + 1) if attr & 0xFF00 else (1, 1)
+            tiles = sprite_tiles(sprite, code)
+            # sprite_tiles lists the tiles by screen position; the descriptor keeps them in that order too
+            result.append(cps2.Cps2Sprite(
+                x=(sprite.x & 0x1FF), y=(sprite.y & 0x1FF), width=width, height=height, color_group=attr & 0x1F,
+                flip_x=bool(attr & 0x20), flip_y=bool(attr & 0x40), priority=0,
+                tile_codes=tuple(tile for tile, _, _ in tiles)))
+        return result
+
+
+def board_for_session(session) -> Cps1Board:
+    manifest = session.manifest
+    return Cps1Board(game_config(manifest["setname"], manifest.get("parent")))

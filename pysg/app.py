@@ -382,9 +382,11 @@ def choice_label(cheats: dict) -> str:
 def check_captured_session(manifest: dict, profile: dict | None) -> None:
     """Reject a capture that lacks the runtime data the profile's graphics pipeline needs."""
     graphics = (profile or {}).get("graphics")
-    if graphics in ("neogeo", "megadrive"):
+    if graphics in ("neogeo", "megadrive", "cps1"):
         if graphics == "neogeo":
             from .boards.snk_neogeo import SESSION_ITEMS
+        elif graphics == "cps1":
+            from .boards.capcom_cps1 import SESSION_ITEMS
         else:
             from .boards.sega_megadrive import SESSION_ITEMS
 
@@ -394,22 +396,26 @@ def check_captured_session(manifest: dict, profile: dict | None) -> None:
         if missing:
             raise RuntimeError(tr("The {family} capture is incomplete; missing: {items}").format(
                 family=GRAPHICS_LABELS[graphics], items=', '.join(sorted(missing))))
-        return
-    if graphics != "cps2":
-        return
-    from .boards.capcom_cps2 import OBJECT_RAM_SHARES
+        if graphics != "cps1":
+            return
+    elif graphics == "cps2":
+        from .boards.capcom_cps2 import OBJECT_RAM_SHARES
 
-    shares = manifest.get("frame_shares", [])
-    available = {share.get("tag") for share in shares if isinstance(share, dict)} if isinstance(shares, list) else set()
-    missing = set(OBJECT_RAM_SHARES) - available
-    if missing:
-        raise RuntimeError(tr("The CPS-2 capture is incomplete; missing object RAM shares: {shares}").format(
-            shares=', '.join(sorted(missing))))
+        shares = manifest.get("frame_shares", [])
+        available = ({share.get("tag") for share in shares if isinstance(share, dict)} if isinstance(shares, list)
+                     else set())
+        missing = set(OBJECT_RAM_SHARES) - available
+        if missing:
+            raise RuntimeError(tr("The CPS-2 capture is incomplete; missing object RAM shares: {shares}").format(
+                shares=', '.join(sorted(missing))))
+    else:
+        return
     if capture_sampling_args(profile):
         sampled = manifest.get("sampled_frame_shares", [])
         tags = {share.get("tag") for share in sampled if isinstance(share, dict)} if isinstance(sampled, list) else set()
         if not {":gfxram", ":cps_a_regs"} <= tags:
-            raise RuntimeError(tr("The CPS-2 capture lacks the :gfxram/:cps_a_regs samples the profile requires"))
+            raise RuntimeError(tr("The {family} capture lacks the :gfxram/:cps_a_regs samples the profile requires")
+                               .format(family=GRAPHICS_LABELS[graphics]))
 
 
 def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
@@ -429,7 +435,7 @@ def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path)
     return arguments
 
 
-GRAPHICS_LABELS = {"cps2": "CPS-2", "neogeo": "Neo Geo", "megadrive": "Mega Drive"}
+GRAPHICS_LABELS = {"cps1": "CPS-1", "cps2": "CPS-2", "neogeo": "Neo Geo", "megadrive": "Mega Drive"}
 SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
 # N_: translated where shown (tr(...)), after the language has been chosen
@@ -2905,8 +2911,9 @@ class MainWindow(QMainWindow):
                         raise ValueError(tr("For '88 Games select a single capture session."))
                     self._run_pysg(["88games", str(sessions[0]), "--out", str(output)], log, progress,
                                    process_tree_changed)
-                elif profile["graphics"] == "cps2":
-                    # output = <root>\<set>\sprites: cps2 works in sprites\work\<batch> and publishes there
+                elif profile["graphics"] in ("cps2", "cps1"):
+                    # output = <root>\<set>\sprites: cps2 (also for CPS-1) works in sprites\work\<batch> and
+                    # publishes there
                     self._run_pysg(cps2_extraction_args(profile, sessions, output.parent.parent), log, progress,
                                    process_tree_changed)
                 elif profile["graphics"] in ("neogeo", "megadrive"):

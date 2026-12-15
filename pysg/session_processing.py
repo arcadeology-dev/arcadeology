@@ -16,6 +16,7 @@ REPORTS_BY_GRAPHICS = {
     "m4": ("sprites_report.json", "tilemaps_report.json"),
     "bublbobl": ("bublbobl_report.json",),
     "konami88": ("88games_report.json",),
+    "cps1": ("cps1_report.json",),
     "cps2": ("cps2_report.json",),
     "neogeo": ("neogeo_report.json",),
     "megadrive": ("megadrive_report.json",),
@@ -102,7 +103,7 @@ def summarize_graphics_report(report_name: str, report: dict[str, Any]) -> str:
             summaries.append(f"{label} {observed}/{nonempty}")
         return tr("Graphics: {state}").format(state=", ".join(summaries))
 
-    if report_name == "cps2_report.json":
+    if report_name in ("cps2_report.json", "cps1_report.json"):
         patterns = _count(report, "observed_object_patterns", report_name)
         with_variants = _count(report, "patterns_with_palette_variants", report_name)
         sprite_text = tr("Sprites: {patterns} patterns ({variants} with variants)").format(

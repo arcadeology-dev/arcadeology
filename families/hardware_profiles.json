@@ -1,5 +1,30 @@
 [
   {
+    "id": "capcom_cps1",
+    "name": "Capcom CPS-1",
+    "sourcefiles": [
+      "capcom/cps1.cpp"
+    ],
+    "status": "candidate",
+    "supported_sets": [],
+    "app_profile": {
+      "graphics": "cps1",
+      "capture_frames": 12000,
+      "audio": false,
+      "capture_sampling": {
+        "every": 60,
+        "phase": 59,
+        "share_every": 5,
+        "share_phase": 4
+      },
+      "graphics_options": {
+        "scale": 2,
+        "sample_every": 5,
+        "validate": true
+      }
+    }
+  },
+  {
     "id": "capcom_cps2",
     "name": "Capcom CPS-2",
     "sourcefiles": [
