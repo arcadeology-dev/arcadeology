@@ -441,6 +441,8 @@ SESSION_KINDS = (("_stretch_", N_("Animations")), ("_tour", N_("Automatic tour")
                  ("_capture_", N_("Demo")))
 TOUR_LEVEL_RE = re.compile(r"^level value \d+ \(level (\d+)\)")
 GAME_STATUS_ROLE = Qt.ItemDataRole.UserRole + 1
+GAME_SYSTEM_ROLE = Qt.ItemDataRole.UserRole + 2     # graphics family (GRAPHICS_LABELS key) or OTHER_SYSTEM
+OTHER_SYSTEM = "other"
 GAME_STATUS_COLORS = {"supported": "#2e7d32", "draft": "#f9a825", "cartridge": "#f9a825", "unsupported": "#9e9e9e"}
 SORT_ROLE = Qt.ItemDataRole.UserRole + 2
 
@@ -1043,6 +1045,12 @@ class MainWindow(QMainWindow):
         self.game_search.setClearButtonEnabled(True)
         self.game_search.textChanged.connect(lambda *_: self._apply_game_filter())
         game_layout.addWidget(self.game_search)
+        self.game_system = QComboBox()
+        self.game_system.setToolTip(tr("Show only the games of one system"))
+        self.game_system.setAccessibleName(tr("System"))
+        self._fill_game_systems({})
+        self.game_system.currentIndexChanged.connect(lambda *_: self._game_system_changed())
+        game_layout.addWidget(self.game_system)
         self.only_supported = QCheckBox(tr("Only supported games and drafts"))
         self.only_supported.toggled.connect(lambda *_: self._apply_game_filter())
         game_layout.addWidget(self.only_supported)
@@ -1592,16 +1600,46 @@ class MainWindow(QMainWindow):
         painter.end()
         return QIcon(pixmap)
 
+    def _fill_game_systems(self, counts: dict[str, int]) -> None:
+        """The System filter: every graphics family the app knows, then the other games, with how many there are
+        (after a scan); the choice is kept in the settings."""
+        wanted = self.game_system.currentData() if self.game_system.count() else str(
+            self.settings.value("game_system", "") or "")
+        entries = [("", tr("All systems"), sum(counts.values()))]
+        entries += [(key, label, counts.get(key, 0)) for key, label in GRAPHICS_LABELS.items()]
+        entries.append((OTHER_SYSTEM, tr("Other systems"), counts.get(OTHER_SYSTEM, 0)))
+        blocked = self.game_system.blockSignals(True)
+        try:
+            self.game_system.clear()
+            for key, label, count in entries:
+                self.game_system.addItem(f"{label} ({count})" if counts else label, key)
+            index = self.game_system.findData(wanted)
+            self.game_system.setCurrentIndex(max(index, 0))
+        finally:
+            self.game_system.blockSignals(blocked)
+
+    def _game_system_changed(self) -> None:
+        self.settings.setValue("game_system", self.game_system.currentData() or "")
+        self._apply_game_filter()
+
+    def _game_system(self, setname: str) -> str:
+        """The system of a listed game: the graphics family of its profile, draft or cartridge; OTHER_SYSTEM for the
+        boards without a family and the sets not analysed yet."""
+        profile = self._effective_profile(setname)
+        graphics = profile.get("graphics") if isinstance(profile, dict) else None
+        return graphics if graphics in GRAPHICS_LABELS else OTHER_SYSTEM
+
     def _apply_game_filter(self) -> None:
         text = self.game_search.text().strip().lower()
         only_supported = self.only_supported.isChecked()
+        system = self.game_system.currentData() or ""
         current = self.games.currentItem()
         first_visible = None
         for index in range(self.games.count()):
             item = self.games.item(index)
             hidden = bool(text and text not in item.text().lower()) or (
                 only_supported and item.data(GAME_STATUS_ROLE) == "unsupported"
-            )
+            ) or bool(system and item.data(GAME_SYSTEM_ROLE) != system)
             item.setHidden(hidden)
             if not hidden and first_visible is None:
                 first_visible = item
@@ -1634,8 +1672,11 @@ class MainWindow(QMainWindow):
         self.games.clear()
         labels = {"supported": tr("supported"), "draft": tr("draft profile"),
                   "cartridge": tr("cartridge, family profile"), "unsupported": tr("not supported yet")}
+        counts: dict[str, int] = {}
         for setname in sorted(setnames):
             status = self._game_status(setname)
+            system = self._game_system(setname)
+            counts[system] = counts.get(system, 0) + 1
             record = self.profiles.get(setname) or self.profile_drafts.get(setname)
             title = record["title"] if record else (self.cartridges[setname].title if setname in self.cartridges
                                                     else None)
@@ -1643,8 +1684,10 @@ class MainWindow(QMainWindow):
             item = QListWidgetItem(self._status_icon(status), label)
             item.setData(Qt.ItemDataRole.UserRole, setname)
             item.setData(GAME_STATUS_ROLE, status)
+            item.setData(GAME_SYSTEM_ROLE, system)
             item.setToolTip(f"{setname}: {labels[status]}")
             self.games.addItem(item)
+        self._fill_game_systems(counts)
         self._apply_game_filter()
         target = None
         for index in range(self.games.count()):
@@ -2239,6 +2282,7 @@ class MainWindow(QMainWindow):
             item.setText(f"{title}  ({game})")
             item.setIcon(self._status_icon("draft"))
             item.setData(GAME_STATUS_ROLE, "draft")
+            item.setData(GAME_SYSTEM_ROLE, self._game_system(game))
             item.setToolTip(f"{game}: {tr('draft profile')}")
         self._update_game_controls()
         self._log(tr("Draft profile saved for {setname}.").format(setname=game))

@@ -177,6 +177,34 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(visible, ["gigawing"])
         self.assertEqual(window.selected_game, "gigawing")   # hidden selection moves to a visible game
 
+    def test_game_list_filters_by_system(self):
+        window = self._window()
+        systems = {window.games.item(i).data(Qt.ItemDataRole.UserRole): window.games.item(i).data(app.GAME_SYSTEM_ROLE)
+                   for i in range(window.games.count())}
+        self.assertEqual(systems, {"19xx": "cps2", "gigawing": "cps2", "pacman": app.OTHER_SYSTEM})
+        labels = [window.game_system.itemText(i) for i in range(window.game_system.count())]
+        self.assertEqual(labels[0], "Tutti i sistemi (3)")
+        self.assertIn("CPS-2 (2)", labels)
+        self.assertEqual(labels[-1], "Altri sistemi (1)")
+
+        def visible():
+            return [window.games.item(i).data(Qt.ItemDataRole.UserRole)
+                    for i in range(window.games.count()) if not window.games.item(i).isHidden()]
+
+        window.game_system.setCurrentIndex(window.game_system.findData("cps2"))
+        self.assertEqual(visible(), ["19xx", "gigawing"])
+        self.assertEqual(window.settings.value("game_system"), "cps2")
+        window.game_search.setText("19")
+        self.assertEqual(visible(), ["19xx"])                          # combined with the search
+        window.game_search.setText("")
+        window.game_system.setCurrentIndex(window.game_system.findData(app.OTHER_SYSTEM))
+        self.assertEqual(visible(), ["pacman"])
+        window.scan_roms()                                             # a new scan keeps the choice
+        self.assertEqual(window.game_system.currentData(), app.OTHER_SYSTEM)
+        self.assertEqual(visible(), ["pacman"])
+        window.game_system.setCurrentIndex(0)
+        self.assertEqual(visible(), ["19xx", "gigawing", "pacman"])
+
     def test_activity_bar_switches_views_and_hides_the_panels(self):
         window = self._window()
         bar = window.activity_bar
