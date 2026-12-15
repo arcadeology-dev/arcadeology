@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcadeology: estrarre sprite e musiche dai giochi arcade in MAME</title>
-<meta name="description" content="Arcadeology è uno strumento gratuito per Windows per studiare i giochi arcade: ricostruisce sprite sheet, fondali, animazioni dei personaggi e tracce audio dei giochi Capcom CPS-2 e SNK Neo Geo in MAME, verificati pixel per pixel.">
+<meta name="description" content="Arcadeology è uno strumento gratuito per Windows per studiare i giochi arcade: ricostruisce sprite sheet, fondali, animazioni dei personaggi e tracce audio dei giochi Capcom CPS-2, SNK Neo Geo e Sega Mega Drive in MAME, verificati pixel per pixel.">
 <link rel="canonical" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="en" href="https://arcadeology.dev/">
 <link rel="alternate" hreflang="it" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="x-default" href="https://arcadeology.dev/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Arcadeology">
-<meta property="og:description" content="Sprite sheet, fondali, animazioni e musiche dai giochi arcade in MAME. Capcom CPS-2 e SNK Neo Geo.">
+<meta property="og:description" content="Sprite sheet, fondali, animazioni e musiche dai giochi arcade in MAME. Capcom CPS-2, SNK Neo Geo e Sega Mega Drive.">
 <meta property="og:image" content="https://arcadeology.dev/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -46,8 +46,8 @@
       <p class="eyebrow">Archeologia arcade per MAME</p>
       <h1>Sprite, fondali e musiche, <em>esattamente come li disegna l'hardware</em>.</h1>
       <p class="lead">Arcadeology è uno strumento per Windows che trasforma ciò che MAME mostra in materiale di
-        studio: sprite sheet divisi per livello, strati di fondale e tracce audio dei giochi Capcom CPS-2 e SNK
-        Neo Geo.</p>
+        studio: sprite sheet divisi per livello, strati di fondale e tracce audio dei giochi Capcom CPS-2, SNK
+        Neo Geo e Sega Mega Drive.</p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/arcadeology-dev/arcadeology/releases/latest">Scarica per Windows</a>
         <a class="btn btn-ghost" href="https://github.com/arcadeology-dev/arcadeology">Sorgenti su GitHub</a>
@@ -66,7 +66,7 @@
     <div class="steps">
       <div class="step"><h3>Cattura</h3><p>Un plugin di MAME registra memoria video, palette e schermate fotogramma
         per fotogramma, durante la demo, durante una tua partita o durante un giro automatico.</p></div>
-      <div class="step"><h3>Ricostruzione</h3><p>Il decoder della famiglia (CPS-2 o Neo Geo) ritrasforma quella
+      <div class="step"><h3>Ricostruzione</h3><p>Il decoder della famiglia (CPS-2, Neo Geo o Mega Drive) ritrasforma quella
         memoria in sprite e strati di tile, con i colori e la trasparenza reali.</p></div>
       <div class="step"><h3>Verifica</h3><p>Ogni scena ricostruita viene confrontata pixel per pixel con la schermata
         di MAME: gli sheet sono fedeli, non approssimati.</p></div>
@@ -86,8 +86,9 @@
       famiglia. Un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli sheet divisi per livello e il
       giro automatico.</p>
     <div class="features">
-      <div class="feature"><h3>Famiglie di macchine</h3><p>Capcom CPS-2 e SNK Neo Geo (MVS). L'hardware del gioco
-        viene riconosciuto dalle informazioni del driver di MAME.</p></div>
+      <div class="feature"><h3>Famiglie di macchine</h3><p>Capcom CPS-2, SNK Neo Geo (MVS) e, novità della 0.3.0, le
+        cartucce Sega Mega Drive. L'hardware viene riconosciuto dalle informazioni del driver di MAME; le cartucce dal
+        loro checksum, con qualsiasi nome di file.</p></div>
       <div class="feature"><h3>Tre modi di catturare</h3><p>La demo (attract mode), una partita giocata e registrata
         (rigiocata senza finestra per la cattura) o un giro automatico che completa il gioco da solo.</p></div>
       <div class="feature"><h3>Sprite sheet per livello</h3><p>Ogni sprite osservato con i suoi colori e le sue
@@ -95,7 +96,8 @@
       <div class="feature"><h3>Strati di fondale</h3><p>Tilemap e colonne di scenario, disposte in modo che un
         livello si legga da sinistra a destra.</p></div>
       <div class="feature"><h3>Audio</h3><p>Un sound test comanda il programma sonoro del gioco: le musiche vengono
-        tagliate a intro + due giri, gli effetti scansionati, senza duplicati e raggruppati.</p></div>
+        tagliate a intro + due giri, gli effetti scansionati, senza duplicati e raggruppati. Sul Mega Drive pilota anche la musica suonata dal
+        processore principale.</p></div>
       <div class="feature"><h3>Copertura onesta</h3><p>Gli elementi mai visti sono in grigio con una cornice rossa e
         ogni sheet dichiara quanta parte della ROM grafica è stata davvero osservata.</p></div>
       <div class="feature"><h3>Applicazione desktop</h3><p>Scegli un gioco, cattura, genera. Avanzamento con tempo
@@ -169,7 +171,8 @@
               <div class="v-side">
                 <div class="v-side-head"><small>GIOCHI</small><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div>
                 <div class="v-search"><svg viewBox="0 0 16 16" fill="none" stroke="#6b655e" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>Cerca per nome o set…</div>
-                <ul class="v-games"><li><span class="v-dot ok"></span>19XX: The War Against Destiny</li><li class="sel"><span class="v-dot ok"></span>Giga Wing</li><li><span class="v-dot ok"></span>Metal Slug</li><li><span class="v-dot draft"></span>Metal Slug 2</li><li><span class="v-dot draft"></span>The King of Fighters '98</li><li><span class="v-dot none"></span>Galaga</li><li><span class="v-dot none"></span>Pac-Man</li></ul>
+                <div class="v-select">Tutti i sistemi (8)</div>
+                <ul class="v-games"><li><span class="v-dot ok"></span>19XX: The War Against Destiny</li><li class="sel"><span class="v-dot ok"></span>Giga Wing</li><li><span class="v-dot ok"></span>Gunstar Heroes (Europe)</li><li><span class="v-dot ok"></span>Metal Slug</li><li><span class="v-dot draft"></span>Metal Slug 2</li><li><span class="v-dot draft"></span>The King of Fighters '98</li><li><span class="v-dot none"></span>Galaga</li><li><span class="v-dot none"></span>Pac-Man</li></ul>
               </div>
               <div class="v-main">
                 <h4>Giga Wing (USA 990222) <span class="v-set">gigawing</span></h4>
@@ -192,7 +195,7 @@
                 </div>
               </div>
             </div>
-            <div class="v-statusbar"><span>17 set ROM trovati</span><b>Arcadeology 0.2.2</b></div>
+            <div class="v-statusbar"><span>17 set ROM trovati</span><b>Arcadeology 0.3.0</b></div>
           </div>
         </div>
         <figcaption>La finestra principale, disposta come VS Code: barra delle attività, i tuoi set ROM con il loro stato, la scheda del gioco con cattura ed estrazione, le sessioni da elaborare e il pannello del registro.</figcaption>

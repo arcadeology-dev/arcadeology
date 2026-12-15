@@ -217,6 +217,9 @@ h3 { font-size: 18px; margin: 0 0 8px; }
 .v-side { background: #faf8f5; border-right: 1px solid #ece6de; padding: 14px 12px; }
 .v-side .v-search { font-size: 13px; padding: 6px 10px; border-width: 1px; box-shadow: none; }
 .v-side .v-search svg { width: 13px; height: 13px; }
+.v-select { margin-top: 6px; font-size: 13px; padding: 5px 10px; border: 1px solid #e2dcd3; border-radius: 10px;
+  background: #fff; color: #4a443d; white-space: nowrap; overflow: hidden; }
+.v-select::after { content: "▾"; float: right; color: #8b847b; }
 .v-side small { display: block; margin: 12px 4px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
   color: #8b847b; font-weight: 700; }
 .v-games { list-style: none; padding: 0; margin: 0; font-size: 13px; }

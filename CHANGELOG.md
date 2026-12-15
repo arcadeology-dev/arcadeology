@@ -7,6 +7,43 @@ All notable changes to Arcadeology are listed here, newest first. The format fol
 The version number lives in `pysg/__init__.py`: the app shows it in the title bar and the release package is named
 after it.
 
+## [0.3.0] - 2026-12-15
+
+Sega Mega Drive support, from the sprites to the music.
+
+### Added
+
+- **Sega Mega Drive cartridges**: a new family. Cartridges are recognised by their checksum through MAME's
+  `megadriv` software list (`hash\megadriv.xml` of the MAME folder), whatever their file name: a `.zip`, `.md`,
+  `.bin` or `.gen` file in the ROM folder or in its `megadriv` subfolder. Each one runs on the console of its region
+  (Europe `megadriv`, USA `genesis`, Japan `megadrij`).
+- **Mega Drive graphics**: capture of the video chip (VRAM, colours, scroll, registers), rebuilt scene checked pixel
+  by pixel against MAME (100% on the games tried), sprite sheets of the game objects and background sheets of the
+  two planes and the window. A game profile can choose how sprites are grouped into objects: by video memory block
+  (default), by contact, or by the game object that drew them (`sprite_owner`: the game's own sprite list in RAM).
+- **Mega Drive animations**: cycles, actions and one-shot animations, and **Identify animation** by clicking an
+  object, as for the arcade families.
+- **Mega Drive audio**, for the games with a profile: the sound test drives sound drivers run by the Z80 (protocol
+  `mailbox`) or by the 68000 itself (protocol `call`), and can record **live tracks**, the game's own sound while it
+  runs freely (music it plays only with the whole game running). Profiles of **Gods** and **Gunstar Heroes** are
+  included, with their audio configuration.
+- **System** menu next to the game search: shows only the games of one system, with how many there are.
+- **Battery warning**: on a laptop running on battery Windows slows the processor down and jobs can take up to ten
+  times longer. The app says so before a long job (with "Do not show again") and in the status bar while it runs;
+  the audio extraction shows MAME's speed.
+
+### Changed
+
+- Animations play with the refresh rate of the session's screen (Neo Geo 59.19 Hz, CPS-2 59.64 Hz, a European Mega
+  Drive 49.70 Hz) instead of 60 frames a second.
+- Audio player: a click on the time bar jumps there; dragging seeks when the button is released.
+- Shared game profiles keep `sound.json` and `tracks.txt` when the family cannot rebuild them by itself.
+
+### Fixed
+
+- Audio tracks whose silence rests at a constant level other than zero (the Mega Drive sound chip in MAME) were
+  never trimmed and their effects never recognised as silent or identical.
+
 ## [0.2.2] - 2026-12-12
 
 Neo Geo homebrew cartridges and steadier animation cycles.
@@ -124,6 +161,8 @@ First public edition.
 - Interface in English and Italian (gettext).
 - Website [arcadeology.dev](https://arcadeology.dev).
 
+[0.3.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.3.0
+[0.2.2]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.2
 [0.2.1]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.1
 [0.2.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.0
 [0.1.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.1.0

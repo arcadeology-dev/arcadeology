@@ -23,6 +23,7 @@ T = {
         intro="The real windows of Arcadeology, redrawn. Numbers come from real runs or are marked as sample data; "
               "extracted game material belongs to its owners and is never published here.",
         search="Search by name or set…", only="Only supported games and drafts", games="ROM sets",
+        system="All systems (8)",
         settings_btn="Settings…",
         audio_chip="Audio: 21 tracks", supported="Supported", tour_ready="Automatic tour",
         capture="Capture", demo="Demo", game="Game", tour="Automatic tour", extract="Extract",
@@ -98,6 +99,7 @@ T = {
               "come dati di esempio; il materiale estratto dai giochi appartiene ai rispettivi titolari e qui non "
               "viene mai pubblicato.",
         search="Cerca per nome o set…", only="Solo giochi supportati e bozze", games="Set ROM",
+        system="Tutti i sistemi (8)",
         settings_btn="Impostazioni…",
         audio_chip="Audio: 21 brani", supported="Supportato", tour_ready="Giro automatico",
         capture="Cattura", demo="Demo", game="Partita", tour="Giro automatico", extract="Estrai",
@@ -174,7 +176,8 @@ T = {
     ),
 }
 
-GAMES = [("19XX: The War Against Destiny", "ok", False), ("Giga Wing", "ok", True), ("Metal Slug", "ok", False),
+GAMES = [("19XX: The War Against Destiny", "ok", False), ("Giga Wing", "ok", True),
+         ("Gunstar Heroes (Europe)", "ok", False), ("Metal Slug", "ok", False),
          ("Metal Slug 2", "draft", False), ("The King of Fighters '98", "draft", False), ("Galaga", "none", False),
          ("Pac-Man", "none", False)]
 SESSIONS = [("gigawing_tour_sinnosuke", 121840), ("gigawing_tour_ruby", 124310), ("gigawing_tour_isha", 124860),
@@ -284,6 +287,7 @@ def section(lang, prefix):
               <div class="v-side">
                 <div class="v-side-head"><small>{t["side_title"]}</small>{icon("refresh")}</div>
                 <div class="v-search">{SEARCH_ICON}{t["search"]}</div>
+                <div class="v-select">{t["system"]}</div>
                 <ul class="v-games">{games}</ul>
               </div>
               <div class="v-main">

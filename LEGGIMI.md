@@ -5,7 +5,7 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Estrai sprite, fondali, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-2 e SNK Neo Geo.</b><br>
+  <b>Estrai sprite, fondali, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-2, SNK Neo Geo e Sega Mega Drive.</b><br>
   Uno strumento per lo studio e la conservazione della grafica e dell'audio dei giochi arcade.
 </p>
 
@@ -36,6 +36,10 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
 - 🕹️ **Famiglie di macchine**: Capcom CPS-2 e SNK Neo Geo (MVS). Qualsiasi gioco di queste famiglie si può catturare
   ed elaborare con i parametri di famiglia; un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli
   sheet divisi per livello e il giro automatico.
+- 📼 **Cartucce Sega Mega Drive** (novità della 0.3.0): le cartucce vengono riconosciute dal checksum grazie
+  all'elenco software `megadriv` di MAME (un file `.zip`, `.md`, `.bin` o `.gen` nella cartella ROM o in
+  `roms\megadriv`, con qualsiasi nome) e catturate sulla console giusta per la loro regione. Sheet di sprite e
+  fondali, animazioni e, per i giochi con un profilo, audio (inclusi i profili di Gods e Gunstar Heroes).
 - 🧪 **Cartucce homebrew** (novità della 0.2.2): i giochi homebrew Neo Geo descritti in un elenco software
   `neogeo.xml` (per esempio quelli costruiti con ngdevkit) si catturano come qualsiasi gioco della famiglia.
 - 🎬 **Cattura**: la demo (attract mode), una partita che giochi e registri, oppure il **giro automatico**, che
@@ -47,7 +51,8 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
   *da verificare*. Fai clic su un oggetto per identificarne l'animazione; esportala come GIF.
 - 🎵 **Audio**: un sound test pilota il programma audio del gioco e registra ogni brano; i giri vengono riconosciuti e
   tagliati a intro + due giri, gli effetti sonori vengono scansionati, ripuliti dai doppioni e raggruppati per
-  l'ascolto.
+  l'ascolto. Sul Mega Drive il sound test pilota anche i driver musicali eseguiti dal processore principale (Gunstar
+  Heroes) e registra la musica del gioco mentre gira (i brani che suona solo con il gioco in funzione).
 - 💾 **Sessioni compatte**: le catture sono salvate compresse (un giro automatico completo occupa decine di
   megabyte).
 - 🌍 **Interfaccia in italiano e inglese** (Impostazioni → Lingua); si possono aggiungere altre lingue
@@ -80,7 +85,8 @@ di output e, se ce l'hai, quella di BridgeM1.
 
 ## 🚀 Primi passi
 
-1. Scegli un gioco nell'elenco (🟢 profilo supportato, 🟡 bozza, ⚪ non ancora configurato).
+1. Scegli un gioco nell'elenco (🟢 profilo supportato, 🟡 bozza, ⚪ non ancora configurato); il menu **Sistema**
+   accanto alla ricerca mostra solo i giochi di un sistema.
 2. Per un gioco senza profilo: **Crea profilo bozza**, poi **Analizza hardware**. Se la famiglia viene
    riconosciuta, cattura ed estrazione diventano disponibili.
 3. **Cattura → Demo** per una prima prova, oppure **Giro automatico** / **Partita** per la copertura completa.
@@ -98,9 +104,9 @@ tuoi in `local/<set>/` (mai distribuiti). Come scrivere e controllare un profilo
 
 - Usa il programma **solo per studio e conservazione personali**, con giochi e ROM che possiedi legalmente. Sei
   responsabile di come lo usi e di cosa fai con il materiale estratto.
-- Sprite, fondali e musiche appartengono ai titolari dei diritti (Capcom, SNK e gli altri). **Non distribuire il
+- Sprite, fondali e musiche appartengono ai titolari dei diritti (Capcom, SNK, Sega e gli altri). **Non distribuire il
   materiale estratto.** Il progetto non ne contiene.
-- Questo progetto non è affiliato né approvato da Capcom, SNK, dal team di MAME o da altri titolari di diritti. I
+- Questo progetto non è affiliato né approvato da Capcom, SNK, Sega, dal team di MAME o da altri titolari di diritti. I
   nomi di giochi e aziende servono solo a descrivere la compatibilità.
 - MAME è un programma separato con la sua licenza; non fa parte di questo pacchetto.
 
