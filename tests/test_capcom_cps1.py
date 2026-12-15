@@ -136,6 +136,29 @@ class Cps1BoardTest(unittest.TestCase):
         self.assertEqual(sprites[0].tile_codes, (0x10E, 0x10F))
         self.assertEqual((sprites[0].width, sprites[0].height, sprites[0].color_group), (2, 1, 5))
 
+    def test_consecutive_tiles_of_one_character_become_one_object(self):
+        board = cps1.Cps1Board(ffight())
+        board.empty_code = 0
+        objects = sprite_list(
+            (100, 50, 0x101, 3), (116, 50, 0x102, 3),      # top row
+            (100, 66, 0x111, 3),                           # below the first: the grid hole stays empty
+            (300, 50, 0x200, 3),                           # same colour, far away: another object
+            (100, 82, 0x121, 4),                           # touching, other colour: another object
+        )
+        sprites = board.iter_sprite_objects(objects)
+        self.assertEqual(len(sprites), 3)
+        self.assertEqual((sprites[0].width, sprites[0].height), (2, 2))
+        self.assertEqual(sprites[0].tile_codes, (0x101, 0x102, 0x111, 0))
+        self.assertEqual(sprites[1].tile_codes, (0x200,))
+        self.assertEqual(sprites[2].color_group, 4)
+
+    def test_entries_off_the_grid_or_repeated_start_a_new_object(self):
+        board = cps1.Cps1Board(ffight())
+        board.empty_code = 0
+        sprites = board.iter_sprite_objects(sprite_list((100, 50, 0x101, 3), (108, 58, 0x102, 3),
+                                                        (108, 58, 0x103, 3)))
+        self.assertEqual(len(sprites), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

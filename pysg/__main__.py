@@ -1635,6 +1635,10 @@ def cmd_cps2(args) -> None:
     graphics = session.region(board.GFX_REGION)
     decoded = gfx.decode(graphics, board.SPRITE_LAYOUT)
     nonempty = np.any(decoded != board.TRANSPARENT, axis=(1, 2))
+    if cps1:
+        # join the entries of one object (a character drawn tile by tile): holes of its grid = an empty ROM tile
+        empty = np.flatnonzero(~nonempty)
+        board.empty_code = int(empty[0]) if empty.size else None
     palettes, palette_maps, palette_origins = merge_session_palettes(sessions)
     palette_width = palettes.shape[1] if palettes.size else 0
     from . import cps2_tilemaps

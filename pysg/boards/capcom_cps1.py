@@ -381,24 +381,76 @@ class Cps1Board:
         code[code < 0] = self.OUT_OF_RANGE
         return cps2.Cps2TilemapView(code, view.attr, view.gfx_set, view.pixel_x, view.pixel_y)
 
+    # Code of a fully transparent ROM tile, set by the sheet pipeline once the graphics are decoded: it fills the
+    # holes of the grid of a grouped object. None = no grouping (one descriptor per entry).
+    empty_code: int | None = None
+
     def iter_sprite_objects(self, objects) -> list[cps2.Cps2Sprite]:
-        """The sprite list as CPS-2 sprite descriptors (ROM tile codes, screen origin like CPS-2)."""
-        result = []
+        """The sprite list as CPS-2 sprite descriptors (ROM tile codes in screen order, x / y with the screen
+        origin like CPS-2). With `empty_code`, the entries of one object are joined (group_entries)."""
+        entries = []
         for sprite in sprite_list(objects):
             if not (sprite.x or sprite.y or sprite.code or sprite.attr):
                 continue
             code = map_code(self.config, "sprites", sprite.code)
-            if code < 0:
-                continue
-            attr = sprite.attr
+            if code >= 0:
+                entries.append((sprite, sprite_tiles(sprite, code)))
+        groups = group_entries(entries) if self.empty_code is not None else [[entry] for entry in entries]
+        return [self._descriptor(group) for group in groups]
+
+    def _descriptor(self, group) -> cps2.Cps2Sprite:
+        first = group[0][0]
+        attr = first.attr
+        tiles = [tile for _, entry_tiles in group for tile in entry_tiles]
+        if len(group) == 1:
             width, height = (((attr >> 8) & 0x0F) + 1, ((attr >> 12) & 0x0F) + 1) if attr & 0xFF00 else (1, 1)
-            tiles = sprite_tiles(sprite, code)
-            # sprite_tiles lists the tiles by screen position; the descriptor keeps them in that order too
-            result.append(cps2.Cps2Sprite(
-                x=(sprite.x & 0x1FF), y=(sprite.y & 0x1FF), width=width, height=height, color_group=attr & 0x1F,
-                flip_x=bool(attr & 0x20), flip_y=bool(attr & 0x40), priority=0,
-                tile_codes=tuple(tile for tile, _, _ in tiles)))
-        return result
+            codes = tuple(tile for tile, _, _ in tiles)
+            left, top = tiles[0][1], tiles[0][2]
+        else:
+            left = min(x for _, x, _ in tiles)
+            top = min(y for _, _, y in tiles)
+            width = (max(x for _, x, _ in tiles) - left) // 16 + 1
+            height = (max(y for _, _, y in tiles) - top) // 16 + 1
+            grid = [self.empty_code] * (width * height)
+            for tile, x, y in tiles:
+                grid[(y - top) // 16 * width + (x - left) // 16] = tile
+            codes = tuple(grid)
+        return cps2.Cps2Sprite(
+            x=(left + SCREEN_ORIGIN_X) & 0x1FF, y=(top + SCREEN_ORIGIN_Y) & 0x1FF, width=width, height=height,
+            color_group=attr & 0x1F, flip_x=bool(attr & 0x20), flip_y=bool(attr & 0x40), priority=0,
+            tile_codes=codes)
+
+
+TOUCH_GAP = 2      # pixels between two tiles that still touch
+
+
+def group_entries(entries):
+    """Join consecutive sprite list entries into objects: the games draw a character as a run of 16x16 entries (Final
+    Fight: one entry per tile) with the same colour and flip, on a common 16-pixel grid. An entry joins the object of
+    the entry before it when it has the same colour and flip bits, its tiles lie on the object's grid and touch one
+    of its tiles. `entries`: (Cps1Sprite, sprite_tiles) in list order."""
+    groups = []
+    for sprite, tiles in entries:
+        current = groups[-1] if groups else None
+        if current is not None and _joins(current, sprite, tiles):
+            current.append((sprite, tiles))
+        else:
+            groups.append([(sprite, tiles)])
+    return groups
+
+
+def _joins(group, sprite, tiles) -> bool:
+    first = group[0][0]
+    if (sprite.attr & 0x7F) != (first.attr & 0x7F):        # colour group and flips
+        return False
+    origin_x, origin_y = group[0][1][0][1], group[0][1][0][2]
+    if any((x - origin_x) % 16 or (y - origin_y) % 16 for _, x, y in tiles):
+        return False
+    placed = {(x, y) for _, entry_tiles in group for _, x, y in entry_tiles}
+    if any((x, y) in placed for _, x, y in tiles):   # a second copy, not a new part
+        return False
+    return any(abs(x - px) <= 16 + TOUCH_GAP and abs(y - py) <= 16 + TOUCH_GAP and (abs(x - px) <= 16 or
+               abs(y - py) <= 16) for _, x, y in tiles for px, py in placed)
 
 
 def board_for_session(session) -> Cps1Board:
