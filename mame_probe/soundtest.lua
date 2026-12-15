@@ -31,6 +31,10 @@
 -- SG_MB_READY "addr=value" is written to the audio CPU RAM every frame once the test runs (the main CPU's "new
 -- commands" handshake: Gods' Z80 waits in its interrupt until 0x1FAD is 0). SG_POKE16 "addr=value[,...]": 16-bit
 -- writes to the main CPU space, once after SG_HALT (e.g. release the Z80 bus the halted 68000 may hold).
+-- Call protocol (sound drivers run by the main CPU itself, such as Gunstar Heroes' 68000 SMPS driver),
+-- SG_PROTOCOL=call: the code goes to the driver's request byte SG_CALL_QUEUE (main CPU space); after SG_HALT the
+-- main CPU runs only the driver: every frame it is sent to a stub written at SG_CALL_STUB (default 0xFF0000,
+-- "jsr SG_CALL; bra *") with its stack at SG_CALL_STACK (default 0xFFF000) and interrupts masked.
 -- SG_HALT ":tag:scan": stops the CPU cleanly on the first "bra *" (0x60FE) of its decrypted opcode space, with
 -- interrupts masked (SR 0x2700): no exception handler runs (CPS-2 cannot execute a loop written in work RAM).
 local OUT = assert(os.getenv("SG_OUT"), "SG_OUT mancante")
@@ -61,10 +65,19 @@ do
   if a then MB_READY_ADDR, MB_READY_VALUE = tonumber(a), tonumber(v) end
 end
 local mb_ready = false     -- the handshake starts with the test, after the boot
+local CALL = os.getenv("SG_CALL") and tonumber(os.getenv("SG_CALL"))
+local CALL_QUEUE = os.getenv("SG_CALL_QUEUE") and tonumber(os.getenv("SG_CALL_QUEUE"))
+local CALL_STUB = tonumber(os.getenv("SG_CALL_STUB") or "0xFF0000")
+local CALL_STACK = tonumber(os.getenv("SG_CALL_STACK") or "0xFFF000")
+local call_ready, call_busy = false, -1     -- -1: the first call starts from the halt loop
 local function mailbox_space()
   return manager.machine.devices[os.getenv("SG_MB_CPU") or ":audiocpu"].spaces["program"]
 end
 local function send(v, effect)
+  if PROTOCOL == "call" then
+    manager.machine.devices[":maincpu"].spaces["program"]:write_u8((assert(CALL_QUEUE, "SG_CALL_QUEUE mancante")), v)
+    return
+  end
   if PROTOCOL == "mailbox" then
     local slot = effect and MB_SFX or MB_MUSIC
     assert(slot, "SG_MB_MUSIC / SG_MB_SFX mancante")
@@ -161,6 +174,28 @@ local function patch()
     p("poke16 0x%x = 0x%x", tonumber(a), tonumber(v))
   end
   mb_ready = MB_READY_ADDR ~= nil
+  if PROTOCOL == "call" then
+    assert(CALL, "SG_CALL mancante")
+    local stub = { 0x4E, 0xB9, (CALL >> 24) & 0xFF, (CALL >> 16) & 0xFF, (CALL >> 8) & 0xFF, CALL & 0xFF, 0x60, 0xFE }
+    for i, b in ipairs(stub) do space:write_u8(CALL_STUB + i - 1, b) end
+    call_ready = true
+    p("driver 0x%x chiamato a ogni frame dallo stub a 0x%x", CALL, CALL_STUB)
+  end
+end
+
+-- one driver call per frame: from the stub's "bra *" (or the halt loop, the first time) back to the "jsr"
+local function call_driver()
+  local cpu = m.devices[":maincpu"]
+  local pc = cpu.state["CURPC"].value
+  if call_busy >= 0 and pc ~= CALL_STUB + 6 then         -- the previous call has not returned yet
+    call_busy = call_busy + 1
+    if call_busy % 60 == 0 then p("il driver non ha finito in %d frame (PC 0x%x)", call_busy, pc) end
+    return
+  end
+  cpu.state["SR"].value = 0x2700
+  cpu.state["SP"].value = CALL_STACK
+  cpu.state["PC"].value = CALL_STUB
+  call_busy = 0
 end
 
 ---------------------------------------------------------------- analisi dei blocchi (interruzione anticipata)
@@ -229,6 +264,7 @@ sg_st_sub = emu.add_machine_frame_notifier(function()
   frame = frame + 1
   for _, a in ipairs(KICK) do space:write_u8(a, 0) end
   if mb_ready then mailbox_space():write_u8(MB_READY_ADDR, MB_READY_VALUE) end
+  if call_ready then call_driver() end
   if idle_pending then space:write_u8(CMD, IDLE); idle_pending = false; return end
   if phase == "boot" then
     local lt = lives[live_i]

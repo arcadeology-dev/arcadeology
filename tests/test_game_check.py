@@ -86,6 +86,16 @@ class GameCheckTests(unittest.TestCase):
         self.assertEqual(app.parse_soundtest_completion("traccia 1 codice live -> music_title.wav: 80,0 s registrati"),
                          (1, "music_title.wav"))
 
+    def test_call_sound_config_is_known(self):
+        profile = {"setname": "gunstar", "title": "Gunstar Heroes", "graphics": "megadrive", "audio": True}
+        sound = {"protocol": "call", "call": "0x65600", "call_queue": "0xFFF80A", "call_stub": "0xFF0000",
+                 "call_stack": "0xFFF000", "halt": ":maincpu:scan", "stop": "0xF9"}
+        folder = self.folder("local", "gunstar", {"profile.json": json.dumps(profile), "sound.json": json.dumps(sound),
+                                                  "tracks.txt": "129|music_129.wav|330\n160|sfx_160.wav|8\n"})
+
+        findings = check_game_folder(folder, None, HARDWARE)
+
+        self.assertEqual([f.message for f in findings if "sound.json" in f.message or "tracks.txt" in f.message], [])
 
 if __name__ == "__main__":
     unittest.main()
