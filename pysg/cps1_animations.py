@@ -13,6 +13,7 @@ import numpy as np
 from .boards import capcom_cps1 as cps1
 from .boards import capcom_cps2 as cps2
 from .cps2_animations import Cps2Objects
+from .i18n import tr
 
 
 def is_cps1_session(session) -> bool:
@@ -45,6 +46,9 @@ class Cps1Objects(Cps2Objects):
         self.codes = cps1.code_table(self.config, "sprites")
         self._empty: dict[int, bool] = {}
         self.objects = session.item_frames(cps1.SPRITE_LIST_ITEM)
+        flipped = cps1.flipped_samples(session)
+        if flipped:     # positions upside down: movements reversed, clicks on the screenshots off
+            print(tr(cps1.FLIP_WARNING).format(session=session.path.name, count=flipped))
         screen = manifest["screen"]
         self.width, self.height = int(screen["width"]), int(screen["height"])
         self.layouts: list[tuple] = []

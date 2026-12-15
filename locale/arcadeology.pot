@@ -278,7 +278,7 @@ msgid "no scanned effect to group"
 msgstr ""
 
 #: pysg/__main__.py:905
-#: pysg/boards/capcom_cps1.py:304
+#: pysg/boards/capcom_cps1.py:381
 #: pysg/boards/sega_megadrive.py:353
 #: pysg/boards/snk_neogeo.py:362
 #, python-brace-format
@@ -2130,6 +2130,11 @@ msgstr ""
 msgid "Theme"
 msgstr ""
 
+#: pysg/boards/capcom_cps1.py:261
+#, python-brace-format
+msgid "{session}: the screen is flipped in {count} samples (Flip Screen DIP switch on): Arcadeology does not reproduce it; set Flip Screen to Off in the MAME DIP switches and capture again"
+msgstr ""
+
 #: pysg/boards/sega_megadrive.py:313
 #, python-brace-format
 msgid "The session {session} lacks the Mega Drive data: {items}"
@@ -2605,13 +2610,13 @@ msgid "Sprites: {patterns} patterns ({variants} with variants)"
 msgstr ""
 
 #: pysg/session_processing.py:115
-#: pysg/session_processing.py:176
+#: pysg/session_processing.py:181
 #, python-brace-format
 msgid "ROM tiles seen {observed}/{nonempty} ({percent}%)"
 msgstr ""
 
 #: pysg/session_processing.py:121
-#: pysg/session_processing.py:182
+#: pysg/session_processing.py:187
 #, python-brace-format
 msgid "sheets per level {first}-{last}"
 msgstr ""
@@ -2625,63 +2630,68 @@ msgstr ""
 msgid "Tilemap: no sample"
 msgstr ""
 
-#: pysg/session_processing.py:148
-#: pysg/session_processing.py:164
-#: pysg/session_processing.py:188
+#: pysg/session_processing.py:150
+#: pysg/session_processing.py:169
+#: pysg/session_processing.py:193
 #, python-brace-format
 msgid "Scene: {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/session_processing.py:151
-#: pysg/session_processing.py:165
-#: pysg/session_processing.py:189
+#: pysg/session_processing.py:153
+#: pysg/session_processing.py:170
+#: pysg/session_processing.py:194
 msgid "Scene: cannot be validated"
 msgstr ""
 
-#: pysg/session_processing.py:158
+#: pysg/session_processing.py:155
+#, python-brace-format
+msgid "screen flipped in {count} screenshots (Flip Screen DIP switch on)"
+msgstr ""
+
+#: pysg/session_processing.py:163
 #, python-brace-format
 msgid "Sprites: {objects} objects, {tiles} background tiles"
 msgstr ""
 
-#: pysg/session_processing.py:171
+#: pysg/session_processing.py:176
 #, python-brace-format
 msgid "Sprites: {objects} objects, {scenery} background columns"
 msgstr ""
 
-#: pysg/session_processing.py:192
+#: pysg/session_processing.py:197
 #, python-brace-format
 msgid "Unknown graphics report: {report}"
 msgstr ""
 
-#: pysg/session_processing.py:202
+#: pysg/session_processing.py:207
 #, python-brace-format
 msgid "Unsupported graphics type: {graphics}"
 msgstr ""
 
-#: pysg/session_processing.py:208
+#: pysg/session_processing.py:213
 #, python-brace-format
 msgid "Graphics report not created: {path}"
 msgstr ""
 
-#: pysg/session_processing.py:215
+#: pysg/session_processing.py:220
 #, python-brace-format
 msgid "{report} does not include the sessions: {names}"
 msgstr ""
 
-#: pysg/session_processing.py:232
-#: pysg/session_processing.py:348
+#: pysg/session_processing.py:237
+#: pysg/session_processing.py:353
 #, python-brace-format
 msgid "Invalid processing metadata: {path}"
 msgstr ""
 
-#: pysg/session_processing.py:238
-#: pysg/session_processing.py:351
+#: pysg/session_processing.py:243
+#: pysg/session_processing.py:356
 #, python-brace-format
 msgid "Invalid graphics state: {path}"
 msgstr ""
 
-#: pysg/session_processing.py:273
-#: pysg/session_processing.py:211
+#: pysg/session_processing.py:278
+#: pysg/session_processing.py:216
 #, python-brace-format
 msgid "Invalid report format: {path}"
 msgstr ""

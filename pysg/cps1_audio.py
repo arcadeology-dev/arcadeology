@@ -9,8 +9,8 @@ other code not in the M1 list is scanned as a sound effect (8 s): `pysg audio` d
 `pysg sfx-groups` groups the rest.
 
 CPS-1 QSound games (Cadillacs and Dinosaurs, The Punisher, Warriors of Fate, Slam Masters) talk to the audio CPU like
-CPS-2, through the shared RAM the 68000 sees at 0xF18000: they get the CPS-2 configuration with that address (not
-verified: no such set was available).
+CPS-2, through the shared RAM the 68000 sees at 0xF18000: they get the CPS-2 configuration with that address
+(verified on Cadillacs and Dinosaurs: first game command by frame 40, music in stereo, stop 0xFF00 between tracks).
 
 Writes sound.json and tracks.txt into the game folder (local/<set>/); a hand-written sound.ps1 always wins.
 """

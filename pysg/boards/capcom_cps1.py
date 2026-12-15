@@ -21,7 +21,9 @@ CPS-A / CPS-B registers of the end of frame N - 1 and the palette of frame N.
 Star field validated pixel-perfect on Forgotten Worlds (forgottna attract: 40 screenshots, stars in 31, colour cycle
 in different phases) and Strider (40, stars in 2); the colour cycle uses the screen frame number (the plugin records
 "frame_number_offset", -1: MAME counts the frames from 0).
-Not handled yet: flip screen, the bootleg corrections (`kludge`).
+Flip screen (bit 15 of the CPS-A video control, the "Flip Screen" DIP switch) is not reproduced: the screenshots
+with it are left out of the validation and reported (`flip_screen`), and the animations warn about it.
+Not handled yet: the bootleg corrections (`kludge`).
 """
 from __future__ import annotations
 
@@ -32,6 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..i18n import N_
 from . import capcom_cps2 as cps2
 
 CONFIG_FILE = "cps1_games.json"
@@ -45,6 +48,8 @@ SESSION_ITEMS = (SPRITE_LIST_ITEM,)
 # State of the end of frame N - 1 is on the screenshot of frame N; the palette is the one of frame N.
 STATE_LAG_FRAMES = 1
 PALETTE_LAG_FRAMES = 0
+VIDEO_CONTROL = 0x22            # CPS-A byte offset
+FLIP_SCREEN = 0x8000
 STARS_REGION = ":stars"
 STARS_COUNT = 0x1000            # MAME m_stars_rom_size / 2: the first 0x4000 bytes, 8 per dot pair
 STARS_SCROLL = {1: (0x18, 0x1A), 2: (0x1C, 0x1E)}   # CPS-A byte offsets of x, y
@@ -239,6 +244,24 @@ def enabled_layers(config: Cps1Config, layer_control: int, video_control: int) -
     }
 
 
+def flip_screen(cps_a_regs: np.ndarray) -> bool:
+    """The whole picture is turned by 180 degrees (MAME flip_screen_set(videocontrol & 0x8000))."""
+    return bool(int(np.asarray(cps_a_regs, dtype=np.uint8).view(">u2")[VIDEO_CONTROL // 2]) & FLIP_SCREEN)
+
+
+def flipped_samples(session) -> int:
+    """How many sampled CPS-A register blocks of a session have the flip screen on."""
+    try:
+        _, cps_a = session.sampled_share_frames(":cps_a_regs")
+    except KeyError:
+        return 0
+    return sum(flip_screen(cps_a[index]) for index in range(len(cps_a)))
+
+
+FLIP_WARNING = N_("{session}: the screen is flipped in {count} samples (Flip Screen DIP switch on): Arcadeology "
+                  "does not reproduce it; set Flip Screen to Off in the MAME DIP switches and capture again")
+
+
 def star_dots(stars_rom: np.ndarray, field: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """x, y (before scrolling) and colour byte of the dots of star field 1 or 2 (MAME cps1_render_stars)."""
     offs = np.arange(STARS_COUNT)
@@ -356,13 +379,16 @@ def validate_session(session, limit: int | None = None, mismatch_dir=None) -> di
     frames = Cps1SessionFrames(session)
     shots = [index for index, entry in enumerate(session.frames) if entry.get("shot")]
     progress = ProgressReporter(len(shots), tr("Validation {session}: screenshots").format(session=session.path.name))
-    checked = skipped = exact_shots = matched = total = 0
+    checked = skipped = flipped = exact_shots = matched = total = 0
     worst: list[tuple[float, int]] = []
     for index in shots:
         progress.advance()
         state = index - STATE_LAG_FRAMES
         if state < 0 or not frames.has(state):
             skipped += 1
+            continue
+        if flip_screen(frames.cps_a[frames.sample_index[state]]):
+            flipped += 1          # not reproduced: left out, reported
             continue
         if limit is not None and checked >= limit:
             break
@@ -388,11 +414,14 @@ def validate_session(session, limit: int | None = None, mismatch_dir=None) -> di
                                                 screenshot_rgb(rendered)], axis=1)).save(
                     folder / f"mismatch_{index + 1:06d}.png")
     worst.sort()
+    if flipped:
+        print(tr(FLIP_WARNING).format(session=session.path.name, count=flipped))
     return {
         "status": "validated" if checked else "no_comparable_screenshots",
         "screenshots": len(shots),
         "screenshots_validated": checked,
         "screenshots_skipped_without_state": skipped,
+        "flip_screen": flipped,
         "exact_screenshots": exact_shots,
         "exact_rgb_matches": matched,
         "screen_pixels": total,

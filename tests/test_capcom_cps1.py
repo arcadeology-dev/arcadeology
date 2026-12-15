@@ -156,6 +156,31 @@ class Cps1RenderTest(unittest.TestCase):
         self.assertTrue(((no_rom & 0xFFF) == cps1.BACKGROUND_PEN).all())   # no stars region: no stars, as in MAME
 
 
+class Cps1FlipScreenTest(unittest.TestCase):
+    def test_bit_15_of_the_video_control_flips_the_screen(self):
+        regs = np.zeros(0x40, dtype=np.uint8)
+        self.assertFalse(cps1.flip_screen(regs))
+        regs.view(">u2")[0x22 // 2] = 0x800E
+        self.assertTrue(cps1.flip_screen(regs))
+
+    def test_flipped_samples_are_counted_and_noted_in_the_summary(self):
+        from pysg.session_processing import summarize_graphics_report
+
+        normal, flipped = np.zeros(0x40, dtype=np.uint8), np.zeros(0x40, dtype=np.uint8)
+        flipped.view(">u2")[0x22 // 2] = 0x8000
+
+        class Session:
+            def sampled_share_frames(self, tag):
+                return [60, 120, 180], [normal, flipped, flipped]
+
+        self.assertEqual(cps1.flipped_samples(Session()), 2)
+        report = {"observed_object_patterns": 5, "patterns_with_palette_variants": 0,
+                  "tilemaps": {"status": "no_gfxram_samples"}, "scene_validation": {"s": {
+            "status": "validated", "exact_rgb_matches": 10, "screen_pixels": 10, "screenshots_validated": 1,
+            "flip_screen": 3}}}
+        self.assertIn("schermo capovolto in 3 schermate", summarize_graphics_report("cps1_report.json", report))
+
+
 class Cps1BoardTest(unittest.TestCase):
     def test_out_of_range_tilemap_codes_are_beyond_every_decoded_set(self):
         board = cps1.Cps1Board(ffight())

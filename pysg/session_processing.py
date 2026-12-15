@@ -138,17 +138,22 @@ def summarize_graphics_report(report_name: str, report: dict[str, Any]) -> str:
             parts.append(tr("Tilemap: no sample"))
         validation = report.get("scene_validation")
         if isinstance(validation, dict) and validation:
-            matched = screen = shots = 0
+            matched = screen = shots = flipped = 0
             for entry in validation.values():
                 if isinstance(entry, dict) and entry.get("status") == "validated":
                     matched += _count(entry, "exact_rgb_matches", report_name)
                     screen += _count(entry, "screen_pixels", report_name)
                     shots += _count(entry, "screenshots_validated", report_name)
+                if isinstance(entry, dict):
+                    flipped += int(entry.get("flip_screen") or 0)
             if screen:
                 parts.append(tr("Scene: {percent}% over {shots} screenshots").format(
                     percent=f"{100 * matched / screen:.2f}", shots=shots))
             else:
                 parts.append(tr("Scene: cannot be validated"))
+            if flipped:
+                parts.append(tr("screen flipped in {count} screenshots (Flip Screen DIP switch on)").format(
+                    count=flipped))
         return "; ".join(parts)
 
     if report_name == "megadrive_report.json":
