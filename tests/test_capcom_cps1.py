@@ -121,6 +121,40 @@ class Cps1RenderTest(unittest.TestCase):
         self.assertEqual(int(screen[0, 0]) & 0xFFF, 5)        # sprite over pen 3
         self.assertEqual(int(screen[0, 12]) & 0xFFF, 0x400 + 4)   # pen 4 (high) covers the sprite
 
+    def test_star_fields_scroll_cycle_and_need_the_stars_region(self):
+        config = cps1.game_config("forgottn")
+        stars = np.full(0x8000, 0x0F, dtype=np.uint8)            # colour & 0x1F == 0x0F: no dot
+        stars[8 * 0x105] = 0x83          # field 1, offs 0x105: x = 32 + 3, y = 5; bit 7: 15-step cycle
+        stars[8 * 0x002 + 4] = 0x21      # field 2, offs 2: x = 1, y = 2
+        regs_a = np.zeros(0x40, dtype=np.uint8)
+        a = regs_a.view(">u2")
+        a[0x18 // 2] = (35 - cps1.SCREEN_ORIGIN_X - 4) & 0x1FF       # field 1 dot -> screen (4, 1)
+        a[0x1A // 2] = (5 - cps1.SCREEN_ORIGIN_Y - 1) & 0xFF
+        a[0x1C // 2] = (1 - cps1.SCREEN_ORIGIN_X - 7) & 0x1FF        # field 2 dot -> screen (7, 3)
+        a[0x1E // 2] = (2 - cps1.SCREEN_ORIGIN_Y - 3) & 0xFF
+        regs_b = np.zeros(0x40, dtype=np.uint8)
+        b = regs_b.view(">u2")
+        b[config.layer_control // 2] = config.layer_enable[3] | config.layer_enable[4]
+        palette = np.arange(0xC00, dtype=np.uint32)
+        objects = sprite_list()
+        gfxram = np.zeros(cps2.GFXRAM_SIZE, dtype=np.uint8)
+
+        def render(frame_number, layer_control=None):
+            if layer_control is not None:
+                b[config.layer_control // 2] = layer_control
+            return cps1.render_frame(blank_graphics(), config, gfxram, regs_a, regs_b, objects, palette, 16, 8,
+                                     stars, frame_number) & 0xFFF
+
+        screen = render(16 * 16)                                  # step 16 % 15 = 1 for field 1, 0 for field 2
+        self.assertEqual(int(screen[1, 4]), 0x800 + ((0x83 & 0xE0) >> 1) + 1)
+        self.assertEqual(int(screen[3, 7]), 0xA00 + ((0x21 & 0xE0) >> 1))
+        self.assertEqual(int((screen != cps1.BACKGROUND_PEN).sum()), 2)
+        self.assertEqual(int(render(16 * 17)[3, 7]), 0xA00 + ((0x21 & 0xE0) >> 1) + 1)
+        off = render(0, 0)                                         # CPS-B 01: one pair of bits for both fields
+        self.assertTrue((off == cps1.BACKGROUND_PEN).all())
+        no_rom = cps1.render_frame(blank_graphics(), config, gfxram, regs_a, regs_b, objects, palette, 16, 8)
+        self.assertTrue(((no_rom & 0xFFF) == cps1.BACKGROUND_PEN).all())   # no stars region: no stars, as in MAME
+
 
 class Cps1BoardTest(unittest.TestCase):
     def test_out_of_range_tilemap_codes_are_beyond_every_decoded_set(self):

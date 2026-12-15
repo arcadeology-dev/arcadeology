@@ -11,11 +11,17 @@ The CPS-1 shares the CPS-2 graphics: the same tile layouts, the same three scrol
   range = transparent tile): families/cps1_games.json, generated from MAME by tools/make_cps1_configs.py;
 - layer order: four 2-bit fields of the layer control (0 = sprites); the pens of the layer just below the sprites
   whose bit is set in the priority mask of their tile group are drawn over the sprites;
-- background pen 0xBFF.
+- background pen 0xBFF;
+- two star fields (Forgotten Worlds, Lost Worlds, Strider, the CPS Changer Street Fighter Zero), drawn over the
+  background and under every layer: dots from the "stars" ROM region, scrolled by CPS-A registers 0x18-0x1E, with
+  colours that cycle every 16 frames (`render_stars`).
 
 Validated pixel-perfect on Final Fight (ffight): the screenshot of frame N shows the sprite list, graphics RAM and
 CPS-A / CPS-B registers of the end of frame N - 1 and the palette of frame N.
-Not handled yet: the star field (Forgotten Worlds, Strider...), flip screen, the bootleg corrections (`kludge`).
+Star field validated pixel-perfect on Forgotten Worlds (forgottna attract: 40 screenshots, stars in 31, colour cycle
+in different phases) and Strider (40, stars in 2); the colour cycle uses the screen frame number (the plugin records
+"frame_number_offset", -1: MAME counts the frames from 0).
+Not handled yet: flip screen, the bootleg corrections (`kludge`).
 """
 from __future__ import annotations
 
@@ -39,6 +45,11 @@ SESSION_ITEMS = (SPRITE_LIST_ITEM,)
 # State of the end of frame N - 1 is on the screenshot of frame N; the palette is the one of frame N.
 STATE_LAG_FRAMES = 1
 PALETTE_LAG_FRAMES = 0
+STARS_REGION = ":stars"
+STARS_COUNT = 0x1000            # MAME m_stars_rom_size / 2: the first 0x4000 bytes, 8 per dot pair
+STARS_SCROLL = {1: (0x18, 0x1A), 2: (0x1C, 0x1E)}   # CPS-A byte offsets of x, y
+STARS_PEN = {1: 0x800, 2: 0xA00}
+STARS_ROM_BYTE = {1: 0, 2: 4}
 GFX_SHIFT = {"sprites": 1, "scroll1": 0, "scroll2": 1, "scroll3": 3}
 LAYER_GFX = {1: "scroll1", 2: "scroll2", 3: "scroll3"}
 
@@ -228,16 +239,47 @@ def enabled_layers(config: Cps1Config, layer_control: int, video_control: int) -
     }
 
 
+def star_dots(stars_rom: np.ndarray, field: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """x, y (before scrolling) and colour byte of the dots of star field 1 or 2 (MAME cps1_render_stars)."""
+    offs = np.arange(STARS_COUNT)
+    col = np.asarray(stars_rom, dtype=np.uint8)[8 * offs + STARS_ROM_BYTE[field]].astype(np.int64)
+    keep = (col & 0x1F) != 0x0F
+    offs, col = offs[keep], col[keep]
+    return (offs // 256) * 32 + (col & 0x1F), offs % 256, col
+
+
+def render_stars(out: np.ndarray, stars_rom: np.ndarray, config: Cps1Config, layer_control: int,
+                 regs_a: np.ndarray, palette: np.ndarray, frame_number: int) -> None:
+    """Draw the enabled star fields into the screen (field 2 first, field 1 over it), like MAME: the dot of offset
+    offs is at x = offs / 256 * 32 + (colour & 0x1F) - scroll x (9 bits), y = offs % 256 - scroll y (8 bits); its
+    pen cycles through 16 (15 if colour bit 7) steps, one every 16 frames."""
+    height, width = out.shape
+    for field, mask in ((2, config.layer_enable[4]), (1, config.layer_enable[3])):
+        if not layer_control & mask:
+            continue
+        x, y, col = star_dots(stars_rom, field)
+        scroll_x, scroll_y = (int(regs_a[offset // 2]) for offset in STARS_SCROLL[field])
+        sx = ((x - scroll_x) & 0x1FF) - SCREEN_ORIGIN_X
+        sy = ((y - scroll_y) & 0xFF) - SCREEN_ORIGIN_Y
+        step = (frame_number // 16) % np.where(col & 0x80, 15, 16)
+        pen = STARS_PEN[field] + ((col & 0xE0) >> 1) + step
+        inside = (sx >= 0) & (sx < width) & (sy >= 0) & (sy < height)
+        out[sy[inside], sx[inside]] = palette[pen[inside]] | 0xFF000000
+
+
 def render_frame(graphics: cps2.Cps2TileGraphics, config: Cps1Config, gfxram: np.ndarray, cps_a_regs: np.ndarray,
                  cps_b_regs: np.ndarray, objects: np.ndarray, palette: np.ndarray, width: int = 384,
-                 height: int = 224) -> np.ndarray:
-    """The visible screen as ARGB (MAME 0.282 screen_update_cps1 without stars and flip screen)."""
+                 height: int = 224, stars_rom: np.ndarray | None = None, frame_number: int = 0) -> np.ndarray:
+    """The visible screen as ARGB (MAME 0.282 screen_update_cps1 without flip screen). The star fields are drawn
+    only with the "stars" ROM region, as in MAME."""
     regs_a = np.asarray(cps_a_regs, dtype=np.uint8).view(">u2")
     regs_b = np.asarray(cps_b_regs, dtype=np.uint8).view(">u2")
     layer_control = int(regs_b[config.layer_control // 2])
     enabled = enabled_layers(config, layer_control, int(regs_a[0x22 // 2]))
     masks = np.array([int(regs_b[offset // 2]) if offset >= 0 else 0 for offset in config.priority], dtype=np.int64)
     out = np.full((height, width), int(palette[BACKGROUND_PEN]) | 0xFF000000, dtype=np.uint32)
+    if stars_rom is not None:
+        render_stars(out, stars_rom, config, layer_control, regs_a, palette, frame_number)
     layers = {layer: layer_pens(graphics, config, gfxram, cps_a_regs, layer, width, height)
               for layer in (1, 2, 3) if enabled[layer]}
     order = [(layer_control >> shift) & 3 for shift in (6, 8, 10, 12)]
@@ -281,11 +323,23 @@ class Cps1SessionFrames:
         return self.session.palettes[self.session.frames[index]["pal"]]
 
     def render(self, index: int, palette_index: int | None = None) -> np.ndarray:
+        """State of frame index `index`, palette (and star colour cycle) of frame index `palette_index`."""
         sample = self.sample_index[index]
         screen = self.session.manifest["screen"]
+        shown = index if palette_index is None else palette_index
         return render_frame(self.graphics, self.config, self.gfxram[sample], self.cps_a[sample], self.cps_b[index],
-                            self.objects[index], self.palette(index if palette_index is None else palette_index),
-                            screen["width"], screen["height"])
+                            self.objects[index], self.palette(shown), screen["width"], screen["height"],
+                            self.stars_rom, screen.get("frame_number_offset", 0) + shown + 1)
+
+    @property
+    def stars_rom(self) -> np.ndarray | None:
+        """The "stars" ROM region (only the games with a star field have it)."""
+        if not hasattr(self, "_stars_rom"):
+            try:
+                self._stars_rom = self.session.region(STARS_REGION)
+            except KeyError:
+                self._stars_rom = None
+        return self._stars_rom
 
     @property
     def graphics(self) -> cps2.Cps2TileGraphics:

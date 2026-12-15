@@ -449,6 +449,11 @@ local function on_frame()
   local m = manager.machine
   st.frame = st.frame + 1
   local n = st.frame
+  if n == 1 and st.screen then
+    -- screen frame number - plugin frame (CPS-1 star colours cycle with the screen frame number)
+    local ok, number = pcall(function() return st.screen:frame_number() end)
+    if ok and type(number) == "number" then st.frame_number_offset = number - n end
+  end
 
   local sparse_frame = st.share_every <= 0
     or (n >= st.share_phase and (n - st.share_phase) % st.share_every == 0)
@@ -620,9 +625,10 @@ local function stop()
   if st.screen then w, h = st.screen.width, st.screen.height end
   -- refresh rate (Hz): the game's real time for frame numbers (Neo Geo 59.19, not 60)
   local refresh = ""
+  if st.frame_number_offset then refresh = ',"frame_number_offset":' .. st.frame_number_offset end
   if st.screen then
     local ok, hz = pcall(function() return st.screen.refresh end)
-    if ok and type(hz) == "number" and hz > 0 then refresh = ',"refresh":' .. (string.format('%.6f', hz):gsub(',', '.')) end  -- '.' whatever the locale
+    if ok and type(hz) == "number" and hz > 0 then refresh = refresh .. ',"refresh":' .. (string.format('%.6f', hz):gsub(',', '.')) end  -- '.' whatever the locale
   end
   -- a cartridge (capture.ps1 -Machine): the session belongs to the cartridge, not to the system that runs it
   local setname = os.getenv("SG_SETNAME")
