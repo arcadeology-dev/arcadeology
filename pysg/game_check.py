@@ -21,6 +21,7 @@ COMMUNITY_FILES = {game_data.PROFILE_FILE, game_data.CHEATS_DATA_FILE, game_data
                    game_data.TRACKS_FILE, game_data.NOTES_FILE}
 LOCAL_ONLY_FILES = {game_data.CHEATS_FILE, game_data.SOUND_PS1_FILE}
 CODE_SUFFIXES = {".lua", ".ps1", ".psm1", ".py", ".pyw", ".cmd", ".bat", ".exe", ".dll", ".js", ".vbs", ".sh"}
+LIVE_CODE_RE = re.compile(r"^live(:\d+)?$")    # tracks.txt: the game's own sound, recorded from that frame
 SOUND_KEYS = {"protocol", "cmd", "irq", "qs_cmd", "qs_wait", "qs_wait_max", "boot", "gap", "stop", "idle", "patch",
               "halt", "kick", "source", "mb_cpu", "mb_music", "mb_sfx", "mb_ready", "poke16"}
 PROFILE_KEYS = {"setname", "title", "graphics", "hardware_profile", "capture_frames", "audio", "audio_auto",
@@ -279,7 +280,7 @@ class GameCheck:
                 self.error(tr("{where}: format \"code|name.wav|seconds\"").format(where=where))
                 continue
             code, name, seconds = (field.strip() for field in fields)
-            if _number(code) is None:
+            if _number(code) is None and not LIVE_CODE_RE.match(code):
                 self.error(tr("{where}: invalid code {code!r}").format(where=where, code=code))
             if not TRACK_RE.match(name):
                 self.error(tr("{where}: name {name!r}: it must start with music_, sfx_ or voice_ and end with .wav").format(

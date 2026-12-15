@@ -77,11 +77,14 @@ class GameCheckTests(unittest.TestCase):
         sound = {"protocol": "mailbox", "mb_cpu": ":genesis_snd_z80", "mb_music": "0x1F81", "mb_sfx": "0x1F83",
                  "mb_ready": "0x1FAD=0", "poke16": "0xA11100=0x0000", "halt": ":maincpu:scan", "stop": "10"}
         folder = self.folder("local", "gods", {"profile.json": json.dumps(profile), "sound.json": json.dumps(sound),
-                                               "tracks.txt": "0|music_000.wav|330\n1|sfx_001.wav|8\n"})
+                                               "tracks.txt": "live:505|music_title.wav|80\n0|music_000.wav|330\n1|sfx_001.wav|8\n"})
 
         findings = check_game_folder(folder, None, HARDWARE)
 
-        self.assertEqual([f.message for f in findings if "sound.json" in f.message], [])
+        self.assertEqual([f.message for f in findings if "sound.json" in f.message or "tracks.txt" in f.message], [])
+        # a live track (the game's own sound from a frame) is counted by the app like the others
+        self.assertEqual(app.parse_soundtest_completion("traccia 1 codice live -> music_title.wav: 80,0 s registrati"),
+                         (1, "music_title.wav"))
 
 
 if __name__ == "__main__":

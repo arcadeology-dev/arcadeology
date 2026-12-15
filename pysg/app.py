@@ -84,7 +84,7 @@ ProgressCallback = Callable[[int, int, str], None]
 ProcessTreeCallback = Callable[[ProcessTree | None], None]
 Operation = Callable[[Callable[[str], None], ProgressCallback, ProcessTreeCallback], object]
 SOUNDTEST_TRACK_RE = re.compile(
-    r"^traccia (\d+) codice \d+ -> (.+): [\d.,]+ s registrati$"
+    r"^traccia (\d+) codice \S+ -> (.+): [\d.,]+ s registrati$"
 )
 
 

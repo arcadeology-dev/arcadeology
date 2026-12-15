@@ -89,11 +89,22 @@ local screen = m.screens[":screen"]
 if not screen then for _, sc in pairs(m.screens) do screen = sc; break end end
 local FPS = 1 / screen.frame_period
 
-local tracks = {}
+-- Live tracks, code "live" or "live:<frame>": the game's own sound, recorded while it runs freely from that frame
+-- (default 1) for the track's seconds, before the main CPU is stopped (music the game plays with the help of its main
+-- CPU, e.g. Gods' title theme). They are recorded first, in their order, during the boot; the boot waits for them.
+local tracks, lives = {}, {}
 for line in io.lines((assert(os.getenv("SG_TRACKS"), "SG_TRACKS mancante"))) do
   local code, name, secs = line:match("^%s*([^|]+)|([^|]+)|([^|]+)")
-  if code then tracks[#tracks + 1] = { code = tonumber(code), name = name, max_s = tonumber(secs) } end
+  if code then
+    local from = code:match("^%s*live%s*:?%s*(%d*)%s*$")
+    if from then
+      lives[#lives + 1] = { name = name, max_s = tonumber(secs), from = tonumber(from) or 1 }
+    else
+      tracks[#tracks + 1] = { code = tonumber(code), name = name, max_s = tonumber(secs) }
+    end
+  end
 end
+local live_i, live_t0 = 1, nil
 
 local space = m.devices[":maincpu"].spaces["program"]
 local log = assert(io.open(OUT .. "/soundtest_log.txt", "w"))
@@ -105,7 +116,7 @@ if QS_WAIT then
     game_sent_sound = true
   end)
 end
-p("tracce: %d, fps %.3f, early=%s", #tracks, FPS, tostring(EARLY))
+p("tracce: %d, fps %.3f, early=%s", #tracks + #lives, FPS, tostring(EARLY))
 if EARLY then os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '\\chunks" 2>nul') end
 
 local function patch()
@@ -220,6 +231,17 @@ sg_st_sub = emu.add_machine_frame_notifier(function()
   if mb_ready then mailbox_space():write_u8(MB_READY_ADDR, MB_READY_VALUE) end
   if idle_pending then space:write_u8(CMD, IDLE); idle_pending = false; return end
   if phase == "boot" then
+    local lt = lives[live_i]
+    if lt then
+      if not live_t0 and frame >= lt.from then
+        m.sound:start_recording(OUT .. "/" .. lt.name); live_t0 = frame
+      elseif live_t0 and frame - live_t0 >= lt.max_s * FPS then
+        m.sound:stop_recording()
+        p("traccia %d codice live -> %s: %.1f s registrati", live_i, lt.name, (frame - live_t0) / FPS)
+        live_i, live_t0 = live_i + 1, nil
+      end
+      return
+    end
     if game_sent_sound and QS_WAIT and not logged_wait then
       logged_wait = true; p("primo comando audio del gioco entro il frame %d", frame)
     end
@@ -282,7 +304,7 @@ sg_st_sub = emu.add_machine_frame_notifier(function()
     end
     if done then
       if not EARLY then m.sound:stop_recording() end
-      p("traccia %d codice %d -> %s: %.1f s registrati", idx, tr.code, tr.name, (frame - t0) / FPS)
+      p("traccia %d codice %d -> %s: %.1f s registrati", idx + #lives, tr.code, tr.name, (frame - t0) / FPS)
       phase = "next"
     end
   end
