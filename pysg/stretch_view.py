@@ -64,13 +64,13 @@ def nearest_shot(shots: list[int], frame: int) -> int | None:
 # +390 MB), mslug_dense_test 8,760 frames (131 s, +910 MB); Gods (Mega Drive) 1,501 frames: capture 16 s up to frame
 # 5,800, analysis 8 s
 # times real time: the game played again up to the stretch
-CAPTURE_SPEED = {"neogeo": 7.0, "cps2": 5.0, "megadrive": 7.0}
+CAPTURE_SPEED = {"neogeo": 7.0, "cps1": 5.0, "cps2": 5.0, "megadrive": 7.0}
 # times real time inside the stretch (every frame saved)
-DENSE_SPEED = {"neogeo": 3.0, "cps2": 2.0, "megadrive": 3.0}
+DENSE_SPEED = {"neogeo": 3.0, "cps1": 3.0, "cps2": 2.0, "megadrive": 3.0}
 # frames a second: objects followed, animations found
-ANALYSIS_FPS = {"neogeo": 110.0, "cps2": 190.0, "megadrive": 180.0}
+ANALYSIS_FPS = {"neogeo": 110.0, "cps1": 190.0, "cps2": 190.0, "megadrive": 180.0}
 # seconds: graphics decoded, pictures of the proposals written
-ANALYSIS_START = {"neogeo": 10, "cps2": 25, "megadrive": 3}
+ANALYSIS_START = {"neogeo": 10, "cps1": 10, "cps2": 25, "megadrive": 3}
 START_SECONDS = 15                                 # MAME start, packing the session
 ANALYSIS_BYTES_PER_FRAME = 15_000                  # memory that grows with the stretch (patterns, long tracks)
 ANALYSIS_BASE_BYTES = 900_000_000                  # graphics, pictures of the proposals, session, Python
@@ -80,7 +80,7 @@ LONG_WAIT = 30 * 60                                # seconds: above, the summary
 
 
 # Hz, for sessions captured before "refresh" (Mega Drive sessions always have it: 50 or 60 Hz by region)
-FAMILY_REFRESH = {"neogeo": 59.185606, "cps2": 59.637405, "megadrive": 59.922743}
+FAMILY_REFRESH = {"neogeo": 59.185606, "cps1": 59.637405, "cps2": 59.637405, "megadrive": 59.922743}
 TIMECODE_RE = re.compile(r"^\s*(?:(\d+):)?(\d{1,2}):(\d{1,2})\s*$")
 
 

@@ -5,6 +5,7 @@ import unittest
 
 import numpy as np
 
+from pysg import cps1_animations as cps1a
 from pysg.boards import capcom_cps1 as cps1
 from pysg.boards import capcom_cps2 as cps2
 
@@ -158,6 +159,62 @@ class Cps1BoardTest(unittest.TestCase):
         sprites = board.iter_sprite_objects(sprite_list((100, 50, 0x101, 3), (108, 58, 0x102, 3),
                                                         (108, 58, 0x103, 3)))
         self.assertEqual(len(sprites), 3)
+
+
+class FakeSession:
+    def __init__(self, family="cps1", every=1):
+        self.manifest = {"family": family, "frame_items": [{"tag": cps1.SPRITE_LIST_ITEM, "every": every}]}
+
+    def has_item(self, tag):
+        return any(item["tag"] == tag for item in self.manifest["frame_items"])
+
+
+def objects_with(frames, opaque=(0x101, 0x102, 0x111, 0x200, 0x300)):
+    objects = cps1a.Cps1Objects.__new__(cps1a.Cps1Objects)
+    objects.config = ffight()
+    objects.tiles = np.full((0x8000, 16, 16), cps1.TRANSPARENT, dtype=np.uint8)
+    for code in opaque:
+        objects.tiles[cps1.map_code(objects.config, "sprites", code)] = 1
+    objects.codes = cps1.code_table(objects.config, "sprites")
+    objects._empty = {}
+    objects.objects = frames
+    objects.width, objects.height = 384, 224
+    objects.layouts, objects._ids = [], {}
+    return objects
+
+
+class Cps1AnimationTest(unittest.TestCase):
+    def test_dense_sessions_are_recognised(self):
+        self.assertTrue(cps1a.is_cps1_session(FakeSession()))
+        self.assertTrue(cps1a.dense(FakeSession()))
+        self.assertFalse(cps1a.dense(FakeSession(every=5)))
+        self.assertEqual(cps1a.missing_data(FakeSession()), [])
+
+    def test_runs_of_entries_are_parts_and_later_entries_come_last(self):
+        frame = sprite_list(
+            (164, 66, 0x101, 3), (180, 66, 0x102, 3), (164, 82, 0x111, 3),     # one character: a run
+            (300, 66, 0x200, 3),                                            # far away: another part
+            (164, 98, 0x150, 3),                                            # empty tile: left out
+        )
+        entries = objects_with([frame]).entries(0)
+        self.assertEqual(len(entries), 2)
+        # MAME draws the first entry on top: the list is reversed, the character comes last
+        self.assertEqual(entries[1][0], 3)
+        self.assertEqual(len(entries[1][3]), 3)
+        self.assertEqual(entries[1][3][0][1:], (164 - cps1.SCREEN_ORIGIN_X, 66 - cps1.SCREEN_ORIGIN_Y))
+        self.assertEqual(len(entries[0][3]), 1)
+
+    def test_tiles_partly_left_of_the_screen_keep_negative_coordinates_and_wrapped_ones_are_hidden(self):
+        frame = sprite_list((56, 66, 0x300, 2), (0x1F8, 66, 0x300, 2))   # no wrap: x 504 is beyond the screen
+        entries = objects_with([frame]).entries(0)
+        self.assertEqual([entry[3][0][1] for entry in entries], [56 - cps1.SCREEN_ORIGIN_X])
+
+    def test_frames_give_one_item_per_entity(self):
+        frame = sprite_list((164, 66, 0x101, 3), (180, 66, 0x102, 3), (300, 66, 0x200, 3))
+        frames = list(objects_with([frame, frame]).iter_frames())
+        self.assertEqual([index for index, _ in frames], [0, 1])
+        self.assertEqual(len(frames[0][1]), 2)
+        self.assertEqual(frames[0][1][0].pattern, frames[1][1][0].pattern)
 
 
 if __name__ == "__main__":

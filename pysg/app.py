@@ -267,9 +267,9 @@ def remove_partial(root: Path, path: Path, log: Callable[[str], None] | None = N
 
 
 def stretch_available(profile: dict | None) -> bool:
-    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo, CPS-2,
-    Mega Drive)."""
-    return bool(profile) and profile.get("graphics") in ("neogeo", "cps2", "megadrive")
+    """Stretches of a recorded game can be captured: its sprites can be turned into animations (Neo Geo, CPS-1,
+    CPS-2, Mega Drive)."""
+    return bool(profile) and profile.get("graphics") in ("neogeo", "cps1", "cps2", "megadrive")
 
 
 def stretch_origin(session: Path) -> Path:

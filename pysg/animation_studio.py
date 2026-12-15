@@ -10,8 +10,8 @@ Output of a session, all in <root>/<set>/animations/<session>/:
     proposals/   (replaced at each run) <kind>/NNN.png, sheet_<kind>.png, report.json
     tracks/<frame>_<x>_<y>/   pose_NNN.png, track.json
     custom/      <name>.png (animated), <name>_strip.png, <name>.json
-Neo Geo, CPS-2 and Mega Drive sessions (the objects come from `neogeo_animations` / `cps2_animations` /
-`megadrive_animations`).
+Neo Geo, CPS-1, CPS-2 and Mega Drive sessions (the objects come from `neogeo_animations` / `cps1_animations` /
+`cps2_animations` / `megadrive_animations`).
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ REPLAY_MAX_DIFFERING = 0.1     # share of compared frames allowed to differ (a f
 
 def replay_differences(original: Path, copy: Path) -> tuple[int, list[int], int | None]:
     """Compares a session played again (a stretch of an automatic tour) with the original on the frames both
-    saved: their sprites (Neo Geo and Mega Drive video RAM, CPS-2 object RAM). Returns how many frames were compared, the frame
+    saved: their sprites (Neo Geo and Mega Drive video RAM, CPS-2 object RAM, CPS-1 sprite list). Returns how many frames were compared, the frame
     indexes that differ and the last frame index compared."""
     from .boards import capcom_cps2 as cps2
     from .session import Session, share_has_frame
@@ -49,7 +49,7 @@ def replay_differences(original: Path, copy: Path) -> tuple[int, list[int], int 
     for tag in cps2.OBJECT_RAM_SHARES:
         if first.has_share(tag) and second.has_share(tag):
             pairs.append((first.share_frames(tag), second.share_frames(tag)))
-    for tag in ("videoram", "vram"):            # Neo Geo, Mega Drive video RAM
+    for tag in ("videoram", "vram", "buffered_obj"):    # Neo Geo, Mega Drive video RAM, CPS-1 sprite list
         if not pairs and first.has_item(tag) and second.has_item(tag):
             pairs.append((first.item_frames(tag), second.item_frames(tag)))
     if not pairs:
@@ -73,8 +73,9 @@ def same_game(compared: int, differing: list[int], last_compared: int | None) ->
 
 
 def require_dense(session) -> None:
-    """Animations need the sprites of every frame: a stretch captured with -ShareEvery 1 (Neo Geo, CPS-2 or Mega
-    Drive)."""
+    """Animations need the sprites of every frame: a stretch captured with -ShareEvery 1 (Neo Geo, CPS-1, CPS-2 or
+    Mega Drive)."""
+    from . import cps1_animations as cps1a
     from . import cps2_animations as cps2a
     from . import megadrive_animations as mda
     from .boards import snk_neogeo as ng
@@ -87,6 +88,15 @@ def require_dense(session) -> None:
         if not mda.dense(session):
             raise SystemExit(tr("{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)")
                              .format(session=session.path))
+        return
+    if cps1a.is_cps1_session(session):
+        missing = cps1a.missing_data(session)
+        if missing:
+            raise SystemExit(tr("{session}: CPS-1 data missing {items}; capture with the updated plugin").format(
+                session=session.path, items=', '.join(missing)))
+        if not cps1a.dense(session):
+            raise SystemExit(tr("{session}: animations need the sprite list of every frame (capture with "
+                                "-ShareEvery 1)").format(session=session.path))
         return
     if cps2a.is_cps2_session(session):
         missing = cps2a.missing_data(session)
@@ -110,7 +120,11 @@ def require_dense(session) -> None:
 def session_objects(session):
     """The objects of a dense session (checked), for its hardware family."""
     require_dense(session)
+    from . import cps1_animations as cps1a
     from . import cps2_animations as cps2a
+
+    if cps1a.is_cps1_session(session):
+        return cps1a.Cps1Objects(session)
 
     if cps2a.is_cps2_session(session):
         return cps2a.Cps2Objects(session)

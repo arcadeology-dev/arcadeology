@@ -17,8 +17,8 @@ msgid "--sample-every must be greater than zero"
 msgstr ""
 
 #: pysg/__main__.py:1620
-#: pysg/__main__.py:2209
-#: pysg/__main__.py:2355
+#: pysg/__main__.py:2213
+#: pysg/__main__.py:2359
 #, python-brace-format
 msgid "invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)"
 msgstr ""
@@ -28,240 +28,240 @@ msgstr ""
 msgid "{set}: CPS-1 bootleg or hack that MAME draws with special corrections; not supported yet"
 msgstr ""
 
-#: pysg/__main__.py:1644
+#: pysg/__main__.py:1648
 msgid "--min-palette-frames cannot be negative"
 msgstr ""
 
-#: pysg/__main__.py:1680
+#: pysg/__main__.py:1684
 #, python-brace-format
 msgid "{session}: the session contains no object RAM frames"
 msgstr ""
 
-#: pysg/__main__.py:1693
+#: pysg/__main__.py:1697
 #, python-brace-format
 msgid "Analysis {session}: frames"
 msgstr ""
 
-#: pysg/__main__.py:2162
+#: pysg/__main__.py:2166
 #, python-brace-format
 msgid "{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated"
 msgstr ""
 
-#: pysg/__main__.py:2164
+#: pysg/__main__.py:2168
 #, python-brace-format
 msgid "output in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2166
+#: pysg/__main__.py:2170
 #, python-brace-format
 msgid "grouped and variant sheets copied to {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2199
-#: pysg/animation_studio.py:102
+#: pysg/__main__.py:2203
+#: pysg/animation_studio.py:112
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2204
-#: pysg/__main__.py:2350
+#: pysg/__main__.py:2208
+#: pysg/__main__.py:2354
 #, python-brace-format
 msgid "Sessions of different games: {names}"
 msgstr ""
 
-#: pysg/__main__.py:2214
-#: pysg/__main__.py:2359
+#: pysg/__main__.py:2218
+#: pysg/__main__.py:2363
 #, python-brace-format
 msgid "No session contains the read {read!r}"
 msgstr ""
 
-#: pysg/__main__.py:2227
+#: pysg/__main__.py:2231
 #, python-brace-format
 msgid "Neo Geo: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2237
-#: pysg/__main__.py:2372
+#: pysg/__main__.py:2241
+#: pysg/__main__.py:2376
 msgid "Sheets: levels"
 msgstr ""
 
-#: pysg/__main__.py:2260
+#: pysg/__main__.py:2264
 #, python-brace-format
 msgid "{session}: Neo Geo scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2277
+#: pysg/__main__.py:2281
 #, python-brace-format
 msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2294
+#: pysg/__main__.py:2298
 #, python-brace-format
 msgid "Compressing {name}: files"
 msgstr ""
 
-#: pysg/__main__.py:2301
+#: pysg/__main__.py:2305
 #, python-brace-format
 msgid "{name}: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2304
+#: pysg/__main__.py:2308
 #, python-brace-format
 msgid "{name}: already compressed"
 msgstr ""
 
-#: pysg/__main__.py:2306
+#: pysg/__main__.py:2310
 #, python-brace-format
 msgid "Total: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2345
-#: pysg/animation_studio.py:85
+#: pysg/__main__.py:2349
+#: pysg/animation_studio.py:86
 #, python-brace-format
 msgid "{session}: Mega Drive data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2365
+#: pysg/__main__.py:2369
 #, python-brace-format
 msgid "Mega Drive: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2393
+#: pysg/__main__.py:2397
 #, python-brace-format
 msgid "{session}: Mega Drive scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2414
+#: pysg/__main__.py:2418
 #, python-brace-format
 msgid "Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2425
+#: pysg/__main__.py:2429
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)"
 msgstr ""
 
-#: pysg/__main__.py:2440
+#: pysg/__main__.py:2444
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without the captured state)"
 msgstr ""
 
-#: pysg/__main__.py:2460
+#: pysg/__main__.py:2464
 #, python-brace-format
 msgid "{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2464
+#: pysg/__main__.py:2468
 #, python-brace-format
 msgid "Duration: {seconds:.0f} s"
 msgstr ""
 
-#: pysg/__main__.py:2474
+#: pysg/__main__.py:2478
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
 msgstr ""
 
-#: pysg/__main__.py:2500
+#: pysg/__main__.py:2504
 #: pysg/app.py:2444
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2506
+#: pysg/__main__.py:2510
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr ""
 
-#: pysg/__main__.py:2516
+#: pysg/__main__.py:2520
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr ""
 
-#: pysg/__main__.py:2529
+#: pysg/__main__.py:2533
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr ""
 
-#: pysg/__main__.py:2530
+#: pysg/__main__.py:2534
 msgid "MAME probes"
 msgstr ""
 
-#: pysg/__main__.py:2543
+#: pysg/__main__.py:2547
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr ""
 
-#: pysg/__main__.py:2546
+#: pysg/__main__.py:2550
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr ""
 
-#: pysg/__main__.py:2558
-#: pysg/__main__.py:2578
+#: pysg/__main__.py:2562
+#: pysg/__main__.py:2582
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr ""
 
-#: pysg/__main__.py:2561
-#: pysg/__main__.py:2581
+#: pysg/__main__.py:2565
+#: pysg/__main__.py:2585
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr ""
 
-#: pysg/__main__.py:2565
+#: pysg/__main__.py:2569
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr ""
 
-#: pysg/__main__.py:2584
+#: pysg/__main__.py:2588
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2597
+#: pysg/__main__.py:2601
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr ""
 
-#: pysg/__main__.py:2605
+#: pysg/__main__.py:2609
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr ""
 
-#: pysg/__main__.py:2607
+#: pysg/__main__.py:2611
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2608
+#: pysg/__main__.py:2612
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2618
+#: pysg/__main__.py:2622
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2619
+#: pysg/__main__.py:2623
 #, python-brace-format
 msgid "included: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2621
+#: pysg/__main__.py:2625
 #, python-brace-format
 msgid "left out: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2626
+#: pysg/__main__.py:2630
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr ""
 
-#: pysg/__main__.py:2628
+#: pysg/__main__.py:2632
 msgid "check: valid and shareable profile"
 msgstr ""
 
-#: pysg/__main__.py:2636
+#: pysg/__main__.py:2640
 msgid "no scanned effect to group"
 msgstr ""
 
@@ -273,53 +273,63 @@ msgstr ""
 msgid "Validation {session}: screenshots"
 msgstr ""
 
-#: pysg/animation_studio.py:106
-#: pysg/animation_studio.py:88
-#, python-brace-format
-msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
-msgstr ""
-
-#: pysg/animation_studio.py:195
-#: pysg/animation_studio.py:325
-#, python-brace-format
-msgid "Animations · {session}: frames"
-msgstr ""
-
-#: pysg/animation_studio.py:333
-#, python-brace-format
-msgid "No object at {x},{y} on frame {frame}"
-msgstr ""
-
-#: pysg/animation_studio.py:385
-msgid "No pose chosen"
-msgstr ""
-
-#: pysg/animation_studio.py:427
-msgid "No frames to save"
-msgstr ""
-
-#: pysg/animation_studio.py:465
-msgid "Write a name."
-msgstr ""
-
-#: pysg/animation_studio.py:471
-#, python-brace-format
-msgid "An animation named {name} exists."
-msgstr ""
-
-#: pysg/animation_studio.py:486
-#, python-brace-format
-msgid "{name} is not in the report of the proposals."
-msgstr ""
-
-#: pysg/animation_studio.py:94
+#: pysg/animation_studio.py:104
 #, python-brace-format
 msgid "{session}: CPS-2 data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/animation_studio.py:97
+#: pysg/animation_studio.py:107
 #, python-brace-format
 msgid "{session}: animations need the object RAM of every frame (capture with -ShareEvery 1)"
+msgstr ""
+
+#: pysg/animation_studio.py:116
+#: pysg/animation_studio.py:89
+#, python-brace-format
+msgid "{session}: animations need the VRAM of every frame (capture with -ShareEvery 1)"
+msgstr ""
+
+#: pysg/animation_studio.py:209
+#: pysg/animation_studio.py:339
+#, python-brace-format
+msgid "Animations · {session}: frames"
+msgstr ""
+
+#: pysg/animation_studio.py:347
+#, python-brace-format
+msgid "No object at {x},{y} on frame {frame}"
+msgstr ""
+
+#: pysg/animation_studio.py:399
+msgid "No pose chosen"
+msgstr ""
+
+#: pysg/animation_studio.py:441
+msgid "No frames to save"
+msgstr ""
+
+#: pysg/animation_studio.py:479
+msgid "Write a name."
+msgstr ""
+
+#: pysg/animation_studio.py:485
+#, python-brace-format
+msgid "An animation named {name} exists."
+msgstr ""
+
+#: pysg/animation_studio.py:500
+#, python-brace-format
+msgid "{name} is not in the report of the proposals."
+msgstr ""
+
+#: pysg/animation_studio.py:95
+#, python-brace-format
+msgid "{session}: CPS-1 data missing {items}; capture with the updated plugin"
+msgstr ""
+
+#: pysg/animation_studio.py:98
+#, python-brace-format
+msgid "{session}: animations need the sprite list of every frame (capture with -ShareEvery 1)"
 msgstr ""
 
 #: pysg/animation_view.py:141
