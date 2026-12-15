@@ -1,10 +1,12 @@
 """Shareable copy of one of the user's game folders (local/<set>/ -> share/<set>/): `pysg export-game`.
 
 Kept: profile.json reduced to the game's own fields (values equal to the family's app_profile or tour template are
-dropped: the family supplies them), cheats.txt, notes.md. Left out: code (cheats.lua, sound.ps1: not accepted from
-the community), sound.json / tracks.txt (track names copied from BridgeM1 lists; the family's automatic audio
-setup rebuilds the configuration from the user's own BridgeM1 copy, effect scan and grouping included) and any
-other file (study data, backups). The copy is then checked as a community profile.
+dropped: the family supplies them), cheats.txt, notes.md, and sound.json / tracks.txt when the family cannot
+rebuild them (no automatic audio setup: Mega Drive drivers are studied game by game and have no M1 lists). Left
+out: code (cheats.lua, sound.ps1: not accepted from the community), sound.json / tracks.txt of the families with
+an automatic audio setup (track names copied from BridgeM1 lists; the setup rebuilds the configuration from the
+user's own BridgeM1 copy, effect scan and grouping included) and any other file (study data, backups). The copy is
+then checked as a community profile.
 """
 from __future__ import annotations
 
@@ -31,6 +33,17 @@ def _without_defaults(value: dict, defaults: dict) -> dict:
         elif key not in defaults or item != default:
             result[key] = item
     return result
+
+
+def keeps_audio_files(profile: dict, hardware_profiles: list[dict]) -> bool:
+    """True if the shared copy must carry sound.json / tracks.txt: the game has audio and its family has no
+    automatic audio setup (`audio_auto`) that would rebuild them."""
+    from .app import family_of
+
+    if not profile.get("audio"):
+        return False
+    hardware = family_of(profile, hardware_profiles)
+    return not ((hardware or {}).get("app_profile") or {}).get("audio_auto")
 
 
 def minimal_profile(profile: dict, hardware_profiles: list[dict]) -> dict:
@@ -72,7 +85,10 @@ def export_game(setname: str, destination: Path | None = None, hardware_profiles
     (target / game_data.PROFILE_FILE).write_text(
         json.dumps(minimal_profile(profile, hardware_profiles), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     files = [game_data.PROFILE_FILE]
-    for name in EXPORTED_FILES:
+    exported = EXPORTED_FILES
+    if keeps_audio_files(profile, hardware_profiles):
+        exported += (game_data.SOUND_JSON_FILE, game_data.TRACKS_FILE)
+    for name in exported:
         if (source / name).is_file():
             shutil.copy2(source / name, target / name)
             files.append(name)

@@ -18,7 +18,11 @@ game_data.DATA_ROOT = FIXTURES
 
 from PySide6.QtCore import QSettings  # noqa: E402
 
-from pysg import app  # noqa: E402
+from pysg import app, power  # noqa: E402
+
+# the tests never depend on the real power supply: on battery the app asks before every long job (a modal dialog)
+power.real_power_state = power.power_state
+power.power_state = lambda: power.PowerState(on_battery=False, saver=False)
 
 TEST_SCOPE = ("ArcadeologyTests", "ArcadeologyTests")
 app.SETTINGS_SCOPE = TEST_SCOPE

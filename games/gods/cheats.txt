@@ -1,0 +1,6 @@
+# Gods (Mega Drive) deterministic cheats (from megadriv/gods.xml of the 0.264 MAME cheat collection, Pugsy).
+# No starting-level cheat: the game's passwords choose the world.
+start 600                 # after the Sega logo
+write 0xFFF1CD 0x63       # infinite lives
+write 0xFFEF3D 0x19       # infinite energy
+write 0xFFF1B5 0x01       # invincibility (works after the first death if enabled away from the stars)

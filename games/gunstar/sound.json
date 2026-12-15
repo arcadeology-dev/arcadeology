@@ -1,0 +1,9 @@
+{
+  "protocol": "call",
+  "call": "0x65600",
+  "call_queue": "0xFFF80A",
+  "halt": ":maincpu:scan",
+  "boot": "600",
+  "gap": "60",
+  "stop": "0xF9"
+}

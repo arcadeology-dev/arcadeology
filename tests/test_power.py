@@ -24,7 +24,7 @@ class PowerTests(unittest.TestCase):
         self.assertTrue(power.slowed(power.PowerState(on_battery=False, saver=True)))
 
     def test_power_state_is_read_or_unknown(self):
-        state = power.power_state()
+        state = power.real_power_state()           # tests/environment.py replaces power_state with "on mains"
         self.assertTrue(state is None or isinstance(state, power.PowerState))
 
     def test_wav_speed(self):

@@ -1,0 +1,17 @@
+{
+  "setname": "gunstar",
+  "title": "Gunstar Heroes (Europe)",
+  "graphics": "megadrive",
+  "hardware_profile": "sega_megadrive",
+  "audio": true,
+  "controls_note": "Mega Drive pad 1: arrows, A = Left Ctrl, B = Left Alt, C = Space, Start = 1 (no coin needed). Pad 2: R/D/F/G, A/S/Q, Start = 2.",
+  "graphics_options": {
+    "object_grouping": "owner"
+  },
+  "sprite_owner": {
+    "table": "0xFFE000",
+    "entries": 80,
+    "stride": 8,
+    "register": "A5"
+  }
+}
