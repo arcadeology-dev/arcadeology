@@ -240,5 +240,35 @@ class ResultsViewTests(unittest.TestCase):
                     window.close()
 
 
+
+class SeekSliderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt_app = QApplication.instance() or QApplication([])
+
+    def test_click_on_the_bar_jumps_there_and_seeks_on_release(self):
+        from PySide6.QtCore import QPoint
+        from PySide6.QtTest import QTest
+
+        from pysg.results_view import SeekSlider
+
+        slider = SeekSlider()
+        slider.setRange(0, 100_000)          # a 100 s track, in milliseconds
+        slider.resize(400, 24)
+        slider.show()
+        seeks = []
+        slider.seek.connect(seeks.append)
+        try:
+            QTest.mousePress(slider, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(300, 12))
+            self.assertTrue(slider.isSliderDown())
+            self.assertEqual(seeks, [])                       # nothing moves the player while the button is down
+            QTest.mouseRelease(slider, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(300, 12))
+            self.assertEqual(len(seeks), 1)
+            self.assertAlmostEqual(seeks[0], 75_000, delta=3_000)
+            self.assertEqual(slider.value(), seeks[0])
+        finally:
+            slider.close()
+
+
 if __name__ == "__main__":
     unittest.main()

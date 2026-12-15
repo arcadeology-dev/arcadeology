@@ -7,7 +7,7 @@ import unicodedata
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, Signal
 
 from .i18n import N_, tr
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPalette, QPixmap
@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSlider,
     QSplitter,
+    QStyle,
+    QStyleOptionSlider,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -33,6 +35,40 @@ AUDIO_TYPES = {
     "ends": N_("ends"),
     "sfx": N_("effect"),
 }
+
+
+class SeekSlider(QSlider):
+    """Playback position: a click on the bar jumps there (a plain QSlider moved by one page step, 10 ms of a track
+    measured in milliseconds: nothing seemed to happen), the handle can then be dragged, and `seek` is emitted once,
+    when the mouse is released, instead of moving the player at every pixel of the drag."""
+
+    seek = Signal(int)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(Qt.Orientation.Horizontal, parent)
+        self.sliderReleased.connect(lambda: self.seek.emit(self.value()))
+
+    def value_at(self, x: float) -> int:
+        option = QStyleOptionSlider()
+        self.initStyleOption(option)
+        style = self.style()
+        groove = style.subControlRect(QStyle.ComplexControl.CC_Slider, option,
+                                      QStyle.SubControl.SC_SliderGroove, self)
+        handle = style.subControlRect(QStyle.ComplexControl.CC_Slider, option,
+                                      QStyle.SubControl.SC_SliderHandle, self)
+        span = max(1, groove.width() - handle.width())
+        return QStyle.sliderValueFromPosition(self.minimum(), self.maximum(),
+                                              int(x - groove.x() - handle.width() / 2), span)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.maximum() > self.minimum():
+            self.setSliderPosition(self.value_at(event.position().x()))   # the handle comes under the mouse
+        super().mousePressEvent(event)                                       # and the drag starts from there
+
+    def keyReleaseEvent(self, event) -> None:
+        super().keyReleaseEvent(event)
+        if not self.isSliderDown():
+            self.seek.emit(self.value())
 
 
 def format_time(milliseconds: int) -> str:
@@ -217,8 +253,9 @@ class AudioPanel(QWidget):
         self.play_button.clicked.connect(self.toggle_play)
         self.stop_button = QPushButton(tr("Stop"))
         self.stop_button.clicked.connect(self.player.stop)
-        self.position = QSlider(Qt.Orientation.Horizontal)
-        self.position.sliderMoved.connect(self.player.setPosition)
+        self.position = SeekSlider()
+        self.position.seek.connect(self.player.setPosition)
+        self.position.sliderMoved.connect(self._show_time)
         self.time_label = QLabel("0:00 / 0:00")
         self.volume = QSlider(Qt.Orientation.Horizontal)
         self.volume.setRange(0, 100)
@@ -373,8 +410,12 @@ class AudioPanel(QWidget):
             self.play_selected()
 
     def _position_changed(self, position: int) -> None:
-        if not self.position.isSliderDown():
-            self.position.setValue(position)
+        if self.position.isSliderDown():
+            return                               # while dragging, the handle and the time follow the mouse
+        self.position.setValue(position)
+        self._show_time(position)
+
+    def _show_time(self, position: int) -> None:
         self.time_label.setText(f"{format_time(position)} / {format_time(self.player.duration())}")
 
     def _update_buttons(self) -> None:
