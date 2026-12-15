@@ -45,12 +45,51 @@ def optional_bios_roms(setname: str, listxml: str) -> set[str]:
     return set()
 
 
+ROM_PROBLEM_RE = re.compile(r"^\s*(?P<set>\S+)\s*:\s*(?P<rom>.+?)\s+(?:\(\d+ bytes\)\s+)?-\s+(?P<problem>.+?)\s*$",
+                            re.MULTILINE)
+
+
+def rom_problems(setname: str, output: str) -> dict[str, str]:
+    """ROM name -> problem ("NOT FOUND", "INCORRECT LENGTH: ...", "INCORRECT CHECKSUM:"...) of `-verifyroms`."""
+    return {m.group("rom"): m.group("problem") for m in ROM_PROBLEM_RE.finditer(output) if m.group("set") == setname}
+
+
+def pld_roms(setname: str, listxml: str) -> set[str]:
+    """ROMs of the set that are programmable logic dumps (regions such as "aboardplds"): MAME loads them but no
+    emulated chip reads them, so a different dump does not change the game."""
+    import xml.etree.ElementTree as ET
+
+    for machine in ET.fromstring(listxml).iter("machine"):
+        if machine.get("name") == setname:
+            return {rom.get("name") for rom in machine.findall("rom") if "pld" in (rom.get("region") or "").lower()}
+    return set()
+
+
+def romset_runs_anyway(setname: str, output: str, listxml: str) -> str | None:
+    """Why a set `-verifyroms` calls bad still runs as it should, or None.
+
+    "bios": the only missing ROMs are of non-default BIOS versions (the game starts with the default BIOS);
+    "pld": the only wrong ROMs are logic dumps (PALs) that are present but differ (MAME warns and runs; a missing
+    one stops it: "Required files are missing"); "bios+pld": both."""
+    problems = rom_problems(setname, output)
+    if not problems:
+        return None
+    bios = optional_bios_roms(setname, listxml)
+    plds = pld_roms(setname, listxml)
+    kinds = set()
+    for rom, problem in problems.items():
+        if problem.upper().startswith("NOT FOUND") and rom in bios:
+            kinds.add("bios")
+        elif not problem.upper().startswith("NOT FOUND") and rom in plds:
+            kinds.add("pld")
+        else:
+            return None
+    return "+".join(kind for kind in ("bios", "pld") if kind in kinds)
+
+
 def romset_runs_with_default_bios(setname: str, output: str, listxml: str) -> bool:
     """True when every ROM `-verifyroms` misses belongs to a non-default BIOS version."""
-    missing = missing_roms(setname, output)
-    if not missing or re.search(r"(?im)INCORRECT|BAD CHECKSUM", output):
-        return False
-    return set(missing) <= optional_bios_roms(setname, listxml)
+    return romset_runs_anyway(setname, output, listxml) == "bios"
 
 
 def romset_is_verified(setname: str, return_code: int, output: str) -> bool:

@@ -18,6 +18,9 @@ from pysg.profile_drafts import (
     optional_bios_roms,
     parse_mame_title,
     romset_is_verified,
+    pld_roms,
+    rom_problems,
+    romset_runs_anyway,
     romset_runs_with_default_bios,
     save_profile_drafts,
 )
@@ -93,6 +96,23 @@ class ProfileDraftTests(unittest.TestCase):
         self.assertFalse(romset_runs_with_default_bios(
             "mslug", optional + "mslug       : 201-p1.p1 - INCORRECT CHECKSUM:\n", listxml))
         self.assertFalse(romset_runs_with_default_bios("mslug", "romset mslug is bad\n", listxml))
+
+    def test_differing_pal_dumps_do_not_block_the_set_missing_ones_do(self):
+        # Cadillacs and Dinosaurs (MAME 0.282): one PAL dump of another length, MAME warns and runs the game
+        listxml = """<mame><machine name="dino">
+            <rom name="cde_23a.8f" size="524288" crc="8f4e585e" region="maincpu"/>
+            <rom name="buf1" size="279" crc="eb122de7" region="aboardplds"/>
+            <rom name="ioc1.ic1" size="260" crc="a399772d" region="cboardplds"/>
+        </machine></mame>"""
+        wrong_pal = "dino        : ioc1.ic1 (260 bytes) - INCORRECT LENGTH: 279 bytes\nromset dino is bad\n"
+        self.assertEqual(pld_roms("dino", listxml), {"buf1", "ioc1.ic1"})
+        self.assertEqual(rom_problems("dino", wrong_pal), {"ioc1.ic1": "INCORRECT LENGTH: 279 bytes"})
+        self.assertEqual(romset_runs_anyway("dino", wrong_pal, listxml), "pld")
+        # a missing PAL stops MAME ("Required files are missing"), a wrong program ROM is a real problem
+        self.assertIsNone(romset_runs_anyway("dino", "dino : buf1 (279 bytes) - NOT FOUND\n", listxml))
+        self.assertIsNone(romset_runs_anyway(
+            "dino", wrong_pal + "dino : cde_23a.8f (524288 bytes) - INCORRECT CHECKSUM:\n", listxml))
+        self.assertIsNone(romset_runs_anyway("dino", "romset dino is bad\n", listxml))
 
     def test_profile_drafts_round_trip_without_changing_supported_profiles(self):
         with tempfile.TemporaryDirectory() as temp_dir:

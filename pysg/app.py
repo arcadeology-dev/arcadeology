@@ -71,7 +71,8 @@ from .profile_drafts import (
     missing_roms,
     parse_mame_title,
     romset_is_verified,
-    romset_runs_with_default_bios,
+    rom_problems,
+    romset_runs_anyway,
     save_profile_drafts,
 )
 
@@ -2249,8 +2250,9 @@ class MainWindow(QMainWindow):
 
         verified = romset_is_verified(game, verification.returncode, verification.stdout)
         rom_note = None
-        if not verified and missing_roms(game, verification.stdout):
-            # only alternative BIOS versions missing (e.g. Neo Geo): MAME boots with the default BIOS
+        if not verified and rom_problems(game, verification.stdout):
+            # only alternative BIOS versions missing (e.g. Neo Geo: MAME boots with the default BIOS) or logic
+            # dumps (PALs) that differ (MAME warns and runs)
             try:
                 listxml = subprocess.run(
                     [str(mame / "mame.exe"), "-listxml", game],
@@ -2258,11 +2260,21 @@ class MainWindow(QMainWindow):
                     text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
                     creationflags=CREATE_NO_WINDOW,
                 ).stdout
-                if romset_runs_with_default_bios(game, verification.stdout, listxml):
+                reason = romset_runs_anyway(game, verification.stdout, listxml)
+                if reason:
                     verified = True
-                    rom_note = tr(
-                        "only {n} ROMs of alternative BIOS versions are missing: the game starts with the default BIOS"
-                    ).format(n=len(missing_roms(game, verification.stdout)))
+                    problems = rom_problems(game, verification.stdout)
+                    notes = []
+                    if "bios" in reason:
+                        notes.append(tr(
+                            "only {n} ROMs of alternative BIOS versions are missing: the game starts with the default "
+                            "BIOS").format(n=sum(p.upper().startswith("NOT FOUND") for p in problems.values())))
+                    if "pld" in reason:
+                        notes.append(tr(
+                            "{n} logic chip dumps (PAL) differ from MAME's: they hold no program, graphics or sound, "
+                            "MAME starts the game with a warning").format(
+                                n=sum(not p.upper().startswith("NOT FOUND") for p in problems.values())))
+                    rom_note = "; ".join(notes)
             except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
                 self._log(tr("Alternative BIOS check failed: {error}").format(error=exc))
         draft = {
