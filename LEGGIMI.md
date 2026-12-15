@@ -56,6 +56,8 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
 ## 📋 Requisiti
 
 - Windows 10 o 11 (64 bit).
+- Su un portatile tieni attaccato l'alimentatore: a batteria Windows rallenta il processore e catture, sound test e
+  generazione degli sheet possono durare fino a dieci volte di più. L'app te lo segnala quando succede.
 - Solo per avviarlo dai sorgenti: [Python 3.12](https://www.python.org/) (64 bit).
 - [MAME](https://www.mamedev.org/) (verificato con la 0.282), installato a parte.
 - I set ROM dei giochi, **che devi possedere legalmente** (vedi sotto). Il programma non contiene né scarica ROM.

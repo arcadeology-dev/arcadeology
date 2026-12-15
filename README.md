@@ -53,6 +53,8 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
 ## 📋 Requirements
 
 - Windows 10 or 11 (64-bit).
+- On a laptop, keep the charger plugged in: on battery Windows slows the processor down and captures, sound
+  tests and sheet generation can take up to ten times longer. The app warns you when it happens.
 - Only to run from the sources: [Python 3.12](https://www.python.org/) (64-bit).
 - [MAME](https://www.mamedev.org/) (tested with 0.282), installed separately.
 - The ROM sets of the games, **which you must own legally** (see below). The tool does not include or download any
