@@ -5,6 +5,7 @@ mock-up of the website and the pixel-art robot. No material from games.
 
 - profile.png (1080x1080): profile picture; the logo stays inside the circle Facebook and Instagram cut out.
 - post_launch.png (1080x1350): picture of the first post, portrait as Instagram likes it.
+- post_0_3_0.png (1080x1350): picture of the 0.3.0 post (Sega Mega Drive), with a generic pixel-art cartridge.
 - facebook_cover.png (1640x624, twice the 820x312 Facebook shows on a computer): text and pictures stay in the middle
   1110 px, the part phones show, and away from the bottom left corner covered by the profile picture.
 """
@@ -129,5 +130,43 @@ text(p, (0, 1228, 1080, 40), "CPS-2 · NEO GEO · MORE SYSTEMS TO COME", "#3ad6c
 text(p, (0, 1272, 1080, 50), "arcadeology.dev", "#ffcc33", "Consolas", 24, QFont.Weight.Bold, centre)
 p.end()
 image.save(str(OUT / "post_launch.png"))
-for name in ("profile.png", "facebook_cover.png", "post_launch.png"):
+# 0.3.0 post: a generic cartridge drawn in pixels (no console maker's shape or logo), the robot plugging it in
+def _cartridge_rows(inner_rows):
+    """Rows of the cartridge: every inner row (18 pixels) between the two side edges."""
+    return ["..kkkkkkkkkkkkkkkkkk.."] + [".k" + row + "k." for row in inner_rows] + ["..kkkkkkkkkkkkkkkkkk.."]
+
+
+CARTRIDGE = _cartridge_rows(["g" * 18, "gwwwwwwwwwwwwwwwwg", "gwoooooooooooooowg", "gwoyyyyyyyyyyyyowg",
+                             "gwoyttttttttttyowg", "gwoyttttttttttyowg", "gwoyyyyyyyyyyyyowg",
+                             "gwoooooooooooooowg", "gwwwwwwwwwwwwwwwwg", "g" * 18, "ggggkkkkkkkkkkgggg",
+                             "ggggkddddddddkgggg", "ggggkddddddddkgggg", "g" * 18]) + \
+    ["..kkyykyykyykyykyykk..", "..kkkkkkkkkkkkkkkkkk.."]
+CARTRIDGE_COLORS = {"k": "#f6f1ea", "g": "#4a5072", "w": "#1c2138", "o": "#ff5a1f", "y": "#ffcc33", "t": "#3ad6c5",
+                    "d": "#2a3150"}
+image, p = canvas(1080, 1350)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+QSvgRenderer(str(ASSETS / "logo.svg")).render(p, QRectF(476, 70, 128, 128))
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (0, 215, 1080, 110), "Arcadeology 0.3.0", "#ffffff", "Segoe UI", 56, QFont.Weight.Bold, centre)
+text(p, (0, 330, 1080, 70), "Now with the Sega Mega Drive", "#ffcc33", "Segoe UI", 34, QFont.Weight.Bold, centre)
+card(p, 91, 440, 898, 470)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+pixels(p, CARTRIDGE, 190, 495, 17, CARTRIDGE_COLORS)
+robot(p, 700, 530, 22)
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (91, 860, 898, 40), "CARTRIDGES RECOGNISED BY THEIR CHECKSUM", "#8b847b", "Consolas", 15,
+     QFont.Weight.Bold, centre)
+for i, (title, sub) in enumerate((("Sprites", "and backgrounds"), ("Animations", "with their timing"),
+                                  ("Music", "and sound effects"))):
+    x = 91 + i * 306
+    card(p, x, 945, 286, 150)
+    text(p, (x, 975, 286, 50), title, "#ffffff", "Segoe UI", 24, QFont.Weight.Bold, centre)
+    text(p, (x, 1030, 286, 40), sub, "#c9cde0", "Segoe UI", 16, flags=centre)
+text(p, (0, 1145, 1080, 40), "CPS-2 · NEO GEO · MEGA DRIVE", "#3ad6c5", "Consolas", 19, QFont.Weight.Bold, centre)
+text(p, (0, 1190, 1080, 40), "Free for study and preservation · bring your own MAME and games", "#c9cde0",
+     "Segoe UI", 16, flags=centre)
+text(p, (0, 1250, 1080, 50), "arcadeology.dev", "#ffcc33", "Consolas", 24, QFont.Weight.Bold, centre)
+p.end()
+image.save(str(OUT / "post_0_3_0.png"))
+for name in ("profile.png", "facebook_cover.png", "post_launch.png", "post_0_3_0.png"):
     print("written", OUT / name)
