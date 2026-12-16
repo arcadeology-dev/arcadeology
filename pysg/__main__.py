@@ -1665,6 +1665,17 @@ def cmd_cps2(args) -> None:
     if any(levels is not None and tour_start_frame(current) is not None
            for current, levels in zip(sessions, level_maps)):
         LEVEL_NAMES.setdefault(ATTRACT_LEVEL_NUMBER, "attract")
+    if contact:
+        def sprite_lists():
+            for current in sessions:
+                lists = current.item_frames(capcom_cps1.SPRITE_LIST_ITEM)
+                saved = isinstance(lists, SparseShareFrames)
+                indexes = lists.frame_indexes() if saved else range(len(lists))
+                for index in indexes[::max(1, args.sample_every // (lists.every if saved else 1))]:
+                    yield lists[index]
+
+        screen = sessions[0].manifest["screen"]
+        board.learn_poses(sprite_lists(), nonempty, int(screen["width"]), int(screen["height"]))
     session_records = []
     for current, palette_map, levels in zip(sessions, palette_maps, level_maps):
         if cps1:

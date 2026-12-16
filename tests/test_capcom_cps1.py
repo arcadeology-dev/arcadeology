@@ -261,6 +261,33 @@ class Cps1ContactGroupingTest(unittest.TestCase):
                                  priority=0, tile_codes=(2,))
         self.assertFalse(cps1.whole_on_screen(sprite, [(2, 0, 0)], 384, 224))
 
+    def soldiers(self, *places, color=0x0303):
+        """A soldier is two 4x1 blocks (codes 0x100 + 0x110 or, posing, 0x120 + 0x130)."""
+        entries = []
+        for x, y, code in places:
+            entries += [(x, y, code, color), (x, y + 16, code + 0x10, color)]
+        return sprite_list(*entries)
+
+    def split(self, frames, objects):
+        board = self.board()
+        nonempty = np.ones(0x8000, dtype=bool)
+        board.learn_poses(frames, nonempty, 384, 224)
+        return [(sprite.x, sprite.tile_codes[0]) for sprite in board.iter_sprite_objects(objects)]
+
+    def test_overlapping_characters_seen_alone_are_split(self):
+        both = self.soldiers((150, 60, 0x100), (170, 70, 0x120))
+        self.assertEqual(len(self.board().iter_sprite_objects(both)), 1)
+        alone = [self.soldiers((150, 60, 0x100)), self.soldiers((250, 80, 0x120))]
+        self.assertEqual(self.split(alone + [both], both), [(150, 0x100), (170, 0x120)])
+        self.assertEqual(len(self.split([both], both)), 1)                  # never seen alone: kept as it is
+
+    def test_a_frequent_pose_is_split_from_an_unknown_one(self):
+        both = self.soldiers((150, 60, 0x100), (170, 70, 0x120))
+        alone = self.soldiers((150, 60, 0x100))
+        self.assertEqual(len(self.split([alone] * 4 + [both], both)), 2)
+        self.assertEqual(len(self.split([alone] * 3 + [both], both)), 1)
+        self.assertEqual(len(self.split([alone] * 4 + [both] * 4, both)), 1)    # one picture, seen half drawn
+
     def test_linked_colors_of_the_profile(self):
         from unittest import mock
 

@@ -494,9 +494,22 @@ class Cps1Board:
     # holes of the grid of a grouped object. None = no grouping (one descriptor per entry).
     empty_code: int | None = None
 
+    poses: "PoseSplitter | None" = None     # contact grouping: splits overlapping characters (see learn_poses)
+
+    def learn_poses(self, frames, nonempty, width: int, height: int) -> None:
+        """First pass over the sprite lists to be read: the poses seen alone (PoseSplitter)."""
+        self.poses = None
+        poses = PoseSplitter(lambda tile: bool(nonempty[tile % len(nonempty)]), width, height)
+        for objects in frames:
+            poses.learn(self._object_groups(objects))
+        self.poses = poses
+
     def iter_sprite_objects(self, objects) -> list[cps2.Cps2Sprite]:
         """The sprite list as CPS-2 sprite descriptors (ROM tile codes in screen order, x / y with the screen
         origin like CPS-2). With `empty_code`, the entries of one object are joined (group_entries)."""
+        return [self._descriptor(group) for group in self._object_groups(objects)]
+
+    def _object_groups(self, objects) -> list:
         entries = []
         for sprite in sprite_list(objects):
             if not (sprite.x or sprite.y or sprite.code or sprite.attr):
@@ -504,9 +517,10 @@ class Cps1Board:
             code = map_code(self.config, "sprites", sprite.code)
             if code >= 0:
                 entries.append((sprite, unwrapped_tiles(sprite_tiles(sprite, code))))
-        groups = (group_entries(entries, self.grouping, self.linked) if self.empty_code is not None
-                  else [[entry] for entry in entries])
-        return [self._descriptor(group) for group in groups]
+        if self.empty_code is None:
+            return [[entry] for entry in entries]
+        groups = group_entries(entries, self.grouping, self.linked)
+        return self.poses.split(groups) if self.poses is not None else groups
 
     def _descriptor(self, group) -> cps2.Cps2Sprite:
         first = group[0][0]
@@ -581,6 +595,92 @@ def group_entries(entries, grouping: str = GROUPING_GRID, linked: dict[int, int]
         else:
             groups.append([(sprite, tiles)])
     return groups
+
+
+class PoseSplitter:
+    """Contact grouping: takes apart characters of one colour that overlap (two soldiers in one object), from the
+    poses seen alone in the same captures. The entries of a character are consecutive in the sprite list, so an
+    object is split into runs of entries when
+    - every run is a pose seen alone, whole on the screen; or
+    - one run is such a pose, seen alone at least SEEN_ALONE times and more often than the object itself, and the
+      entries before and after it are large enough to be something else (a new pose; split again if possible).
+    Without the second condition a picture seen once while it was being drawn (a title) would split the whole one."""
+
+    MIN_TILES = 8       # a smaller piece is a weapon, a shadow, a limb: never split off
+    SEEN_ALONE = 4
+
+    def __init__(self, nonempty, width: int, height: int):
+        self.nonempty = nonempty        # tile -> bool
+        self.width, self.height = width, height
+        self.seen: dict[tuple, int] = {}
+        self.known: set[tuple] = set()
+        self._cuts: dict[tuple, list[tuple[int, int]]] = {}
+
+    def _tiles(self, group) -> list[tuple[int, int, int]]:
+        return [tile for _, tiles in group for tile in tiles if self.nonempty(tile[0])]
+
+    @staticmethod
+    def _pose(group, tiles) -> tuple:
+        left, top = min(x for _, x, _ in tiles), min(y for _, _, y in tiles)
+        return group[0][0].attr & 0x60, tuple(sorted((tile, x - left, y - top) for tile, x, y in tiles))
+
+    def learn(self, groups) -> None:
+        """The objects of one frame, before any split."""
+        for group in groups:
+            tiles = self._tiles(group)
+            if len(tiles) < self.MIN_TILES:
+                continue
+            pose = self._pose(group, tiles)
+            self.seen[pose] = self.seen.get(pose, 0) + 1
+            if (min(x for _, x, _ in tiles) >= 0 and max(x for _, x, _ in tiles) + 16 <= self.width
+                    and min(y for _, _, y in tiles) >= 0 and max(y for _, _, y in tiles) + 16 <= self.height):
+                self.known.add(pose)
+
+    def split(self, groups) -> list:
+        return [group[start:end] for group in groups for start, end in self._runs(group)]
+
+    def _runs(self, group) -> list[tuple[int, int]]:
+        whole = [(0, len(group))]
+        tiles = [self._tiles([entry]) for entry in group]
+        if len(group) < 2 or sum(map(len, tiles)) < 2 * self.MIN_TILES:
+            return whole
+        x0, y0 = group[0][1][0][1:]
+        shape = (group[0][0].attr & 0x60, tuple(tuple((tile, x - x0, y - y0) for tile, x, y in entry)
+                                                for entry in tiles))
+        if shape not in self._cuts:
+            self._cuts[shape] = self._cut(group, tiles) or whole
+        return self._cuts[shape]
+
+    def _cut(self, group, tiles) -> list[tuple[int, int]] | None:
+        count = len(group)
+        runs = {}                       # (start, end) -> (tiles, pose) of the runs that are known poses
+        for start in range(count):
+            run = []
+            for end in range(start + 1, count + 1):
+                run = run + tiles[end - 1]
+                if len(run) >= self.MIN_TILES and (start, end) != (0, count):
+                    pose = self._pose(group, run)
+                    if pose in self.known:
+                        runs[start, end] = len(run), pose
+        if not runs:
+            return None
+        best: dict[int, list] = {0: []}     # entries covered by known poses -> the fewest runs
+        for start, end in sorted(runs, key=lambda run: (run[1], run[0])):
+            if start in best and (end not in best or len(best[start]) + 1 < len(best[end])):
+                best[end] = best[start] + [(start, end)]
+        if count in best:
+            return best[count]
+        here = self.seen.get(self._pose(group, [tile for entry in tiles for tile in entry]), 0)
+        for start, end in sorted(runs, key=lambda run: -runs[run][0]):
+            alone = self.seen[runs[start, end][1]]
+            rest = [(a, b) for a, b in ((0, start), (end, count)) if a < b]
+            if alone >= self.SEEN_ALONE and alone > here and all(
+                    sum(map(len, tiles[a:b])) >= self.MIN_TILES for a, b in rest):
+                pieces = [(start, end)]
+                for a, b in rest:
+                    pieces += [(a + c, a + d) for c, d in self._runs(group[a:b])]
+                return sorted(pieces)
+        return None
 
 
 def placed_tiles(sprite: cps2.Cps2Sprite, codes, nonempty) -> list[tuple[int, int, int]]:

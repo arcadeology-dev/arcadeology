@@ -39,6 +39,7 @@ class Cps1Objects(Cps2Objects):
     shot_lag = cps1.STATE_LAG_FRAMES
     grouping = cps1.GROUPING_GRID
     linked: dict[int, int] = {}
+    poses: "cps1.PoseSplitter | None" = None        # contact grouping: learned at the first frame read
 
     def __init__(self, session):
         self.session = session
@@ -74,6 +75,17 @@ class Cps1Objects(Cps2Objects):
             return self._groups(index)
         return super().frame_groups(index)
 
+    def _runs(self, index: int) -> list:
+        """The sprite list entries of frame `index`, joined by `capcom_cps1.group_entries`."""
+        entries = []
+        for sprite in cps1.sprite_list(np.asarray(self.objects[index])):
+            if not (sprite.x or sprite.y or sprite.code or sprite.attr):
+                continue
+            code = int(self.codes[sprite.code & 0xFFFF])     # the bank mapper, then the tiles of the block
+            if code >= 0:
+                entries.append((sprite, cps1.unwrapped_tiles(cps1.sprite_tiles(sprite, code))))
+        return cps1.group_entries(entries, self.grouping, self.linked)
+
     def _groups(self, index: int) -> list[list[tuple[int, bool, bool, tuple]]]:
         """The visible parts of frame `index`, in sprite list order: (colour group, flip x, flip y, ((code, x, y),
         ...)) with screen coordinates (MAME draws the 9-bit positions
@@ -82,16 +94,18 @@ class Cps1Objects(Cps2Objects):
         (the animations draw later entries on top)."""
         if index >= len(self.objects):
             return []
-        entries = []
-        for sprite in cps1.sprite_list(np.asarray(self.objects[index])):
-            if not (sprite.x or sprite.y or sprite.code or sprite.attr):
-                continue
-            code = int(self.codes[sprite.code & 0xFFFF])     # the bank mapper, then the tiles of the block
-            if code >= 0:
-                entries.append((sprite, cps1.unwrapped_tiles(cps1.sprite_tiles(sprite, code))))
         contact = self.grouping == cps1.GROUPING_CONTACT
         result = []
-        for run in cps1.group_entries(entries, self.grouping, self.linked):
+        runs = self._runs(index)
+        if contact:
+            if self.poses is None:
+                poses = cps1.PoseSplitter(lambda tile: tile < len(self.tiles) and not self.empty(tile),
+                                          self.width, self.height)
+                for number in self.indexes():
+                    poses.learn(self._runs(number))
+                self.poses = poses
+            runs = self.poses.split(runs)
+        for run in runs:
             # grid: the run is one part; contact: every entry of the run is a part with its own colour group
             pieces = [[entry] for entry in run] if contact else [run]
             parts = []
