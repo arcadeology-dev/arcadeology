@@ -49,7 +49,7 @@ msgstr "{family}: {tiles} tile e {patterns} pattern oggetto ricomposti; generate
 
 #: pysg/__main__.py:2301
 #: pysg/__main__.py:2501
-#: pysg/__main__.py:2660
+#: pysg/__main__.py:2665
 #, python-brace-format
 msgid "sprite corrections: {used} of {total} found in these sessions"
 msgstr "correzioni degli sprite: {used} su {total} trovate in queste sessioni"
@@ -88,7 +88,7 @@ msgid "Neo Geo: {count} partial objects absorbed by bigger objects"
 msgstr "Neo Geo: {count} oggetti parziali assorbiti da oggetti più grandi"
 
 #: pysg/__main__.py:2440
-#: pysg/__main__.py:2607
+#: pysg/__main__.py:2611
 msgid "Sheets: levels"
 msgstr "Sheet: livelli"
 
@@ -128,159 +128,164 @@ msgstr "Totale: {before} -> {after}"
 msgid "{session}: Mega Drive data missing {items}; capture with the updated plugin"
 msgstr "{session}: mancano i dati Mega Drive {items}; ricatturare con il plugin aggiornato"
 
-#: pysg/__main__.py:2598
+#: pysg/__main__.py:2600
+#, python-brace-format
+msgid "Mega Drive: {count} values of running numbers left out (one is kept)"
+msgstr "Mega Drive: {count} valori di numeri che scorrono lasciati fuori (ne resta uno)"
+
+#: pysg/__main__.py:2602
 #, python-brace-format
 msgid "Mega Drive: {count} partial objects absorbed by bigger objects"
 msgstr "Mega Drive: {count} oggetti parziali assorbiti da oggetti più grandi"
 
-#: pysg/__main__.py:2633
+#: pysg/__main__.py:2637
 #, python-brace-format
 msgid "{session}: Mega Drive scene {percent}% over {shots} screenshots"
 msgstr "{session}: scena Mega Drive {percent}% su {shots} schermate"
 
-#: pysg/__main__.py:2657
+#: pysg/__main__.py:2662
 #, python-brace-format
 msgid "Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}"
 msgstr "Mega Drive: {objects} oggetti, tile di fondale {tiles}; {files} sheet in {folder}"
 
-#: pysg/__main__.py:2671
+#: pysg/__main__.py:2676
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)"
 msgstr "{session}: {share} pixel identici su {shots} schermate ({exact} perfette, {missing} senza VRAM)"
 
-#: pysg/__main__.py:2686
+#: pysg/__main__.py:2691
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without the captured state)"
 msgstr "{session}: {share} pixel identici su {shots} schermate ({exact} perfette, {missing} senza lo stato catturato)"
 
-#: pysg/__main__.py:2706
+#: pysg/__main__.py:2711
 #, python-brace-format
 msgid "{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder}"
 msgstr "{session}: {cycles} cicli, {actions} azioni, {parts} cicli di parti, {shots} animazioni singole in {folder}"
 
-#: pysg/__main__.py:2710
+#: pysg/__main__.py:2715
 #, python-brace-format
 msgid "Duration: {seconds:.0f} s"
 msgstr "Durata: {seconds:.0f} s"
 
-#: pysg/__main__.py:2720
+#: pysg/__main__.py:2725
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
 msgstr "{poses} fotogrammi in {runs} passi: {path}"
 
-#: pysg/__main__.py:2746
+#: pysg/__main__.py:2751
 #: pysg/app.py:2553
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr "mame.exe non trovato in {folder}"
 
-#: pysg/__main__.py:2752
+#: pysg/__main__.py:2757
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr "Famiglia sconosciuta: {family}"
 
-#: pysg/__main__.py:2762
+#: pysg/__main__.py:2767
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr "Famiglia hardware senza dati di sonda: indica --ram, --coin, --start e --fire"
 
-#: pysg/__main__.py:2775
+#: pysg/__main__.py:2780
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr "{setname}: gioca con i comandi del giro automatico del profilo"
 
-#: pysg/__main__.py:2776
+#: pysg/__main__.py:2781
 msgid "MAME probes"
 msgstr "Sonde MAME"
 
-#: pysg/__main__.py:2789
+#: pysg/__main__.py:2794
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr "{setname}: {count} byte candidati per 'partita in corso' (report {path})"
 
-#: pysg/__main__.py:2792
+#: pysg/__main__.py:2797
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr "{address}: in partita {game}, in attract {attract}"
 
-#: pysg/__main__.py:2804
-#: pysg/__main__.py:2824
-#: pysg/__main__.py:2844
+#: pysg/__main__.py:2809
+#: pysg/__main__.py:2829
+#: pysg/__main__.py:2849
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr "{setname}: configurazione audio {family} non possibile: {error}"
 
-#: pysg/__main__.py:2807
-#: pysg/__main__.py:2827
-#: pysg/__main__.py:2847
+#: pysg/__main__.py:2812
+#: pysg/__main__.py:2832
+#: pysg/__main__.py:2852
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr "{setname}: configurazione audio manuale già presente ({path})"
 
-#: pysg/__main__.py:2811
+#: pysg/__main__.py:2816
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr "{setname}: audio QSound configurato (comandi in {address}, stop {stop}); {tracks} brani da {source}"
 
-#: pysg/__main__.py:2830
+#: pysg/__main__.py:2835
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr "{setname}: audio Neo Geo configurato (comando {address}, stop {stop}); {tracks} brani dalla lista M1 + {scanned} codici da scansionare come effetti"
 
-#: pysg/__main__.py:2850
+#: pysg/__main__.py:2855
 #, python-brace-format
 msgid "{setname}: CPS-1 QSound audio configured (stop {stop}); {tracks} tracks from the M1 list"
 msgstr "{setname}: audio CPS-1 QSound configurato (stop {stop}); {tracks} brani dalla lista M1"
 
-#: pysg/__main__.py:2853
+#: pysg/__main__.py:2858
 #, python-brace-format
 msgid "{setname}: CPS-1 audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr "{setname}: audio CPS-1 configurato (comando {address}, stop {stop}); {tracks} brani dalla lista M1 + {scanned} codici da scansionare come effetti"
 
-#: pysg/__main__.py:2866
+#: pysg/__main__.py:2871
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr "{game}: nessuna cartella in local/ o games/"
 
-#: pysg/__main__.py:2874
+#: pysg/__main__.py:2879
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr "{folder}: {errors} errori, {warnings} avvisi"
 
-#: pysg/__main__.py:2876
+#: pysg/__main__.py:2881
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido e condivisibile ({warnings} avvisi)"
 
-#: pysg/__main__.py:2877
+#: pysg/__main__.py:2882
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr "{folder}: profilo valido ({warnings} avvisi)"
 
-#: pysg/__main__.py:2887
+#: pysg/__main__.py:2892
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr "{setname}: copia condivisibile in {folder}"
 
-#: pysg/__main__.py:2888
+#: pysg/__main__.py:2893
 #, python-brace-format
 msgid "included: {files}"
 msgstr "inclusi: {files}"
 
-#: pysg/__main__.py:2890
+#: pysg/__main__.py:2895
 #, python-brace-format
 msgid "left out: {files}"
 msgstr "esclusi: {files}"
 
-#: pysg/__main__.py:2895
+#: pysg/__main__.py:2900
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr "{setname}: la copia non supera il controllo ({errors} errori)"
 
-#: pysg/__main__.py:2897
+#: pysg/__main__.py:2902
 msgid "check: valid and shareable profile"
 msgstr "controllo: profilo valido e condivisibile"
 
-#: pysg/__main__.py:2905
+#: pysg/__main__.py:2910
 msgid "no scanned effect to group"
 msgstr "nessun effetto scansionato da raggruppare"
 
@@ -2466,7 +2471,7 @@ msgstr "convertire cheats.lua in cheats.txt"
 msgid "{setname}: no profile in {folder}"
 msgstr "{setname}: nessun profilo in {folder}"
 
-#: pysg/megadrive_sheets.py:305
+#: pysg/megadrive_sheets.py:351
 #: pysg/neogeo_sheets.py:570
 msgid "Sprite analysis: frames"
 msgstr "Analisi sprite: frame"

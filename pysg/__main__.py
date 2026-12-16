@@ -2590,10 +2590,14 @@ def cmd_megadrive(args) -> None:
     fixer = megadrive_fixes.MegaDriveFixer(fixes) if fixes else None
     codes = megadrive_fixes.TileCodes()
     sprite_index = megadrive_fixes.MegaDriveIndexBuilder(sessions, codes)
+    counters = sheets.Counters()
     collections = sheets.collect(sessions, args.sample_every, levels if args.level_read else None, grouping,
-                                 codes, fixer, sprite_index, planes=previous is None)
+                                 codes, fixer, sprite_index, planes=previous is None, counters=counters)
     if args.level_read:
         sheets.keep_lowest_level(collections)
+    values = counters.drop(collections)
+    if values:
+        print(tr("Mega Drive: {count} values of running numbers left out (one is kept)").format(count=values))
     contained = sum(sheets.drop_contained(collection.objects) for collection in collections.values())
     print(tr("Mega Drive: {count} partial objects absorbed by bigger objects").format(count=contained))
     if fixer is not None:
@@ -2644,6 +2648,7 @@ def cmd_megadrive(args) -> None:
         "sample_every": args.sample_every,
         "object_grouping": grouping,
         "sheet_settings": settings,
+        "counter_values_left_out": values,
         "observed_objects": sum(entry["objects"] for entry in level_report.values()),
         "objects_with_colour_variants": sum(
             sum(len(r.colours) > 1 for r in c.objects.values()) for c in collections.values()),

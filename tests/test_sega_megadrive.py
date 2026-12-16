@@ -228,6 +228,32 @@ class SheetTests(unittest.TestCase):
         groups = sheets.group_sprites(sprites, tiles, {}, sheets.GROUPING_OWNER, None)
         self.assertEqual([[sprite.index for sprite in group] for group in groups], [[0, 1, 2], [3], [4]])
 
+    def test_one_value_of_a_running_number_is_kept(self):
+        images = {digit: np.full((8, 8), digit + 1, np.uint8) for digit in range(10)}
+
+        def run(values, x=0):
+            counters, collection = sheets.Counters(), sheets.LevelCollection()
+            for frame, value in enumerate(values):
+                group = [md.Sprite(int(digit), x + place * 8, 50, 128, 1, 1, 0)
+                         for place, digit in enumerate(value)]
+                key = value
+                record = collection.objects.setdefault(key, sheets.PatternRecord(None, (0, frame)))
+                record.frames += 1
+                counters.add(group, images, key)
+            return counters, collection
+
+        counters, collection = run([f"{value:03d}" for value in range(100, 130)])
+        self.assertEqual(counters.drop({None: collection}), 29)
+        self.assertEqual(list(collection.objects), ["102"])             # the first with three different digits
+        counters, collection = run([f"{value:03d}" for value in range(100, 130)])
+        collection.objects["115"].frames += 1                           # also seen elsewhere
+        self.assertEqual(counters.drop({None: collection}), 28)
+        self.assertEqual(sorted(collection.objects), ["102", "115"])
+        counters, collection = run([f"{value:03d}" for value in range(100, 112)])
+        self.assertEqual(counters.drop({None: collection}), 0)          # a few texts in turn
+        counters, collection = run([f"{value:02d}" for value in range(10, 40)])
+        self.assertEqual(counters.drop({None: collection}), 0)          # two sprites: not a row
+
     def test_parts_of_one_object_use_one_block_of_vram_tiles(self):
         def sprite(x, y, w, h, tile):
             return md.Sprite(0, x, y, x + 128, w, h, (1 << 13) | tile)

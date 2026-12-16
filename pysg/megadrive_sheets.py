@@ -280,6 +280,51 @@ def plane_entries(frame: md.MegaDriveFrame, plane: str) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------------------------- collection
+# A number that runs on the screen (a bonus counted down) would give one object for every value: a row of sprites that
+# shows many pictures in one place with few different signs. Words take turns in one place too, but a few of them.
+COUNTER_SPRITES = 3         # at least
+COUNTER_PICTURES = 16       # at least (Gods: 298 for its bonus, at most 12 for any text)
+COUNTER_SIGNS = 20          # at most: ten digits, the blank and what else the game leaves there
+
+
+class Counters:
+    """Finds the numbers that run on the screen, to keep one picture of each."""
+
+    def __init__(self):
+        self.places: dict = {}          # row of sprites on the screen -> {pens key: its signs}
+        self.frames: Counter = Counter()        # pens key -> frames where it was such a row
+
+    def add(self, group: list[md.Sprite], images: dict, key: tuple) -> None:
+        first = group[0]
+        if len(group) < COUNTER_SPRITES or any(
+                (sprite.y, sprite.cells_w, sprite.cells_h) != (first.y, first.cells_w, first.cells_h) for sprite in group):
+            return
+        place = (first.y, first.cells_w, first.cells_h, first.palette, tuple(sprite.x for sprite in group))
+        self.frames[key] += 1
+        pictures = self.places.setdefault(place, {})
+        if key not in pictures:
+            pictures[key] = frozenset(images[sprite.index].tobytes() for sprite in group)
+
+    def drop(self, collections: dict) -> int:
+        """Leave one picture of every running number (the one with the most different signs); returns how many went."""
+        removed = 0
+        for pictures in self.places.values():
+            if len(pictures) < COUNTER_PICTURES or len(frozenset().union(*pictures.values())) > COUNTER_SIGNS:
+                continue
+            found = [(collection.objects, key) for collection in collections.values()
+                     for key in pictures if key in collection.objects]
+            if not found:
+                continue
+            _, kept = max(found, key=lambda item: (len(pictures[item[1]]),
+                                                   [-value for value in item[0][item[1]].first_seen]))
+            for objects, key in found:
+                # a picture seen elsewhere too is not only a value of the counter
+                if key != kept and self.frames[key] >= objects[key].frames:
+                    del objects[key]
+                    removed += 1
+        return removed
+
+
 @dataclass
 class LevelCollection:
     objects: dict = field(default_factory=dict)          # pens key -> PatternRecord
@@ -290,9 +335,10 @@ class LevelCollection:
 
 def collect(sessions: list, sample_every: int = 1, levels_by_session: list | None = None,
             grouping: str = GROUPING_VRAM_BLOCK, codes=None, fixer=None, index_builder=None,
-            planes: bool = True) -> dict:
+            planes: bool = True, counters: Counters | None = None) -> dict:
     """Scan the saved frames of the sessions; returns {level: LevelCollection}. `codes`, `fixer`, `index_builder`
-    (megadrive_fixes): the corrections of the sprites and what their windows need; `planes` False: sprites only."""
+    (megadrive_fixes): the corrections of the sprites and what their windows need; `planes` False: sprites only; `counters` receives the rows
+    of sprites."""
     from . import megadrive_fixes as fixes
     from .progress import ProgressReporter
 
@@ -346,6 +392,8 @@ def collect(sessions: list, sample_every: int = 1, levels_by_session: list | Non
                     if patterns is not None:
                         record.pattern, record.pose = patterns[number], fixes.group_pose(entries[number])
                 record.observe(rgb, palette_lines(pens), line_bytes)
+                if counters is not None:
+                    counters.add(group, images, key)
             for plane, _label in PLANES if planes else ():
                 records = collection.planes.setdefault(plane, {})
                 cache = tile_cache.setdefault((level, plane), {})
