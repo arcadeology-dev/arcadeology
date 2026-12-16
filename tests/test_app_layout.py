@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from pysg import app
@@ -312,6 +313,8 @@ class MainWindowLayoutTests(unittest.TestCase):
         self.assertEqual(row.text(3), "126,180")
         self.assertEqual(row.text(5), "1, 2")
         self.assertEqual(rows["gigawing_capture_20261130_211355"].text(2), "Demo")
+        self.assertTrue(window.delete_session_button.isEnabled())       # the latest one is ticked: selected too
+        window.sessions.clearSelection()
         self.assertFalse(window.delete_session_button.isEnabled())
         row.setSelected(True)
         self.assertTrue(window.delete_session_button.isEnabled())
@@ -319,6 +322,46 @@ class MainWindowLayoutTests(unittest.TestCase):
             window.delete_selected_sessions()
         self.assertFalse(tour.exists())
         self.assertEqual(window.sessions.topLevelItemCount(), 1)
+
+    def test_highlighted_and_ticked_sessions_are_the_same(self):
+        for name in ("a", "b", "c"):
+            self._session(f"gigawing_capture_{name}", 10)
+        window = self._window()
+        window.resize(1300, 900)
+        window.show()
+        self._select(window, "gigawing")
+        table = window.sessions
+        QApplication.processEvents()
+
+        def click(row, x=None, key=Qt.KeyboardModifier.NoModifier):
+            rect = table.visualItemRect(table.topLevelItem(row))
+            point = rect.center()
+            point.setX(rect.left() + x if x is not None else table.columnViewportPosition(2) + 5)
+            QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, key, point)
+
+        def state():
+            items = [table.topLevelItem(row) for row in range(3)]
+            ticked = [item.checkState(0) == Qt.CheckState.Checked for item in items]
+            self.assertEqual(ticked, [item.isSelected() for item in items])
+            self.assertEqual(len(window._checked_sessions()), sum(ticked))
+            return [row for row in range(3) if ticked[row]]
+
+        self.assertEqual(len(state()), 1)                                   # the latest session
+        click(1)
+        self.assertEqual(state(), [1])
+        click(2, key=Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(state(), [1, 2])
+        box = next(x for x in range(40) if table.box_item(
+            table.visualItemRect(table.topLevelItem(0)).topLeft() + QPoint(x, 8)))
+        click(0, box + 3)
+        self.assertEqual(state(), [0, 1, 2])
+        click(1, box + 3)
+        self.assertEqual(state(), [0, 2])
+        click(1)
+        self.assertEqual(state(), [1])
+        table.topLevelItem(0).setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(state(), [0, 1])
+        window.close()
 
     def test_animations_can_be_extracted_from_a_demo(self):
         path = self._session("gigawing_capture_a", 10)

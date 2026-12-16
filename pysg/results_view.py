@@ -7,7 +7,7 @@ import unicodedata
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QPoint, Qt, QUrl, Signal
 
 from .i18n import N_, tr
 from PySide6.QtGui import (
@@ -23,6 +23,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -455,6 +456,25 @@ class AudioPanel(QWidget):
             self.status.setText(text.format(track=self.current_path.stem, device=device))
 
 
+class SheetImage(QLabel):
+    """The shown sheet; `clicked` gives the place of a left click, `frame` outlines the chosen sprite."""
+
+    clicked = Signal(QPoint)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.frame = QFrame(self)
+        self.frame.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.frame.setStyleSheet("border: 3px solid #2ec4b6; background: rgba(46, 196, 182, 45);")
+        self.frame.hide()
+
+    def mouseReleaseEvent(self, event) -> None:
+        position = event.position().toPoint()
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(position):
+            self.clicked.emit(position)
+        super().mouseReleaseEvent(event)
+
+
 class SpritePanel(QWidget):
     """Published sheets grouped by folder, with a zoomable viewer."""
 
@@ -497,7 +517,7 @@ class SpritePanel(QWidget):
         self.size_label = QLabel("")
         tools.addWidget(self.size_label, 1)
         self.fixes_button = QPushButton()
-        self.fixes_button.setToolTip(tr("The wrong sprites you reported (right click on a sprite)"))
+        self.fixes_button.setToolTip(tr("The wrong sprites you reported (click a sprite)"))
         self.fixes_button.clicked.connect(self.show_fixes)
         self.apply_button = QPushButton(tr("Apply the corrections"))
         self.apply_button.setToolTip(tr("Generates the sheets again from the same sessions, with your corrections"))
@@ -516,7 +536,9 @@ class SpritePanel(QWidget):
         viewport_palette.setColor(QPalette.ColorRole.Window, QColor("#2b2b33"))
         self.scroll.viewport().setPalette(viewport_palette)
         self.scroll.viewport().setAutoFillBackground(True)
-        self.image = QLabel()
+        self.image = SheetImage()
+        self.image.clicked.connect(self._sprite_clicked)
+        self.selected_cell: list | None = None      # [x, y, width, height, object] of the highlighted sprite
         self.image.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.image.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.image.customContextMenuRequested.connect(self._context_menu)
@@ -546,7 +568,7 @@ class SpritePanel(QWidget):
             return
         text = tr("{n} sheets in {folder}").format(n=len(sheets), folder=sprites_dir)
         if self.index is not None:
-            text += " · " + tr("right click on a wrong sprite to correct it")
+            text += " · " + tr("click a wrong sprite to correct it")
         self.info.setText(text)
         folders: dict[str, QTreeWidgetItem] = {}
         first = None
@@ -587,6 +609,7 @@ class SpritePanel(QWidget):
         if not value:
             return
         self.current_path = Path(value)
+        self.selected_cell = None
         fractions = self._scroll_fractions() if keep_position and self.pixmap is not None else None
         self.pixmap = self._load_pixmap(self.current_path)
         self.open_button.setEnabled(True)
@@ -635,6 +658,7 @@ class SpritePanel(QWidget):
             )
         self.image.setPixmap(shown)
         self.image.resize(shown.size())
+        self._show_selected_cell()
         if fractions is not None:
             # same zone of the sheet at the new zoom
             view = self.scroll.viewport()
@@ -696,15 +720,32 @@ class SpritePanel(QWidget):
                 painter.drawLine(x, y + height, x + width, y)
         painter.end()
 
-    def object_at(self, x: float, y: float) -> int | None:
-        """The sprite at a point of the shown (zoomed) image."""
+    def cell_at(self, x: float, y: float) -> list | None:
+        """The cell ([x, y, width, height, object]) at a point of the shown (zoomed) image."""
         name = self._sheet()
         if name is None or not self.image.width():
             return None
         factor = self.pixmap.width() / self.image.width()
-        return self.index.object_at(name, int(x * factor), int(y * factor))
+        return self.index.cell_at(name, int(x * factor), int(y * factor))
+
+    def _show_selected_cell(self) -> None:
+        self.image.frame.setVisible(self.selected_cell is not None)
+        if self.selected_cell is not None:
+            factor = self.image.width() / max(1, self.pixmap.width())
+            x, y, width, height = (round(value * factor) for value in self.selected_cell[:4])
+            self.image.frame.setGeometry(x, y, max(8, width), max(8, height))
+
+    def _sprite_clicked(self, position) -> None:
+        """A left click chooses a sprite and opens its menu; anywhere else it only takes the choice away."""
+        if self.cell_at(position.x(), position.y()) is not None:
+            self._context_menu(position)
+        else:
+            self.selected_cell = None
+            self._show_selected_cell()
 
     def _context_menu(self, position) -> None:
+        self.selected_cell = self.cell_at(position.x(), position.y())
+        self._show_selected_cell()
         menu = self.fix_menu(position.x(), position.y())
         if menu is not None:
             menu.exec(self.image.mapToGlobal(position))
@@ -725,9 +766,10 @@ class SpritePanel(QWidget):
                 return None                 # a sheet of background tiles
             menu.addAction(tr("Turn the grid on to correct a sprite")).setEnabled(False)
             return menu
-        number = self.object_at(x, y)
-        if number is None:
+        cell = self.cell_at(x, y)
+        if cell is None:
             return None
+        number = cell[4]
         key = self.index.key(number)
         kinds = {fix["type"] for fix in self.fixes if sprite_fixes.fix_key(fix) == key}
         if kinds & {sprite_fixes.SPLIT, sprite_fixes.DISCARD}:

@@ -10,6 +10,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 from PIL import Image
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from pysg import sprite_fixes as fixes
@@ -137,8 +139,8 @@ class CorrectionPanelTest(unittest.TestCase):
         x, y, width, height, number = self.places[0]
         self.assertEqual(Image.open(self.sprites / "sheet_sprites_grouped.png").convert("RGBA").getpixel(
             (x + width // 2, y + height // 2)), (255, 255, 255, 255))
-        self.assertEqual(index.object_at("sheet_sprites_grouped.png", x + 3, y + 3), number)
-        self.assertIsNone(index.object_at("sheet_sprites_grouped.png", 1, 1))
+        self.assertEqual(index.cell_at("sheet_sprites_grouped.png", x + 3, y + 3)[4], number)
+        self.assertIsNone(index.cell_at("sheet_sprites_grouped.png", 1, 1))
         self.assertEqual(index.seen[number], [0])
         self.assertEqual(index.frames[0]["objects"], [[0, 10, 10, 3], [1, 80, 10, 3]])
         self.assertEqual(index.pose(0), ((1, 0, 0, 0), (2, 16, 0, 0)))
@@ -162,6 +164,21 @@ class CorrectionPanelTest(unittest.TestCase):
         panel.fix_menu(x + 5, y + 5).actions()[-1].trigger()
         self.assertEqual(self._fixes("dino"), [])
         self.assertTrue(panel.apply_button.isHidden())
+
+    def test_a_click_highlights_the_sprite_and_opens_its_menu(self):
+        panel = SpritePanel()
+        panel.load(self.sprites, "dino", self.root / "sessions")
+        x, y, width, height, _ = self.places[1]
+        with patch.object(panel, "fix_menu") as opened:     # a real menu would wait for a choice
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, pos=QPoint(x + 5, y + 5))
+            self.assertEqual(opened.call_count, 1)
+            self.assertFalse(panel.image.frame.isHidden())
+            self.assertEqual(panel.image.frame.geometry().getRect(), (x, y, width, height))
+            panel.zoom.setCurrentIndex(panel.zoom.findData("200%"))
+            self.assertEqual(panel.image.frame.geometry().getRect(), (2 * x, 2 * y, 2 * width, 2 * height))
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, pos=QPoint(1, 1))      # the legend
+            self.assertEqual(opened.call_count, 1)
+            self.assertTrue(panel.image.frame.isHidden())
 
     def test_sheets_without_index_say_so(self):
         (self.sprites / fixes.INDEX_FILE).unlink()

@@ -43,6 +43,8 @@ from PySide6.QtWidgets import (
     QTabWidget,
     QTextEdit,
     QToolButton,
+    QStyle,
+    QStyleOptionViewItem,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -465,6 +467,67 @@ class SessionItem(QTreeWidgetItem):
         if mine is not None and theirs is not None:
             return mine < theirs
         return self.text(column).lower() < other.text(column).lower()
+
+
+class SessionTree(QTreeWidget):
+    """Sessions table where the highlighted rows and the ticked ones are always the same: a click on a row takes only
+    that one, Ctrl / Shift + click several; a click on a tick box adds or removes its row and leaves the others."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._box_pressed = False
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.itemSelectionChanged.connect(self._tick_selected)
+        self.itemChanged.connect(self._select_ticked)
+
+    def add_session(self, item: QTreeWidgetItem) -> None:
+        self.addTopLevelItem(item)
+        item.setSelected(item.checkState(0) == Qt.CheckState.Checked)
+
+    def _tick_selected(self) -> None:
+        blocked = self.blockSignals(True)
+        for row in range(self.topLevelItemCount()):
+            item = self.topLevelItem(row)
+            state = Qt.CheckState.Checked if item.isSelected() else Qt.CheckState.Unchecked
+            if item.checkState(0) != state:
+                item.setCheckState(0, state)
+        self.blockSignals(blocked)
+
+    def _select_ticked(self, item: QTreeWidgetItem, column: int) -> None:
+        ticked = item.checkState(0) == Qt.CheckState.Checked
+        if column == 0 and item.isSelected() != ticked:         # ticked with the keyboard or by the code
+            item.setSelected(ticked)
+
+    def box_item(self, position) -> QTreeWidgetItem | None:
+        """The row whose tick box is at `position`."""
+        index = self.indexAt(position)
+        if not index.isValid() or index.column() != 0:
+            return None
+        option = QStyleOptionViewItem()
+        self.initViewItemOption(option)
+        option.rect = self.visualRect(index)
+        option.features |= QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
+        box = self.style().subElementRect(QStyle.SubElement.SE_ItemViewItemCheckIndicator, option, self)
+        return self.itemFromIndex(index) if box.contains(position) else None
+
+    def mousePressEvent(self, event) -> None:
+        item = self.box_item(event.position().toPoint()) if event.button() == Qt.MouseButton.LeftButton else None
+        self._box_pressed = item is not None
+        if item is None:
+            super().mousePressEvent(event)
+        else:
+            item.setSelected(not item.isSelected())
+
+    mouseDoubleClickEvent = mousePressEvent
+
+    def mouseMoveEvent(self, event) -> None:
+        if not self._box_pressed:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if not self._box_pressed:
+            super().mouseReleaseEvent(event)
+        self._box_pressed = False
 
 
 def session_kind(name: str) -> str:
@@ -1206,14 +1269,13 @@ class MainWindow(QMainWindow):
         session_box = QWidget()
         session_layout = QVBoxLayout(session_box)
         session_layout.setContentsMargins(0, 0, 0, 0)
-        session_layout.addWidget(QLabel(tr("Tick the sessions to process with \"{button}\".").format(
+        session_layout.addWidget(QLabel(tr("Choose the session to use. For \"{button}\" you can choose several (Ctrl + click or the tick boxes).").format(
             button=tr("Generate sprite sheets"))))
-        self.sessions = QTreeWidget()
+        self.sessions = SessionTree()
         self.sessions.setColumnCount(len(SESSION_COLUMNS))
         self.sessions.setHeaderLabels([tr(column) for column in SESSION_COLUMNS])
         self.sessions.setRootIsDecorated(False)
         self.sessions.setSortingEnabled(True)
-        self.sessions.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.sessions.itemChanged.connect(self._sessions_changed)
         self.sessions.itemSelectionChanged.connect(lambda: self._set_actions_enabled(True))
         session_layout.addWidget(self.sessions, 1)
@@ -1818,7 +1880,7 @@ class MainWindow(QMainWindow):
             for column in (3, 4, 5):
                 item.setTextAlignment(column, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self._update_session_item(item, path)
-            self.sessions.addTopLevelItem(item)
+            self.sessions.add_session(item)
         self.sessions.sortByColumn(1, Qt.SortOrder.DescendingOrder)
 
     def _update_game_controls(self) -> None:

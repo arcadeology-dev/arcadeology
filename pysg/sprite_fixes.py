@@ -324,11 +324,11 @@ class SheetIndex:
         except (OSError, EOFError, KeyError, TypeError, ValueError):
             return None
 
-    def object_at(self, sheet: str, x: int, y: int) -> int | None:
-        """The object in the cell of `sheet` (path relative to the sprites folder, with /) at pixel x, y."""
-        for left, top, width, height, number in self.sheets.get(sheet, {}).get("cells", ()):
-            if left <= x < left + width and top <= y < top + height:
-                return number
+    def cell_at(self, sheet: str, x: int, y: int) -> list | None:
+        """The cell ([x, y, width, height, object]) of `sheet` (path relative to the sprites folder, with /) at pixel x, y."""
+        for cell in self.sheets.get(sheet, {}).get("cells", ()):
+            if cell[0] <= x < cell[0] + cell[2] and cell[1] <= y < cell[1] + cell[3]:
+                return cell
         return None
 
     def tiles(self, number: int) -> list[tuple]:
