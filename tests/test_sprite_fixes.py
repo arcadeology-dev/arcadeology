@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -181,7 +181,7 @@ class CorrectionPanelTest(unittest.TestCase):
             self.assertTrue(panel.image.frame.isHidden())
 
     def test_after_applying_the_panel_goes_to_the_corrected_sprite(self):
-        """The sheet is sorted by size: the corrected sprite is somewhere else."""
+        """The sheet follows the ROM order: the corrected sprite may be somewhere else."""
         x, y, width, height, number = self.places[0]
         joined = fixes.join_fixes([(1, 0, 0, 0)], [[(2, 16, 0, 0)]])       # makes the pose of the first cell
         fixes.save_fixes(self._local("dino") / "sprite_fixes.json", joined)
@@ -199,6 +199,44 @@ class CorrectionPanelTest(unittest.TestCase):
         self.assertEqual(panel.selected_cell, [x, y, width, height, number])
         self.assertIn("cornice verde", panel.info.text())
         self.assertEqual(panel.pixmap.toImage().pixelColor(x + 1, y + height // 2).name(), "#35c46a")
+
+    def test_sheets_follow_the_rom_so_a_shared_tile_does_not_move_a_sprite(self):
+        from pysg.__main__ import rom_order
+
+        nonempty = [True] * 100
+        nonempty[0] = False
+        sprites = {"hero big": (50, 51, 52, 53), "other": (70, 71), "hero small": (54, 0, 0, 0),
+                   "hero with the shared shadow 5": (5, 48, 49), "nothing": (0,)}
+        self.assertEqual(sorted(sprites, key=lambda name: rom_order(name, sprites[name], nonempty)),
+                         ["nothing", "hero with the shared shadow 5", "hero big", "hero small", "other"])
+
+    def test_missing_parts_shows_what_lies_beyond_the_edge_of_the_screen(self):
+        from pysg.sprite_fix_view import JoinDialog
+
+        session = SimpleNamespace(path=Path("dino_play"), manifest={"setname": "dino",
+                                                                    "screen": {"width": 384, "height": 224}})
+        builder = fixes.IndexBuilder([session], bool)
+        builder.add_frame(0, 30, 4, [("cut", [entry(0, -42, 100, 1)], 3), ("part", [entry(1, -26, 100, 2)], 3),
+                                     ("inside", [entry(2, 80, 10, 3)], 3)])
+        places = [[0, 0, 16, 16, number] for number in builder.numbers.values()]
+        builder.files["sheet.png"] = {"size": [16, 16], "cells": places}
+        builder.save(self.sprites / fixes.INDEX_FILE, [])
+        index = fixes.SheetIndex.load(self.sprites)
+        art = MagicMock()
+        art.draw.side_effect = lambda tiles, colors, palette, width, height, into=None: np.zeros((height, width),
+                                                                                                 dtype=np.uint32)
+        art.tiles = np.zeros((4, 16, 16), dtype=np.uint8)
+        art_of = MagicMock(return_value=art)
+        dialog = JoinDialog(index, art_of, builder.numbers["cut"])
+        self.assertEqual(dialog.area.getRect(), (-58, 0, 384 + 58, 224))
+        self.assertFalse(dialog.edge_note.isHidden())
+        dialog.toggle_at(58 - 26 + 4, 104)              # the part, beyond the edge too
+        self.assertEqual(dialog.fixes()[0]["dx"], 16)
+        dialog.discard_button.click()
+        self.assertEqual([fix["type"] for fix in dialog.fixes()], [fixes.DISCARD])
+        inside = JoinDialog(index, art_of, builder.numbers["inside"])
+        self.assertEqual(inside.area.getRect(), (0, 0, 384, 224))
+        self.assertTrue(inside.edge_note.isHidden())
 
     def test_results_of_the_corrections(self):
         pose = ((1, 0, 0, 0), (2, 40, 0, 0))

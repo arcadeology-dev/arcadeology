@@ -590,8 +590,8 @@ class SpritePanel(QWidget):
         if self._reveal_corrected and self.index is not None and self.apply_button.isHidden():
             self._reveal_corrected = False
             if any(self.reveal(fix) for fix in reversed(self.fixes)):
-                self.info.setText(text + " · " + tr("green frame = corrected sprites (they may have moved: the sheet is "
-                                                    "sorted by size)"))
+                self.info.setText(text + " · " + tr("green frame = corrected sprites (they may have moved: the sheet "
+                                                    "follows the ROM order)"))
 
     def _apply_fixes(self) -> None:
         self._reveal_corrected = True

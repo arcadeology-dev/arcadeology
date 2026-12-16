@@ -326,10 +326,12 @@ class JoinDialog(FixDialog):
     """Missing parts: moments of the capture where the object was seen, with everything else drawn there."""
 
     ZOOM = 2
+    MARGIN = 16         # pixels around what lies beyond the edge of the screen
 
     def __init__(self, index: sprite_fixes.SheetIndex, art_of: SessionArt, number: int,
                  parent: QWidget | None = None):
         super().__init__(tr("Missing parts"), parent)
+        self.discarded = False
         self.index, self.art_of, self.number = index, art_of, number
         self.records = [index.frames[frame] for frame in index.seen[number]
                         if art_of.exists(index.sessions[index.frames[frame]["session"]])]
@@ -342,6 +344,15 @@ class JoinDialog(FixDialog):
         self.canvas = Canvas(self.ZOOM)
         self.canvas.pressed.connect(self.toggle_at)
         layout.addWidget(self.canvas, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.edge_note = _explanation(tr(
+            "In every captured moment this sprite crosses the edge of the screen (white line): the game did not draw "
+            "the rest. If no piece completes it, discard it from the sheets."), index.screen[0] * self.ZOOM)
+        self.edge_note.setVisible(self._always_cut())
+        layout.addWidget(self.edge_note)
+        self.discard_button = QPushButton(tr("Discard from the sheets"))
+        self.discard_button.setAutoDefault(False)
+        self.discard_button.clicked.connect(self._discard)
+        self.buttons.addButton(self.discard_button, QDialogButtonBox.ButtonRole.ActionRole)
         tools = QHBoxLayout()
         self.previous = QPushButton(tr("Previous moment"))
         self.previous.clicked.connect(lambda: self.show_moment(self.place - 1))
@@ -363,12 +374,38 @@ class JoinDialog(FixDialog):
         layout.addWidget(self.buttons)
         self.show_moment(0)
 
+    def _always_cut(self) -> bool:
+        screen = QRect(0, 0, *self.index.screen)
+        return bool(self.records) and not any(
+            screen.contains(scene.box(scene.numbers.index(self.number)))
+            for scene in (Scene(self.index, record) for record in self.records))
+
+    def _discard(self) -> None:
+        self.discarded = True
+        self.accept()
+
+    def _visible_area(self) -> QRect:
+        """The screen, wider where the sprite or the pieces around it go beyond its edges."""
+        screen = QRect(0, 0, *self.index.screen)
+        near = self.scene.box(self.target)
+        around = near.adjusted(-32, -32, 32, 32)
+        for item in range(len(self.scene.tiles)):
+            if self.scene.box(item).intersects(around):
+                near = near.united(self.scene.box(item))
+        if screen.contains(near):
+            return screen
+        margin = self.MARGIN
+        return screen.united(near.adjusted(-margin if near.left() < 0 else 0, -margin if near.top() < 0 else 0,
+                                           margin if near.right() > screen.right() else 0,
+                                           margin if near.bottom() > screen.bottom() else 0))
+
     def show_moment(self, place: int) -> None:
         self.place = place
         record = self.records[place]
         self.art = self.art_of(self.index.sessions[record["session"]])
         self.scene = Scene(self.index, record)
         self.target = self.scene.numbers.index(self.number)
+        self.area = self._visible_area()
         self.chosen = []
         self.previous.setEnabled(place > 0)
         self.next.setEnabled(place < len(self.records) - 1)
@@ -377,7 +414,7 @@ class JoinDialog(FixDialog):
         self._show()
 
     def toggle_at(self, x: int, y: int) -> None:
-        item = pick(self.art, self.scene.tiles, x, y)
+        item = pick(self.art, self.scene.tiles, x + self.area.x(), y + self.area.y())
         if item is None or item == self.target:
             return
         if item in self.chosen:
@@ -387,15 +424,24 @@ class JoinDialog(FixDialog):
         self._show()
 
     def _show(self) -> None:
-        width, height = self.index.screen
+        width, height = self.area.width(), self.area.height()
+        left, top = self.area.x(), self.area.y()
         scene = self.scene
+
+        def box_of(item: int) -> QRect:
+            return scene.box(item).translated(-left, -top)
+
         everything = np.zeros((height, width), dtype=np.uint32)
         for tiles, colors in reversed(list(zip(scene.tiles, scene.colors))):
-            self.art.draw(tiles, colors, scene.palette, width, height, everything)
-        outlines = [(scene.box(item), QColor(150, 150, 170, 130), 1) for item in range(len(scene.tiles))
+            self.art.draw([(code, x - left, y - top, flips) for code, x, y, flips in tiles], colors, scene.palette,
+                          width, height, everything)
+        outlines = [(box_of(item), QColor(150, 150, 170, 130), 1) for item in range(len(scene.tiles))
                     if item != self.target and item not in self.chosen]
-        outlines += [(scene.box(item), QColor(CHARACTER_COLORS[1]), 2) for item in self.chosen]
-        outlines.append((scene.box(self.target), QColor(CHARACTER_COLORS[0]), 3))
+        screen = QRect(0, 0, *self.index.screen)
+        if self.area != screen:
+            outlines.insert(0, (screen.translated(-left, -top), QColor(255, 255, 255, 200), 2))
+        outlines += [(box_of(item), QColor(CHARACTER_COLORS[1]), 2) for item in self.chosen]
+        outlines.append((box_of(self.target), QColor(CHARACTER_COLORS[0]), 3))
         self.canvas.show_picture(to_image(everything), outlines)
 
         items = sorted([self.target, *self.chosen])
@@ -408,6 +454,8 @@ class JoinDialog(FixDialog):
         self.save_button.setEnabled(bool(self.chosen))
 
     def fixes(self) -> list[dict]:
+        if self.discarded:
+            return [sprite_fixes.discard_fix(self.index.pose(self.number))]
         return sprite_fixes.join_fixes(self.scene.tiles[self.target], [self.scene.tiles[item] for item in self.chosen])
 
 
@@ -444,7 +492,7 @@ class FixesDialog(FixDialog):
         self.remove_button.setEnabled(False)
         self.remove_button.clicked.connect(self.remove_selected)
         self.show_button = QPushButton(tr("Show in the sheet"))
-        self.show_button.setToolTip(tr("Goes to the corrected sprite (the sheet is sorted by size, so it moved)"))
+        self.show_button.setToolTip(tr("Goes to the corrected sprite (it may have moved: the sheet follows the ROM order)"))
         self.show_button.setEnabled(False)
         self.show_button.clicked.connect(self.show_selected)
         self.list.itemSelectionChanged.connect(self._selection_changed)

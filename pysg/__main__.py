@@ -401,6 +401,13 @@ def _cps2_unknown_colour(variant: dict) -> bool:
     return variant["palette_ids"] == {-1}
 
 
+def rom_order(pattern: tuple, codes, nonempty) -> tuple:
+    """Sort key of the object sheets: the middle one of the ROM tiles, so the poses of a character (drawn next to each
+    other in the ROM) stay together; a shadow or a hand shared with others does not move the sprite away."""
+    drawn = sorted(code for code in codes if nonempty[code])
+    return drawn[len(drawn) // 2] if drawn else -1, pattern
+
+
 def cps2_grouped_sheet(
     pattern_records: list[dict],
     cols: int,
@@ -434,7 +441,7 @@ def cps2_grouped_sheet(
         ],
         legend=[
             f"One cell = one distinct multi-tile object pattern observed in {family_label} object RAM "
-            "(pattern index = row + column, hex).",
+            "(pattern index = row + column, hex). Order: graphics ROM, so the poses of a character stay together.",
             "Colour = most frequent observed palette; grey + RED frame = unknown colour "
             f"({unknown}). Variants: {variant_name}.",
             *([coverage] if coverage else []),
@@ -1953,7 +1960,7 @@ def cmd_cps2(args) -> None:
         return image
 
     pattern_records = []
-    for pattern in sorted(sprite_patterns):
+    for pattern in sorted(sprite_patterns, key=lambda item: rom_order(item, sprite_patterns[item][1], nonempty)):
         sprite, codes = sprite_patterns[pattern]
         options = sprite_palette_options.get(pattern)
         if options:
