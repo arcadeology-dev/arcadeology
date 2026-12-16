@@ -152,6 +152,33 @@ class CorrectionPanelTest(unittest.TestCase):
         self.assertEqual(index.frames[0]["objects"], [[0, 10, 10, 3], [1, 80, 10, 3]])
         self.assertEqual(index.pose(0), ((1, 0, 0, 0), (2, 16, 0, 0)))
 
+    def test_a_sheet_that_cannot_be_corrected_says_why(self):
+        self.image.save(self.sprites / "sheet_scenery_layer1.png")
+
+        def notes():
+            """Text of the menu that a left click opens on each sheet."""
+            panel = SpritePanel()
+            panel.load(self.sprites, "dino", self.root / "sessions")
+            found = {}
+            for path in sorted(self.sprites.glob("*.png")):
+                panel.current_path = path
+                with patch.object(panel, "_context_menu") as opened:       # a real menu would wait for a choice
+                    panel._sprite_clicked(QPoint(1, 1))
+                if opened.called:
+                    action, = panel.fix_menu(1, 1).actions()
+                    self.assertFalse(action.isEnabled())
+                    found[path.name] = action.text()
+            return found
+
+        self.assertEqual(list(notes()), ["sheet_scenery_layer1.png"])
+        (self.sprites / fixes.INDEX_FILE).unlink()
+        (self.sprites / "neogeo_report.json").write_text("{}")
+        old = notes()
+        self.assertIn("fondali", old["sheet_scenery_layer1.png"])
+        self.assertIn("Genera sprite sheet", old["sheet_sprites_grouped.png"])
+        (self.sprites / "neogeo_report.json").unlink()
+        self.assertIn("CPS-1", notes()["sheet_sprites_grouped.png"])
+
     def test_right_click_discard_undo(self):
         panel = SpritePanel()
         panel.load(self.sprites, "dino", self.root / "sessions")

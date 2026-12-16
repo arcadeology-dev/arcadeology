@@ -375,7 +375,7 @@ msgid "Speed"
 msgstr ""
 
 #: pysg/animation_view.py:157
-#: pysg/results_view.py:543
+#: pysg/results_view.py:547
 msgid "Zoom"
 msgstr ""
 
@@ -394,7 +394,7 @@ msgstr ""
 #: pysg/app.py:1198
 #: pysg/app.py:1938
 #: pysg/results_view.py:256
-#: pysg/results_view.py:528
+#: pysg/results_view.py:532
 msgid "Select a game."
 msgstr ""
 
@@ -555,7 +555,7 @@ msgid "Seen only once in the stretch."
 msgstr ""
 
 #: pysg/animation_view.py:426
-#: pysg/results_view.py:741
+#: pysg/results_view.py:745
 #, python-brace-format
 msgid "Cannot open {name}"
 msgstr ""
@@ -869,7 +869,7 @@ msgstr ""
 #: pysg/app.py:1242
 #: pysg/app.py:2258
 #: pysg/app.py:1292
-#: pysg/results_view.py:612
+#: pysg/results_view.py:616
 msgid "Generate sprite sheets"
 msgstr ""
 
@@ -1708,7 +1708,7 @@ msgid "Cannot stop the MAME processes: {error}"
 msgstr ""
 
 #: pysg/app.py:2948
-#: pysg/results_view.py:813
+#: pysg/results_view.py:817
 #: pysg/sprite_fix_view.py:642
 msgid "Sprite corrections"
 msgstr ""
@@ -2494,7 +2494,22 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
-#: pysg/results_view.py:1018
+#: pysg/results_view.py:1004
+#, python-brace-format
+msgid "Discard from the sheets ({n})"
+msgstr ""
+
+#: pysg/results_view.py:1006
+#, python-brace-format
+msgid "Remove the corrections ({n})"
+msgstr ""
+
+#: pysg/results_view.py:1019
+#, python-brace-format
+msgid "The captured session of this sprite is no longer there: {name}"
+msgstr ""
+
+#: pysg/results_view.py:1038
 #, python-brace-format
 msgid "Cannot save the corrections: {error}"
 msgstr ""
@@ -2619,108 +2634,101 @@ msgstr ""
 msgid "effect"
 msgstr ""
 
-#: pysg/results_view.py:523
+#: pysg/results_view.py:527
 msgid "Fit to width"
 msgstr ""
 
-#: pysg/results_view.py:549
+#: pysg/results_view.py:553
 msgid "Grid"
 msgstr ""
 
-#: pysg/results_view.py:552
+#: pysg/results_view.py:556
 msgid "Shows or hides the lines between the cells. Without the grid the background columns join into one continuous picture; in the sprite sheets only the frames disappear."
 msgstr ""
 
-#: pysg/results_view.py:560
+#: pysg/results_view.py:564
 msgid "The wrong sprites you reported (click a sprite)"
 msgstr ""
 
-#: pysg/results_view.py:562
+#: pysg/results_view.py:566
 msgid "Apply the corrections"
 msgstr ""
 
-#: pysg/results_view.py:563
+#: pysg/results_view.py:567
 msgid "Generates the sheets again from the same sessions, with your corrections"
 msgstr ""
 
-#: pysg/results_view.py:568
+#: pysg/results_view.py:572
 msgid "Open in the Windows viewer"
 msgstr ""
 
-#: pysg/results_view.py:611
+#: pysg/results_view.py:615
 #, python-brace-format
 msgid "No sheet published for this game (use \"{button}\")."
 msgstr ""
 
-#: pysg/results_view.py:614
+#: pysg/results_view.py:618
 #, python-brace-format
 msgid "{n} sheets in {folder}"
 msgstr ""
 
-#: pysg/results_view.py:616
+#: pysg/results_view.py:620
 msgid "click a wrong sprite to correct it (Ctrl or Shift + click: several sprites)"
 msgstr ""
 
-#: pysg/results_view.py:639
+#: pysg/results_view.py:643
 msgid "green frame = corrected sprites (they may have moved: the sheet follows the ROM order)"
 msgstr ""
 
-#: pysg/results_view.py:819
+#: pysg/results_view.py:823
 #, python-brace-format
 msgid "Corrections ({n})…"
 msgstr ""
 
-#: pysg/results_view.py:882
+#: pysg/results_view.py:886
 #, python-brace-format
 msgid "{n} sprites selected: right click for what you can do, Delete to discard them"
 msgstr ""
 
-#: pysg/results_view.py:929
-msgid "Corrections work on CPS-1, CPS-2, Neo Geo and Mega Drive sheets: if this is one, generate it again"
+#: pysg/results_view.py:933
+msgid "Corrections work only on CPS-1, CPS-2, Neo Geo and Mega Drive sheets"
 msgstr ""
 
-#: pysg/results_view.py:934
+#: pysg/results_view.py:935
+msgid "This is a background sheet: corrections are for the sprite sheets"
+msgstr ""
+
+#: pysg/results_view.py:937
+msgid "These sheets were made before the corrections existed: press Generate sprite sheet once, then you can correct them"
+msgstr ""
+
+#: pysg/results_view.py:940
 msgid "Turn the grid on to correct a sprite"
 msgstr ""
 
-#: pysg/results_view.py:946
+#: pysg/results_view.py:966
 msgid "Already corrected: apply the corrections to see the result"
 msgstr ""
 
-#: pysg/results_view.py:949
+#: pysg/results_view.py:969
 msgid "Merged together…"
 msgstr ""
 
-#: pysg/results_view.py:950
+#: pysg/results_view.py:970
 msgid "Extra piece to remove…"
 msgstr ""
 
-#: pysg/results_view.py:952
+#: pysg/results_view.py:972
 msgid "Missing parts…"
 msgstr ""
 
-#: pysg/results_view.py:954
+#: pysg/results_view.py:974
 #: pysg/sprite_fix_view.py:510
 msgid "Discard from the sheets"
 msgstr ""
 
-#: pysg/results_view.py:956
+#: pysg/results_view.py:976
 msgid "Remove the correction"
-msgstr ""
-
-#: pysg/results_view.py:984
-#, python-brace-format
-msgid "Discard from the sheets ({n})"
-msgstr ""
-
-#: pysg/results_view.py:986
-#, python-brace-format
-msgid "Remove the corrections ({n})"
-msgstr ""
-
-#: pysg/results_view.py:999
-#, python-brace-format
-msgid "The captured session of this sprite is no longer there: {name}"
 msgstr ""
 
 #: pysg/session_processing.py:100

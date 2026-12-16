@@ -491,6 +491,10 @@ class SheetImage(QLabel):
         super().mouseReleaseEvent(event)
 
 
+# reports of the families whose sprites can be corrected
+CORRECTABLE_REPORTS = ("cps1_report.json", "cps2_report.json", "neogeo_report.json", "megadrive_report.json")
+
+
 class FixMenu(QMenu):
     """Menu of the chosen sprites: the Delete key discards them here too (an open menu takes all the keys)."""
 
@@ -905,6 +909,9 @@ class SpritePanel(QWidget):
             return
         else:
             self.selected_cell = None
+            if self.fix_note() is not None:     # say why no sprite can be chosen
+                self._context_menu(position)
+                return
         self._show_selected_cell()
 
     def _context_menu(self, position) -> None:
@@ -918,6 +925,21 @@ class SpritePanel(QWidget):
         if menu is not None:
             menu.exec(self.image.mapToGlobal(position))
 
+    def fix_note(self) -> str | None:
+        """Why the sprites of the shown sheet cannot be corrected, None if they can (or there is nothing to say)."""
+        if self.current_path is None or self.sprites_dir is None:
+            return None
+        if self.index is None and not any((self.sprites_dir / name).is_file() for name in CORRECTABLE_REPORTS):
+            return tr("Corrections work only on CPS-1, CPS-2, Neo Geo and Mega Drive sheets")
+        if not self.current_path.name.startswith("sheet_sprites"):
+            return tr("This is a background sheet: corrections are for the sprite sheets")
+        if self.index is None:
+            return tr("These sheets were made before the corrections existed: press Generate sprite sheet once, then "
+                      "you can correct them")
+        if self._sheet() is None and not self.grid.isChecked():
+            return tr("Turn the grid on to correct a sprite")
+        return None
+
     def fix_menu(self, x: float, y: float) -> QMenu | None:
         """What can be wrong with the sprite at a point of the image."""
         from . import sprite_fixes
@@ -925,14 +947,12 @@ class SpritePanel(QWidget):
         if self.pixmap is None or self.pixmap.isNull():
             return None
         menu = FixMenu(self)
-        if self.index is None:
-            menu.addAction(tr("Corrections work on CPS-1, CPS-2, Neo Geo and Mega Drive sheets: if this is one, generate it again")).setEnabled(False)
+        note = self.fix_note()
+        if note is not None:
+            menu.addAction(note).setEnabled(False)
             return menu
         if self._sheet() is None:
-            if self.grid.isChecked():
-                return None                 # a sheet of background tiles
-            menu.addAction(tr("Turn the grid on to correct a sprite")).setEnabled(False)
-            return menu
+            return None
         cell = self.cell_at(x, y)
         if cell is None:
             return None
