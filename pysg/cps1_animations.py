@@ -3,7 +3,9 @@
 Same interface as `cps2_animations.Cps2Objects`, which it reuses for patterns, parts and pictures. CPS-1 games draw
 a character as a run of consecutive sprite list entries (Final Fight: one 16x16 entry per tile): the runs found by
 `capcom_cps1.group_entries` are the parts, and an entity is the union of the parts of one colour group that touch
-(`cps2_animations.entities`). The sprite list of a frame is shown one frame later (`STATE_LAG_FRAMES`, validated at
+(`cps2_animations.entities`). With the "contact" object grouping of the game's profile (Cadillacs and Dinosaurs:
+blocks off the 16-pixel grid, a colour group per body part) every entry is a part with its own colour and an entity
+is an object found by `group_entries`. The sprite list of a frame is shown one frame later (`STATE_LAG_FRAMES`, validated at
 100% on Final Fight), with the palette of the frame it is shown on.
 """
 from __future__ import annotations
@@ -35,6 +37,7 @@ class Cps1Objects(Cps2Objects):
     """Objects of a dense CPS-1 session, frame by frame; `layouts[pattern]` renders a pattern."""
 
     shot_lag = cps1.STATE_LAG_FRAMES
+    grouping = cps1.GROUPING_GRID
 
     def __init__(self, session):
         self.session = session
@@ -46,6 +49,7 @@ class Cps1Objects(Cps2Objects):
         self.codes = cps1.code_table(self.config, "sprites")
         self._empty: dict[int, bool] = {}
         self.objects = session.item_frames(cps1.SPRITE_LIST_ITEM)
+        self.grouping = cps1.profile_grouping(manifest["setname"], manifest.get("parent"))
         flipped = cps1.flipped_samples(session)
         if flipped:     # positions upside down: movements reversed, clicks on the screenshots off
             print(tr(cps1.FLIP_WARNING).format(session=session.path.name, count=flipped))
@@ -61,6 +65,14 @@ class Cps1Objects(Cps2Objects):
         return [index for index in range(count) if share_has_frame(self.objects, index)]
 
     def entries(self, index: int) -> list[tuple[int, bool, bool, tuple]]:
+        return [part for group in self._groups(index) for part in group]
+
+    def frame_groups(self, index: int) -> list[list]:
+        if self.grouping == cps1.GROUPING_CONTACT:
+            return self._groups(index)
+        return super().frame_groups(index)
+
+    def _groups(self, index: int) -> list[list[tuple[int, bool, bool, tuple]]]:
         """The visible parts of frame `index`, in sprite list order: (colour group, flip x, flip y, ((code, x, y),
         ...)) with screen coordinates (MAME draws the 9-bit positions
         into its bitmap without wrapping: a tile partly left of the screen has a raw x of 49-63); empty, unmapped and off-screen tiles left out. A part is a run of
@@ -74,19 +86,28 @@ class Cps1Objects(Cps2Objects):
                 continue
             code = int(self.codes[sprite.code & 0xFFFF])     # the bank mapper, then the tiles of the block
             if code >= 0:
-                entries.append((sprite, cps1.sprite_tiles(sprite, code)))
-        runs = cps1.group_entries(entries)
+                entries.append((sprite, cps1.unwrapped_tiles(cps1.sprite_tiles(sprite, code))))
+        contact = self.grouping == cps1.GROUPING_CONTACT
         result = []
-        for run in runs:
-            attr = run[0][0].attr
-            tiles = []
-            for _, sprite_tiles in run:
-                for code, x, y in sprite_tiles:
-                    if code >= len(self.tiles) or self.empty(code):
-                        continue
-                    if -16 < x < self.width and -16 < y < self.height:
-                        tiles.append((code, x, y))
-            if tiles:
-                result.append((attr & 0x1F, bool(attr & 0x20), bool(attr & 0x40), tuple(tiles)))
+        for run in cps1.group_entries(entries, self.grouping):
+            # grid: the run is one part; contact: every entry of the run is a part with its own colour group
+            pieces = [[entry] for entry in run] if contact else [run]
+            parts = []
+            for piece in pieces:
+                attr = piece[0][0].attr
+                tiles = []
+                for _, sprite_tiles in piece:
+                    for code, x, y in sprite_tiles:
+                        if code >= len(self.tiles) or self.empty(code):
+                            continue
+                        if -16 < x < self.width and -16 < y < self.height:
+                            tiles.append((code, x, y))
+                if tiles:
+                    parts.append((attr & 0x1F, bool(attr & 0x20), bool(attr & 0x40), tuple(tiles)))
+            parts.reverse()
+            if parts:
+                result.append(parts)
         result.reverse()
+        if not contact:     # one part per run: entities() joins them
+            return [[part] for group in result for part in group]
         return result

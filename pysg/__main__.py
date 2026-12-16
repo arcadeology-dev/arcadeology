@@ -1726,12 +1726,14 @@ def cmd_cps2(args) -> None:
                         palette_id >= 0
                         and palette_base + board.COLOR_GRANULARITY <= palette_width
                     )
-                    for code in codes:
+                    offsets = [part[2] for part in sprite.parts] or [0] * len(codes)
+                    for code, offset in zip(codes, offsets):
                         if nonempty[code]:
-                            observed_groups.setdefault(code, set()).add(sprite.color_group)
+                            group = (sprite.color_group + offset) & 0x1F
+                            observed_groups.setdefault(code, set()).add(group)
                             if has_palette:
                                 options = palette_options.setdefault(code, Counter())
-                                options[(sprite.color_group, palette_id)] += 1
+                                options[(group, palette_id)] += 1
 
                     if not any(nonempty[code] for code in codes):
                         continue
@@ -1741,6 +1743,7 @@ def cmd_cps2(args) -> None:
                         codes,
                         sprite.flip_x,
                         sprite.flip_y,
+                        sprite.parts,
                     )
                     sprite_patterns.setdefault(pattern, (sprite, codes))
                     if frame_level is not None and frame_level < pattern_levels.get(pattern, frame_level + 1):
@@ -1850,12 +1853,15 @@ def cmd_cps2(args) -> None:
         sheet_files.append(filename)
         rom_sheets.append(filename)
 
-    def render_object(codes, width, height, flip_x, flip_y, color_group, palette_id):
-        if palette_id < 0:
-            pens = gray
-        else:
-            base = color_group * board.COLOR_GRANULARITY
-            pens = palettes[palette_id][base:base + board.COLOR_GRANULARITY]
+    def render_object(codes, width, height, flip_x, flip_y, color_group, palette_id, parts=()):
+        """A grid of width x height tiles of one colour group, or with `parts` tiles at pixel offsets, each with its
+        colour group offset (CPS-1 contact grouping), drawn in order (later tiles on top)."""
+        def pens_of(group):
+            if palette_id < 0:
+                return gray
+            base = group * board.COLOR_GRANULARITY
+            return palettes[palette_id][base:base + board.COLOR_GRANULARITY]
+
         image = np.zeros((height * 16, width * 16), dtype=np.uint32)
         for index, code in enumerate(codes):
             pixels = decoded[code]
@@ -1863,7 +1869,14 @@ def cmd_cps2(args) -> None:
                 pixels = np.fliplr(pixels)
             if flip_y:
                 pixels = np.flipud(pixels)
-            tile = tile_image(pixels, pens, board.TRANSPARENT)
+            if parts:
+                x, y, offset = parts[index]
+                tile = tile_image(pixels, pens_of((color_group + offset) & 0x1F), board.TRANSPARENT)
+                area = image[y:y + 16, x:x + 16]
+                opaque = pixels != board.TRANSPARENT
+                area[opaque] = tile[opaque]
+                continue
+            tile = tile_image(pixels, pens_of(color_group), board.TRANSPARENT)
             tile_y, tile_x = divmod(index, width)
             image[tile_y * 16:(tile_y + 1) * 16, tile_x * 16:(tile_x + 1) * 16] = tile
         return image
@@ -1892,6 +1905,7 @@ def cmd_cps2(args) -> None:
                 sprite.flip_y,
                 color_group,
                 palette_index,
+                sprite.parts,
             )
             digest = hashlib.sha256(image.tobytes()).digest()
             variant = visual_variants.get(digest)

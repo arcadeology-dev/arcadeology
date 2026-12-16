@@ -25,6 +25,7 @@ LIVE_CODE_RE = re.compile(r"^live(:\d+)?$")    # tracks.txt: the game's own soun
 SOUND_KEYS = {"protocol", "cmd", "irq", "qs_cmd", "qs_wait", "qs_wait_max", "boot", "gap", "stop", "idle", "patch",
               "halt", "kick", "source", "mb_cpu", "mb_music", "mb_sfx", "mb_ready", "poke16", "call", "call_queue", "call_stub", "call_stack",
               "learn_stop"}
+OBJECT_GROUPINGS = {"megadrive": ("vram_block", "contact", "owner"), "cps1": ("grid", "contact")}
 PROFILE_KEYS = {"setname", "title", "graphics", "hardware_profile", "capture_frames", "audio", "audio_auto",
                 "capture_sampling", "auto_cheats", "auto_tour", "graphics_options", "level_addr", "notes",
                 "controls_note", "sprite_owner"}
@@ -162,9 +163,10 @@ class GameCheck:
                 self.error(tr("graphics_options.level_names: invalid entry {number!r}: {name!r}").format(
                     number=number, name=name))
         grouping = options.get("object_grouping")
-        if grouping is not None and grouping not in ("vram_block", "contact", "owner"):
-            self.error(tr("graphics_options.object_grouping: {value!r} is not vram_block, contact or owner").format(
-                value=grouping))
+        groupings = OBJECT_GROUPINGS.get(effective.get("graphics"), ())
+        if grouping is not None and grouping not in groupings:
+            self.error(tr("graphics_options.object_grouping: {value!r} is not one of {choices}").format(
+                value=grouping, choices=", ".join(groupings) or "-"))
         owner = profile.get("sprite_owner")
         if owner is not None:
             if not isinstance(owner, dict) or not re.fullmatch(r"[AD][0-7]", str(owner.get("register", ""))) \

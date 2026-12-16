@@ -87,6 +87,9 @@ class Cps2Sprite:
     flip_y: bool
     priority: int
     tile_codes: tuple[int, ...]
+    # CPS-1 objects grouped by contact: (dx, dy, colour group offset) of every tile code, in pixels from the
+    # object's top left; empty = the tiles fill a width x height grid with one colour group
+    parts: tuple = ()
 
 
 @dataclass(frozen=True)

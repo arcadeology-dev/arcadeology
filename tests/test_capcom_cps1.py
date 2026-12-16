@@ -220,6 +220,58 @@ class Cps1BoardTest(unittest.TestCase):
         self.assertEqual(len(sprites), 3)
 
 
+class Cps1ContactGroupingTest(unittest.TestCase):
+    """The "contact" object grouping (Cadillacs and Dinosaurs): blocks off the 16-pixel grid, a colour per part."""
+
+    def board(self):
+        board = cps1.Cps1Board(ffight(), cps1.GROUPING_CONTACT)
+        board.empty_code = 0
+        return board
+
+    def test_touching_blocks_off_the_grid_and_of_other_colours_are_one_object_with_parts(self):
+        sprites = self.board().iter_sprite_objects(sprite_list(
+            (100, 50, 0x101, 0x0103),          # 2x1 block, colour 3
+            (108, 66, 0x111, 0x0005),          # 8 pixels to the right, below: colour 5
+            (300, 50, 0x200, 0x0003),          # far away: another object
+        ))
+        self.assertEqual(len(sprites), 2)
+        sprite = sprites[0]
+        self.assertEqual(sprite.tile_codes, (0x101, 0x102, 0x111))
+        self.assertEqual(sprite.parts, ((0, 0, 0), (16, 0, 0), (8, 16, 2)))     # x, y, colour group offset
+        self.assertEqual((sprite.width, sprite.height, sprite.color_group), (2, 2, 3))
+        self.assertEqual(sprites[1].parts, ())
+
+    def test_an_entry_may_join_the_object_before_the_last_one(self):
+        sprites = self.board().iter_sprite_objects(sprite_list(
+            (100, 50, 0x101, 3), (300, 50, 0x200, 3), (100, 66, 0x111, 3)))     # a weapon drawn between two parts
+        self.assertEqual([sprite.tile_codes for sprite in sprites], [(0x101, 0x111), (0x200,)])
+
+    def test_grid_grouping_is_the_default(self):
+        sprites = cps1.Cps1Board(ffight())
+        sprites.empty_code = 0
+        self.assertEqual(len(sprites.iter_sprite_objects(sprite_list((100, 50, 0x101, 0x0103),
+                                                                     (108, 66, 0x111, 0x0005)))), 2)
+
+    def test_blocks_crossing_the_wrap_point_stay_in_one_piece(self):
+        sprite = cps1.Cps1Sprite(0, 0x1F8, 0x60, 0x100, 0x0200)          # 3x1 block from x 0x1F8
+        tiles = cps1.unwrapped_tiles(cps1.sprite_tiles(sprite, 0x100))
+        self.assertEqual([x for _, x, _ in tiles], [-72, -56, -40])
+        inside = cps1.unwrapped_tiles(cps1.sprite_tiles(cps1.Cps1Sprite(0, 0x100, 0x60, 0x100, 0x0200), 0x100))
+        self.assertEqual([x for _, x, _ in inside], [192, 208, 224])
+
+    def test_profile_grouping_rejects_unknown_values(self):
+        from unittest import mock
+
+        with mock.patch("pysg.game_data.load_game_profiles",
+                        return_value={"dino": {"graphics_options": {"object_grouping": "contact"}},
+                                      "bad": {"graphics_options": {"object_grouping": "owner"}}}):
+            self.assertEqual(cps1.profile_grouping("dino"), cps1.GROUPING_CONTACT)
+            self.assertEqual(cps1.profile_grouping("dinoj", "dino"), cps1.GROUPING_CONTACT)
+            self.assertEqual(cps1.profile_grouping("ffight"), cps1.GROUPING_GRID)
+            with self.assertRaises(ValueError):
+                cps1.profile_grouping("bad")
+
+
 class FakeSession:
     def __init__(self, family="cps1", every=1):
         self.manifest = {"family": family, "frame_items": [{"tag": cps1.SPRITE_LIST_ITEM, "every": every}]}

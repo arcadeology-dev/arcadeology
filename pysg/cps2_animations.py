@@ -126,7 +126,11 @@ class Cps2Objects:
         progress = ProgressReporter(len(indexes), label)
         for index in indexes:
             progress.advance()
-            yield index, [self._item(group) for group in entities(self.entries(index))]
+            yield index, [self._item(group) for group in self.frame_groups(index)]
+
+    def frame_groups(self, index: int) -> list[list]:
+        """The entities of frame `index`: lists of entries (see `entries`)."""
+        return entities(self.entries(index))
 
     @staticmethod
     def _layout(entry: tuple, x0: int, y0: int) -> tuple:
