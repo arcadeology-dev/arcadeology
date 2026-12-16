@@ -530,38 +530,44 @@ class Cps1Board:
         return self.fixer.apply(groups) if self.fixer is not None else groups
 
     def _descriptor(self, group) -> cps2.Cps2Sprite:
-        first = group[0][0]
-        attr = first.attr
-        tiles = [tile for _, entry_tiles in group for tile in entry_tiles]
-        parts = ()
-        if len(group) == 1:
-            width, height = (((attr >> 8) & 0x0F) + 1, ((attr >> 12) & 0x0F) + 1) if attr & 0xFF00 else (1, 1)
+        return object_descriptor(group, self.empty_code)
+
+
+def object_descriptor(group, empty_code: int, mask: int = 0x1FF) -> cps2.Cps2Sprite:
+    """The entries of one object as a sprite descriptor: a grid of tiles (holes = `empty_code`) or tiles at pixel
+    offsets. `mask`: the bits of the sprite coordinates."""
+    first = group[0][0]
+    attr = first.attr
+    tiles = [tile for _, entry_tiles in group for tile in entry_tiles]
+    parts = ()
+    if len(group) == 1:
+        width, height = (((attr >> 8) & 0x0F) + 1, ((attr >> 12) & 0x0F) + 1) if attr & 0xFF00 else (1, 1)
+        codes = tuple(tile for tile, _, _ in tiles)
+        left, top = tiles[0][1], tiles[0][2]
+    else:
+        left = min(x for _, x, _ in tiles)
+        top = min(y for _, _, y in tiles)
+        width = (max(x for _, x, _ in tiles) - left + 15) // 16 + 1
+        height = (max(y for _, _, y in tiles) - top + 15) // 16 + 1
+        looks = {sprite.attr & 0x7F for sprite, _ in group}
+        # a tile over another one (a body on its own shadow) does not fit in a grid of one tile per place
+        overlaid = len({(x, y) for _, x, y in tiles}) < len(tiles)
+        if len(looks) == 1 and not overlaid and not any((x - left) % 16 or (y - top) % 16 for _, x, y in tiles):
+            grid = [empty_code] * (width * height)
+            for tile, x, y in tiles:
+                grid[(y - top) // 16 * width + (x - left) // 16] = tile
+            codes = tuple(grid)
+        else:       # blocks off the 16-pixel grid or one over another, with linked colour groups (contact grouping) or joined by hand
             codes = tuple(tile for tile, _, _ in tiles)
-            left, top = tiles[0][1], tiles[0][2]
-        else:
-            left = min(x for _, x, _ in tiles)
-            top = min(y for _, _, y in tiles)
-            width = (max(x for _, x, _ in tiles) - left + 15) // 16 + 1
-            height = (max(y for _, _, y in tiles) - top + 15) // 16 + 1
-            looks = {sprite.attr & 0x7F for sprite, _ in group}
-            # a tile over another one (a body on its own shadow) does not fit in a grid of one tile per place
-            overlaid = len({(x, y) for _, x, y in tiles}) < len(tiles)
-            if len(looks) == 1 and not overlaid and not any((x - left) % 16 or (y - top) % 16 for _, x, y in tiles):
-                grid = [self.empty_code] * (width * height)
-                for tile, x, y in tiles:
-                    grid[(y - top) // 16 * width + (x - left) // 16] = tile
-                codes = tuple(grid)
-            else:       # blocks off the 16-pixel grid or one over another, with linked colour groups (contact grouping) or joined by hand
-                codes = tuple(tile for tile, _, _ in tiles)
-                parts = tuple((x - left, y - top, ((sprite.attr & 0x1F) - (attr & 0x1F)) & 0x1F)
-                              for sprite, entry_tiles in group for _, x, y in entry_tiles)
-                if len({look & 0x60 for look in looks}) > 1:        # parts flipped unlike the first one
-                    flips = [((sprite.attr ^ attr) >> 5) & 3 for sprite, entry_tiles in group for _ in entry_tiles]
-                    parts = tuple((*part, flip) for part, flip in zip(parts, flips))
-        return cps2.Cps2Sprite(
-            x=(left + SCREEN_ORIGIN_X) & 0x1FF, y=(top + SCREEN_ORIGIN_Y) & 0x1FF, width=width, height=height,
-            color_group=attr & 0x1F, flip_x=bool(attr & 0x20), flip_y=bool(attr & 0x40), priority=0,
-            tile_codes=codes, parts=parts)
+            parts = tuple((x - left, y - top, ((sprite.attr & 0x1F) - (attr & 0x1F)) & 0x1F)
+                          for sprite, entry_tiles in group for _, x, y in entry_tiles)
+            if len({look & 0x60 for look in looks}) > 1:        # parts flipped unlike the first one
+                flips = [((sprite.attr ^ attr) >> 5) & 3 for sprite, entry_tiles in group for _ in entry_tiles]
+                parts = tuple((*part, flip) for part, flip in zip(parts, flips))
+    return cps2.Cps2Sprite(
+        x=(left + SCREEN_ORIGIN_X) & mask, y=(top + SCREEN_ORIGIN_Y) & mask, width=width, height=height,
+        color_group=attr & 0x1F, flip_x=bool(attr & 0x20), flip_y=bool(attr & 0x40), priority=0,
+        tile_codes=codes, parts=parts)
 
 
 TOUCH_GAP = 2      # pixels between two tiles that still touch
@@ -571,7 +577,8 @@ MIRRORED_MAX = 16       # most entries of a picture made of mirrored copies
 CONTACT_LOOKBACK = 2   # contact grouping: an entry may touch one of the last objects of its colour
 
 
-def group_entries(entries, grouping: str = GROUPING_GRID, linked: dict[int, int] | None = None):
+def group_entries(entries, grouping: str = GROUPING_GRID, linked: dict[int, int] | None = None,
+                  max_gap: int | None = None):
     """Join consecutive sprite list entries into objects. `entries`: (Cps1Sprite, sprite_tiles) in list order.
 
     "grid" (default, Final Fight): a character is a run of 16x16 entries with the same colour and flip on a common
@@ -581,11 +588,15 @@ def group_entries(entries, grouping: str = GROUPING_GRID, linked: dict[int, int]
     colour group (or in groups `linked` by the profile: colour -> first colour of its set). An entry joins the last
     CONTACT_LOOKBACK objects of its colour with the same flip bits whose blocks overlap or touch it: touching two,
     it makes them one (the head and the tail of a raptor, joined by the body drawn after them). Pictures made of
-    mirrored copies of a quarter or a half (explosions) come first, see mirrored_pictures: nothing else joins them."""
+    mirrored copies of a quarter or a half (explosions) come first, see mirrored_pictures: nothing else joins them.
+    With `max_gap` (CPS-2) the last objects are those with less than max_gap entries of other colours since their
+    last block, however many they are."""
     groups = []
     if grouping == GROUPING_CONTACT:
         linked = linked or {}
         by_color: dict[int, list] = {}
+        drawn: dict[int, int] = {}      # with max_gap: colour group -> its entries so far...
+        others: dict[int, int] = {}     # ...and entry -> entries of other colour groups before it
         entries = list(entries)
         pictures = mirrored_pictures(entries)
         picture_end = 0
@@ -598,7 +609,14 @@ def group_entries(entries, grouping: str = GROUPING_GRID, linked: dict[int, int]
                 continue
             color = sprite.attr & 0x1F
             same = by_color.setdefault(linked.get(color, color), [])
-            touched = [group for group in same[-CONTACT_LOOKBACK:] if _touches(group, sprite, tiles)]
+            if max_gap is None:
+                recent = same[-CONTACT_LOOKBACK:]
+            else:               # entries of other colours listed since the last block of the object
+                others[sprite.index] = place - drawn.get(color, 0)
+                drawn[color] = drawn.get(color, 0) + 1
+                recent = [group for group in same
+                          if others[sprite.index] - others.get(group[-1][0].index, -max_gap) < max_gap]
+            touched = [group for group in recent if _touches(group, sprite, tiles)]
             if touched:
                 group = touched[0]
                 for other in touched[1:]:
@@ -812,14 +830,15 @@ def _graphics_options(setname: str, parent: str | None) -> dict:
     return profile.get("graphics_options") or {}
 
 
-def profile_grouping(setname: str, parent: str | None = None) -> str:
-    """The object grouping of a game: graphics_options.object_grouping of its profile or "grid"."""
+def profile_grouping(setname: str, parent: str | None = None, choices: tuple = GROUPINGS,
+                     default: str = GROUPING_GRID) -> str:
+    """The object grouping of a game: graphics_options.object_grouping of its profile or `default`."""
     from ..i18n import tr
 
-    value = _graphics_options(setname, parent).get("object_grouping") or GROUPING_GRID
-    if value not in GROUPINGS:
+    value = _graphics_options(setname, parent).get("object_grouping") or default
+    if value not in choices:
         raise ValueError(tr("Unknown object grouping {value!r} in the profile of {setname}: use {choices}").format(
-            value=value, setname=setname, choices=", ".join(GROUPINGS)))
+            value=value, setname=setname, choices=", ".join(choices)))
     return value
 
 

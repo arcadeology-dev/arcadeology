@@ -1645,6 +1645,28 @@ def cmd_konami88(args) -> None:
     print(f"output in {output}")
 
 
+def cps2_object_frames(sessions, sample_every: int, limit: int | None = None):
+    """(object RAM of the active bank, output registers) of the frames `cmd_cps2` reads; with `limit`, about that
+    many frames spread over the sessions."""
+    from .boards import capcom_cps2 as board
+
+    for session in sessions:
+        rams = [session.share_frames(tag) for tag in board.OBJECT_RAM_SHARES]
+        output = session.share_frames(":output") if session.has_share(":output") else None
+        try:
+            bank = session.watch(*board.OBJECT_RAM_BANK_WATCH)
+        except KeyError:
+            bank = None
+        count = min(session.nframes, *(len(part) for part in (*rams, output, bank) if part is not None))
+        sparse = next((ram for ram in rams if isinstance(ram, SparseShareFrames)), None)
+        frames = [index for index in sparse.frame_indexes() if index < count] if sparse is not None else range(count)
+        frames = frames[::max(1, sample_every // (sparse.every if sparse is not None else 1))]
+        for index in frames[::max(1, len(frames) * len(sessions) // limit)] if limit else frames:
+            for ram in rams if bank is None else (rams[board.decode_object_ram_bank(bank[index])],):
+                if share_has_frame(ram, index):
+                    yield ram[index], output[index] if output is not None else None
+
+
 def cmd_cps2(args) -> None:
     from .boards import capcom_cps2 as board
     from .layout import Cell, HIGHLIGHT, Panel, Sheet, gray_pens, render_sheet, tile_image
@@ -1661,10 +1683,10 @@ def cmd_cps2(args) -> None:
     sessions = load_cps2_sessions(args.sessions)
     session = sessions[0]
     cps1 = session.manifest.get("family") == "cps1"
+    from .boards import capcom_cps1
+
     if cps1:
         # CPS-1: same graphics and sheets, the sprite list item and the game's CPS-B / bank mapper (capcom_cps1)
-        from .boards import capcom_cps1
-
         board = capcom_cps1.board_for_session(session)
         if not board.config.supported:
             raise SystemExit(tr("{set}: CPS-1 bootleg or hack that MAME draws with special corrections; not supported "
@@ -1683,6 +1705,12 @@ def cmd_cps2(args) -> None:
         if fixes:
             board.fixer = SpriteFixer(fixes, lambda tile: bool(nonempty[tile % len(nonempty)]))
         sprite_index = IndexBuilder(sessions, lambda tile: bool(nonempty[tile % len(nonempty)]))
+    else:
+        from . import cps2_grouping
+
+        setname, parent = str(session.manifest.get("setname")), session.manifest.get("parent")
+        board = cps2_grouping.Cps2Board(decoded, nonempty, args.grouping or cps2_grouping.profile_grouping(setname, parent),
+                                        capcom_cps1.profile_linked_colors(setname, parent))
     palettes, palette_maps, palette_origins = merge_session_palettes(sessions)
     palette_width = palettes.shape[1] if palettes.size else 0
     from . import cps2_tilemaps
@@ -1702,14 +1730,19 @@ def cmd_cps2(args) -> None:
     sprite_palette_options: dict[tuple, Counter[tuple[int, int]]] = {}
     sprite_usage: Counter[tuple] = Counter()
     pattern_levels: dict[tuple, int] = {}  # lowest level in which each pattern was seen
-    contact = cps1 and board.grouping == capcom_cps1.GROUPING_CONTACT
+    if not cps1 and board.grouping == cps2_grouping.GROUPING_AUTO:
+        board.choose_grouping(cps2_object_frames(sessions, args.sample_every, cps2_grouping.AUTO_FRAMES))
+    contact = board.grouping == capcom_cps1.GROUPING_CONTACT
     placed_patterns: dict[tuple, list] = {}     # contact grouping: the tiles of each pattern...
     whole_patterns: set[tuple] = set()          # ...and the patterns seen whole inside the screen
     level_maps = [with_tour_attract(current, session_levels(current, args.level_read)) for current in sessions]
     if any(levels is not None and tour_start_frame(current) is not None
            for current, levels in zip(sessions, level_maps)):
         LEVEL_NAMES.setdefault(ATTRACT_LEVEL_NUMBER, "attract")
-    if contact:
+    if contact and not cps1:
+        screen = session.manifest["screen"]
+        board.learn_poses(cps2_object_frames(sessions, args.sample_every), int(screen["width"]), int(screen["height"]))
+    elif contact:
         def sprite_lists():
             for current in sessions:
                 lists = current.item_frames(capcom_cps1.SPRITE_LIST_ITEM)
@@ -1776,8 +1809,7 @@ def cmd_cps2(args) -> None:
                 sprites = (
                     board.sprite_objects(ram_frames[frame_index])
                     if cps1
-                    else [(sprite, None) for sprite in
-                          board.iter_sprite_objects(ram_frames[frame_index], output_registers)]
+                    else board.sprite_objects(ram_frames[frame_index], output_registers)
                 )
                 for sprite, sprite_group in sprites:
                     codes = tuple(code % len(decoded) for code in sprite.tile_codes)
@@ -2224,6 +2256,7 @@ def cmd_cps2(args) -> None:
         ),
         **({"family": "cps1", "sprite_list_item": capcom_cps1.SPRITE_LIST_ITEM,
             "cps1_config": board.config.setname} if cps1 else {
+            "object_grouping": board.grouping,
             "object_ram_word_endianness": "big",
             "object_ram_banks": list(board.OBJECT_RAM_SHARES),
             "object_ram_bank_watch": [f"0x{address:06X}" for address in board.OBJECT_RAM_BANK_WATCH],
@@ -2868,6 +2901,9 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="also validate the composed scene against the screenshots of every session with GFX RAM samples",
     )
+    cps2.add_argument("--grouping", choices=("auto", "blocks", "contact"), default=None,
+                      help="CPS-2: one sprite per object RAM block or whole characters (default: the game profile's "
+                           "graphics_options.object_grouping, or auto = the one with fewer different pictures)")
     cps2.add_argument(
         "--sprites-only",
         action="store_true",

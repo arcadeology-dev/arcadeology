@@ -26,7 +26,8 @@ LIVE_CODE_RE = re.compile(r"^live(:\d+)?$")    # tracks.txt: the game's own soun
 SOUND_KEYS = {"protocol", "cmd", "irq", "qs_cmd", "qs_wait", "qs_wait_max", "boot", "gap", "stop", "idle", "patch",
               "halt", "kick", "source", "mb_cpu", "mb_music", "mb_sfx", "mb_ready", "poke16", "call", "call_queue", "call_stub", "call_stack",
               "learn_stop"}
-OBJECT_GROUPINGS = {"megadrive": ("vram_block", "contact", "owner"), "cps1": ("grid", "contact")}
+OBJECT_GROUPINGS = {"megadrive": ("vram_block", "contact", "owner"), "cps1": ("grid", "contact"),
+                    "cps2": ("auto", "blocks", "contact")}
 PROFILE_KEYS = {"setname", "title", "graphics", "hardware_profile", "capture_frames", "audio", "audio_auto",
                 "capture_sampling", "auto_cheats", "auto_tour", "graphics_options", "level_addr", "notes",
                 "controls_note", "sprite_owner"}
