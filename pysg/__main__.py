@@ -24,7 +24,7 @@ from .i18n import tr
 from .boards.capcom_cps2 import Cps2LayerImage, Cps2Sprite
 from .boards import gng as board
 from .session import Session, SparseShareFrames, share_has_frame
-from .sprite_fixes import INDEX_FILE, IndexBuilder, SpriteFixer, game_fixes
+from .sprite_fixes import INDEX_FILE, IndexBuilder, SheetIndex, SpriteFixer, game_fixes
 
 ROOT = paths.DATA_DIR      # sessions/ and output/ (the project folder from the sources)
 
@@ -2309,24 +2309,68 @@ NEOGEO_REPORT = "neogeo_report.json"
 NEOGEO_MODE_READ = "user_mode"
 
 
-def remove_neogeo_published_sheets(directory: Path) -> None:
-    """Delete the sheets an earlier `neogeo` run wrote (root and level folders; `work` is left alone)."""
+def remove_neogeo_published_sheets(directory: Path, sprites_only: bool = False, keep: set = frozenset()) -> None:
+    """Delete the sheets an earlier `neogeo` run wrote (root and level folders; `work` is left alone);
+    `sprites_only`: the background sheets stay, and the ones in `keep` (names relative to `directory`)."""
     if not directory.is_dir():
         return
-    for path in directory.glob("sheet_*.png"):
-        path.unlink()
+    pattern = "sheet_sprites*.png" if sprites_only else "sheet_*.png"
+    for path in [*directory.glob(pattern), *directory.glob(INDEX_FILE)]:
+        if path.name not in keep:
+            path.unlink()
     for folder in directory.iterdir():
         if folder.is_dir() and folder.name != "work":
-            for path in folder.glob("sheet_*.png"):
-                path.unlink()
+            for path in folder.glob(pattern):
+                if f"{folder.name}/{path.name}" not in keep:
+                    path.unlink()
             if not any(folder.iterdir()):
                 folder.rmdir()
+
+
+def previous_neogeo_report(args, output: Path, sessions: list[Session]) -> dict | None:
+    """For --sprites-only, as `previous_cps2_report`."""
+    try:
+        report = json.loads((output / NEOGEO_REPORT).read_text(encoding="utf-8"))
+        same = ([record["session"] for record in report["sessions"]] == [current.path.name for current in sessions]
+                and report["sheet_settings"] == neogeo_sheet_settings(args)
+                and all((output / name).is_file() for name in neogeo_scenery_files(report)))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return report if same else None
+
+
+def neogeo_kept_sheets(previous: dict, output: Path, digests: dict[str, str]) -> dict[str, dict]:
+    """{level folder ("all" without levels): {sheet: its entry of the sheet index}} of the levels whose sprites are
+    the same as in the published sheets."""
+    index = SheetIndex.load(output)
+    if index is None:
+        return {}
+    levels = previous.get("levels") or {"all": previous}
+    kept = {}
+    for folder, digest in digests.items():
+        if levels.get(folder, {}).get("sprites_digest") != digest:
+            continue
+        found = {name: sheet for name, sheet in index.sheets.items()
+                 if folder == "all" or name.startswith(f"{folder}/")}
+        if found and all((output / name).is_file() for name in found):
+            kept[folder] = found
+    return kept
+
+
+def neogeo_sheet_settings(args) -> dict:
+    return {"scale": args.scale, "sample_every": args.sample_every, "level_read": args.level_read,
+            "level_names": list(args.level_name or [])}
+
+
+def neogeo_scenery_files(report: dict) -> list[str]:
+    return [name for name in report["files"] if Path(name).name.startswith("sheet_scenery")]
 
 
 def cmd_neogeo(args) -> None:
     import time
 
     from .boards import snk_neogeo as ng
+    from . import neogeo_fixes
     from . import neogeo_sheets as sheets
 
     started = time.time()
@@ -2357,20 +2401,38 @@ def cmd_neogeo(args) -> None:
              else None for current in sessions]
     if args.level_read and any(mode is not None for mode in modes):
         LEVEL_NAMES.setdefault(sheets.ATTRACT_LEVEL, "attract")
-    collections, observed = sheets.collect(sessions, graphics, args.sample_every,
-                                           levels if args.level_read else None,
-                                           modes_by_session=modes if args.level_read else None)
+    output = Path(args.output_root or ROOT / "output") / str(setname) / "sprites"
+    previous = previous_neogeo_report(args, output, sessions) if args.sprites_only else None
+    scan_file = output / "work" / neogeo_fixes.SCAN_FILE
+    scan_key = neogeo_fixes.scan_key(sessions, args.sample_every)
+    scan = neogeo_fixes.load_scan(scan_file, scan_key) if previous else None
+    if scan is None:
+        scan = sheets.scan_sessions(sessions, graphics, args.sample_every)
+        neogeo_fixes.save_scan(scan_file, scan_key, scan)
+    fixes = game_fixes(str(setname), sessions[0].manifest.get("parent"))
+    fixer = neogeo_fixes.NeoGeoFixer(fixes) if fixes else None
+    sprite_index = neogeo_fixes.NeoGeoIndexBuilder(sessions, scan)
+    collections = sheets.collect_scan(scan, sessions, levels if args.level_read else None,
+                                      modes if args.level_read else None, fixer, sprite_index)
     if args.level_read:
         sheets.keep_lowest_level(collections)
     contained = sum(sheets.drop_contained(collection.objects) for collection in collections.values())
     print(tr("Neo Geo: {count} partial objects absorbed by bigger objects").format(count=contained))
-    output = Path(args.output_root or ROOT / "output") / str(setname) / "sprites"
+    if fixer is not None:
+        for collection in collections.values():
+            collection.discarded = fixer.discarded(collection.objects)
     output.mkdir(parents=True, exist_ok=True)
-    remove_neogeo_published_sheets(output)
+    # after a correction the levels where nothing changes keep their sheets
+    digests = {level: sprite_index.level_digest(collection) for level, collection in collections.items()}
+    kept = neogeo_kept_sheets(previous, output, {level_label(level) if args.level_read else "all": digest
+                                                 for level, digest in digests.items()}) if previous else {}
+    remove_neogeo_published_sheets(output, previous is not None, {name for sheets_ in kept.values() for name in sheets_})
     nonempty = int((~sheets.empty_tile_mask(graphics)).sum())
-    coverage = f"Sprite ROM tiles observed: {len(observed)}/{nonempty} ({100 * len(observed) / max(nonempty, 1):.1f}%)."
+    observed = previous["rom_tile_coverage"]["observed"] if previous else len(scan.observed)
+    coverage = f"Sprite ROM tiles observed: {observed}/{nonempty} ({100 * observed / max(nonempty, 1):.1f}%)."
     title = str(sessions[0].manifest.get("setname"))
     files, level_report = [], {}
+    previous_levels = (previous.get("levels") or {"all": previous}) if previous else {}
     from .progress import ProgressReporter
 
     sheets_progress = ProgressReporter(len(collections), tr("Sheets: levels"), interval=0)
@@ -2382,16 +2444,31 @@ def cmd_neogeo(args) -> None:
             (output / folder).mkdir(exist_ok=True)
         prefix = f"{folder}/" if folder else ""
         heading = f"{title} {level_title(level)}" if args.level_read else title
-        for name, sheet in (sheets.objects_sheets(collection, graphics, heading, args.scale, [coverage])
-                            + sheets.scenery_sheets(collection, graphics, heading, args.scale)):
-            files += save_sheet_pages(sheet, output, f"{prefix}{name}")
+        unchanged = kept.get(folder or "all")
+        if unchanged:
+            sprite_index.files.update(unchanged)
+            files += unchanged
+        else:
+            for name, sheet in sheets.objects_sheets(collection, graphics, heading, args.scale, [coverage],
+                                                     sprite_index.numbers):
+                files += save_sheet_pages(sheet, output, f"{prefix}{name}", sprite_index.files)
+        if previous is None:
+            for name, sheet in sheets.scenery_sheets(collection, graphics, heading, args.scale):
+                files += save_sheet_pages(sheet, output, f"{prefix}{name}")
+        for layout in collection.discarded:
+            del collection.objects[layout]
         level_report[folder or "all"] = {
             "level": level, "frames": collection.frames, "objects": len(collection.objects),
             "objects_with_colour_variants": sum(len(r.colours) > 1 for r in collection.objects.values()),
-            "scenery_columns": len(collection.scenery),
+            "sprites_digest": digests[level],
+            "scenery_columns": previous_levels.get(folder or "all", {}).get("scenery_columns", 0) if previous
+            else len(collection.scenery),
         }
-    validation = {}
-    if args.validate:
+    if previous:
+        files += neogeo_scenery_files(previous)
+    sprite_index.save(output / INDEX_FILE, fixes)
+    validation = previous["scene_validation"] if previous else {}
+    if args.validate and not previous:
         for current in sessions:
             validation[current.path.name] = ng.validate_session(current, graphics)
             entry = validation[current.path.name]
@@ -2405,9 +2482,11 @@ def cmd_neogeo(args) -> None:
         "observed_objects": sum(len(c.objects) for c in collections.values()),
         "objects_with_colour_variants": sum(
             sum(len(r.colours) > 1 for r in c.objects.values()) for c in collections.values()),
-        "scenery_columns": sum(len(c.scenery) for c in collections.values()),
-        "rom_tile_coverage": {"observed": len(observed), "nonempty": nonempty},
+        "scenery_columns": sum(entry["scenery_columns"] for entry in level_report.values()),
+        "rom_tile_coverage": {"observed": observed, "nonempty": nonempty},
+        "sheet_settings": neogeo_sheet_settings(args),
         "levels": level_report if args.level_read else {},
+        **({} if args.level_read else {"sprites_digest": level_report.get("all", {}).get("sprites_digest")}),
         "files": files,
         "scene_validation": validation,
         "elapsed_seconds": round(time.time() - started, 1),
@@ -2415,7 +2494,10 @@ def cmd_neogeo(args) -> None:
     (output / NEOGEO_REPORT).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(tr("Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; "
              "{files} sheets in {folder}").format(objects=report['observed_objects'], scenery=report['scenery_columns'],
-                                                 observed=len(observed), nonempty=nonempty, files=len(files), folder=output))
+                                                 observed=observed, nonempty=nonempty, files=len(files), folder=output))
+    if fixer is not None:
+        print(tr("sprite corrections: {used} of {total} found in these sessions").format(
+            used=len(fixer.hits), total=len(fixes)))
 
 
 def cmd_pack_session(args) -> None:
@@ -3006,6 +3088,9 @@ def main(argv: list[str] | None = None) -> None:
     ngs.add_argument("--level-read", help="per-frame CPU read with the level number - 1 (plugin 'reads')")
     ngs.add_argument("--level-name", action="append", help="folder name of a level, e.g. 8=tutorial")
     ngs.add_argument("--validate", action="store_true", help="also validate the scene against the screenshots")
+    ngs.add_argument("--sprites-only", action="store_true",
+                     help="after a correction: keep the published backgrounds and the validation when they come from "
+                          "the same sessions and settings")
     ngs.set_defaults(func=cmd_neogeo)
     ngv = sub.add_parser("neogeo-validate", help="Neo Geo: render the captured frames and compare with the screenshots")
     ngv.add_argument("sessions", nargs="+")

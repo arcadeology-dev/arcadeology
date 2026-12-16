@@ -314,6 +314,7 @@ class CorrectionPanelTest(unittest.TestCase):
         art.draw.side_effect = lambda tiles, colors, palette, width, height, into=None: np.zeros((height, width),
                                                                                                  dtype=np.uint32)
         art.tiles = np.zeros((4, 16, 16), dtype=np.uint8)
+        art.TRANSPARENT = 15
         art_of = MagicMock(return_value=art)
         dialog = JoinDialog(index, art_of, builder.numbers["cut"])
         self.assertEqual(dialog.area.getRect(), (-58, 0, 384 + 58, 224))
@@ -341,6 +342,7 @@ class CorrectionPanelTest(unittest.TestCase):
         art.draw.side_effect = lambda tiles, colors, palette, width, height, into=None: np.zeros((height, width),
                                                                                                  dtype=np.uint32)
         art.tiles = np.zeros((4, 16, 16), dtype=np.uint8)
+        art.TRANSPARENT = 15
         dialog = SplitDialog(index, art, self.places[0][4], remove=True)
         self.assertFalse(dialog.save_button.isEnabled())
         dialog.assign_at(20, 4)

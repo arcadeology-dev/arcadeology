@@ -88,9 +88,9 @@ class RefinementTests(unittest.TestCase):
         palette[16:48] = 0x7FFF
         a = sheets.PatternRecord(((0, 0, ((3, 1, False, False),)),), (0, 1))
         b = sheets.PatternRecord(((0, 0, ((3, 2, False, False),)),), (0, 2))    # other palette, same colours
-        a.observe(palette, (1,))
-        b.observe(palette, (2,))
-        b.observe(palette, (2,))
+        a.observe(palette)
+        b.observe(palette)
+        b.observe(palette)
         merged = sheets.unique_images([a, b], graphics)
         self.assertEqual(len(merged), 1)
         self.assertIs(merged[0][0], b)
@@ -146,9 +146,9 @@ class RenderLayoutTests(unittest.TestCase):
         dark = np.zeros(4096, np.uint16)
         bright = np.zeros(4096, np.uint16)
         bright[32:48] = 0x7FFF
-        record.observe(dark, (2,))
-        record.observe(bright, (2,))
-        record.observe(bright, (2,))
+        record.observe(dark)
+        record.observe(bright)
+        record.observe(bright)
         self.assertEqual(int(record.main_colour()[2][0]), 0x7FFF)
         self.assertEqual(record.frames, 3)
 

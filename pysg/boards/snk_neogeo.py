@@ -332,6 +332,10 @@ class NeoGeoSessionFrames:
 
         return share_has_frame(self.vram, index) and share_has_frame(self.palette, index)
 
+    def active_palette(self, index: int) -> np.ndarray:
+        base = PALETTE_BANK_WORDS if int(self.values[ITEM_PALETTE_BANK][index]) else 0
+        return np.asarray(self.palette[index]).view("<u2")[base:base + PALETTE_BANK_WORDS]
+
     def frame(self, index: int) -> NeoGeoFrame:
         value = lambda tag: int(self.values[tag][index])
         return NeoGeoFrame(

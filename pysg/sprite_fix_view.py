@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from . import sprite_fixes
 from .boards import capcom_cps2 as cps2
+from .boards import snk_neogeo as ng
 from .i18n import tr
 from .layout import gray_pens
 from .session import Session
@@ -41,11 +42,20 @@ def to_image(argb: np.ndarray) -> QImage:
 
 
 class SpriteArt:
-    """Draws objects of the index with the graphics and palettes of a captured session."""
+    """Draws objects of the index with the graphics and palettes of a captured session (CPS-1 and CPS-2)."""
+
+    TRANSPARENT = cps2.TRANSPARENT
 
     def __init__(self, session: Session):
         self.session = session
         self.tiles = cps2.decode(session.region(cps2.GFX_REGION), cps2.SPRITE_LAYOUT)
+
+    def pens(self, palette: int | None, color: int) -> np.ndarray:
+        """The 16 colours of a colour group."""
+        if palette is None or not 0 <= palette < len(self.session.palettes):
+            return gray_pens(16)
+        base = color * cps2.COLOR_GRANULARITY
+        return self.session.palettes[palette][base:base + cps2.COLOR_GRANULARITY]
 
     def draw(self, tiles, colors, palette: int | None, width: int, height: int,
              out: np.ndarray | None = None) -> np.ndarray:
@@ -61,14 +71,36 @@ class SpriteArt:
             if x0 >= x1 or y0 >= y1:
                 continue
             part = pixels[y0 - y:y1 - y, x0 - x:x1 - x]
-            if palette is None or not 0 <= palette < len(self.session.palettes):
-                pens = gray_pens(16)
-            else:
-                base = color * cps2.COLOR_GRANULARITY
-                pens = self.session.palettes[palette][base:base + cps2.COLOR_GRANULARITY]
-            opaque = part != cps2.TRANSPARENT
+            pens = self.pens(palette, color)
+            opaque = part != self.TRANSPARENT
             image[y0:y1, x0:x1][opaque] = pens[part[opaque]] | 0xFF000000
         return image
+
+
+class NeoGeoArt(SpriteArt):
+    """The same for the Neo Geo: a palette of the index is a frame, a colour group a palette of that frame."""
+
+    TRANSPARENT = 0
+
+    def __init__(self, session: Session):
+        self.session = session
+        self.tiles = ng.decode_sprite_tiles(session.region(ng.SPRITE_REGION))
+        self.frames = ng.NeoGeoSessionFrames(session)
+        self.cache: tuple[int | None, dict] = (None, {})
+
+    def pens(self, palette: int | None, color: int) -> np.ndarray:
+        if palette is None or not self.frames.has(palette):
+            return gray_pens(16)
+        if self.cache[0] != palette:
+            self.cache = (palette, {})
+        if color not in self.cache[1]:
+            rgb = ng.palette_rgb(self.frames.active_palette(palette)[color * 16:color * 16 + 16]).astype(np.uint32)
+            self.cache[1][color] = rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2]
+        return self.cache[1][color]
+
+
+def session_art(session: Session) -> SpriteArt:
+    return NeoGeoArt(session) if session.has_item(ng.ITEM_VIDEORAM) else SpriteArt(session)
 
 
 class SessionArt:
@@ -87,7 +119,7 @@ class SessionArt:
             self._name, self._art = name, None
             if self.exists(name):
                 try:
-                    self._art = SpriteArt(Session.load(Path(self.sessions_dir) / name))
+                    self._art = session_art(Session.load(Path(self.sessions_dir) / name))
                 except (OSError, KeyError, TypeError, ValueError):
                     pass
         return self._art
@@ -103,7 +135,7 @@ class Scene:
         self.tiles, self.colors = [], []
         for number, left, top, color in record["objects"]:
             self.tiles.append([(code, x + left, y + top, flips) for code, x, y, flips in index.tiles(number)])
-            self.colors.append([(color + block[0]) & 0x1F for block in index.objects[number] for _ in block[1:]])
+            self.colors.append([(color + block[0]) & index.color_mask for block in index.objects[number] for _ in block[1:]])
 
     def box(self, item: int) -> QRect:
         return tiles_rect(self.tiles[item])
@@ -162,7 +194,7 @@ def _opaque(art: SpriteArt, tiles, x: int, y: int) -> bool:
             column, row = x - left, y - top
             pixel = art.tiles[code % len(art.tiles)][TILE - 1 - row if flips & 2 else row,
                                                      TILE - 1 - column if flips & 1 else column]
-            if pixel != cps2.TRANSPARENT:
+            if pixel != art.TRANSPARENT:
                 return True
     return False
 
@@ -253,7 +285,7 @@ class SplitDialog(FixDialog):
         self.palette_id = record["palette"]
         color = next(item[3] for item in record["objects"] if item[0] == number)
         self.blocks = [[tuple(tile) for tile in block[1:]] for block in index.objects[number]]
-        self.colors = [(color + block[0]) & 0x1F for block in index.objects[number]]
+        self.colors = [(color + block[0]) & index.color_mask for block in index.objects[number]]
         self.pose = index.pose(number)
         self.box = tiles_rect(self.pose)
         self.owner = [0] * len(self.blocks)

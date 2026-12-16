@@ -22,6 +22,7 @@ import numpy as np
 from .i18n import tr
 
 from .boards import snk_neogeo as ng
+from .neogeo_fixes import Placed
 
 SCENERY_MIN_ROWS = 12  # 8 caught moving objects (Metal Slug demo: 8-tile runs whose top changes every frame)
 SCENERY_MIN_RUN = 6
@@ -331,6 +332,7 @@ def render_layout(layout: tuple, palette_words: dict[int, np.ndarray], graphics:
     """(h, w) uint32 ARGB, pen 0 transparent."""
     width, height = layout_size(layout)
     image = np.zeros((height, width), np.uint32)
+    colours: dict = {}
     for x, y, tiles in layout:
         for slot, tile in enumerate(tiles):
             if tile is None:
@@ -341,9 +343,11 @@ def render_layout(layout: tuple, palette_words: dict[int, np.ndarray], graphics:
                 pixels = pixels[:, ::-1]
             if flip_y:
                 pixels = pixels[::-1]
-            rgb = ng.palette_rgb(palette_words[palette]).astype(np.uint32)
-            argb = 0xFF000000 | (rgb[:, 0] << 16) | (rgb[:, 1] << 8) | rgb[:, 2]
-            argb[0] = 0
+            argb = colours.get(palette)
+            if argb is None:
+                rgb = ng.palette_rgb(palette_words[palette]).astype(np.uint32)
+                argb = colours[palette] = 0xFF000000 | (rgb[:, 0] << 16) | (rgb[:, 1] << 8) | rgb[:, 2]
+                argb[0] = 0
             target = image[y + 16 * slot:y + 16 * slot + 16, x:x + 16]
             opaque = pixels != 0
             target[opaque] = argb[pixels][opaque]
@@ -357,8 +361,12 @@ class PatternRecord:
     frames: int = 0
     colours: Counter = field(default_factory=Counter)
     colour_words: dict = field(default_factory=dict)
+    _palettes: tuple | None = None
 
-    def observe(self, palette_ram: np.ndarray, palettes: tuple) -> None:
+    def observe(self, palette_ram: np.ndarray) -> None:
+        if self._palettes is None:
+            self._palettes = pattern_palettes(self.layout)
+        palettes = self._palettes
         words = {palette: palette_ram[palette * 16:palette * 16 + 16] for palette in palettes}
         key = b"".join(words[palette].tobytes() for palette in palettes)
         self.frames += 1
@@ -427,13 +435,16 @@ def drop_contained(records: dict) -> int:
     return removed
 
 
-def unique_images(records: list, graphics) -> list[tuple]:
+def unique_images(records: list, graphics, discarded: set = frozenset()) -> list[tuple]:
     """[(record, image)] with identical renderings merged into the most observed record (different tile codes or
-    palette indexes can give the same picture)."""
+    palette indexes can give the same picture). `discarded`: layouts left out, with the pictures identical to them."""
     by_image: dict = {}
+    left_out: set = set()
     for record in records:
         image = render_layout(record.layout, record.main_colour(), graphics)
         key = (image.shape, image.tobytes())
+        if record.layout in discarded:
+            left_out.add(key)
         kept = by_image.get(key)
         if kept is None:
             by_image[key] = [record, image]
@@ -443,7 +454,8 @@ def unique_images(records: list, graphics) -> list[tuple]:
             winner.frames += loser.frames
             winner.first_seen = min(winner.first_seen, loser.first_seen)
             kept[0] = winner
-    return sorted(((record, image) for record, image in by_image.values()), key=lambda item: item[0].first_seen)
+    return sorted(((record, image) for key, (record, image) in by_image.items() if key not in left_out),
+                  key=lambda item: item[0].first_seen)
 
 
 @dataclass
@@ -451,16 +463,87 @@ class LevelCollection:
     objects: dict = field(default_factory=dict)        # layout -> PatternRecord
     scenery: dict = field(default_factory=dict)        # (layer, tiles) -> PatternRecord
     frames: int = 0
+    discarded: set = field(default_factory=set)        # layouts of `objects` that the corrections leave out
+
+
+@dataclass
+class ScannedFrame:
+    order: int              # session
+    index: int              # frame
+    objects: list           # neogeo_fixes.Placed, in drawing order
+    scenery: list           # (layer, tiles) of each column
+
+
+@dataclass
+class Scan:
+    """What the saved VRAM frames hold, before levels and corrections."""
+    frames: list
+    observed: set           # tile codes
+
+
+def placed_object(group: list[Column], layouts: dict) -> Placed:
+    """`layouts`: the layouts met so far, to keep one copy of each."""
+    layout = pattern_layout(group)
+    left = min(column.x for column in group)
+    tops = []
+    for column in group:
+        first = next(slot for slot, tile in enumerate(column.tiles) if tile is not None)
+        tops.append(column.y + round(16 * first * (column.zoom_y + 1) / 256))
+    return Placed(layouts.setdefault(layout, layout), left, min(tops),
+                  all(column.zoom_x == 15 and column.zoom_y == 0xFF for column in group))
 
 
 def collect(sessions: list, graphics: ng.NeoGeoGraphics, sample_every: int = 1,
             levels_by_session: list | None = None, log=print,
             modes_by_session: list | None = None) -> tuple[dict, set]:
     """Scan the saved VRAM frames of the sessions; returns ({level: LevelCollection}, observed tile codes)."""
+    scan = scan_sessions(sessions, graphics, sample_every, log)
+    return collect_scan(scan, sessions, levels_by_session, modes_by_session), scan.observed
+
+
+def collect_scan(scan: Scan, sessions: list, levels_by_session: list | None = None,
+                 modes_by_session: list | None = None, fixer=None, index_builder=None) -> dict:
+    """{level: LevelCollection} of a scan. `fixer` (neogeo_fixes.NeoGeoFixer) corrects the objects, `index_builder`
+    (neogeo_fixes.NeoGeoIndexBuilder) takes note of them."""
+    from .progress import ProgressReporter
+
+    states = [ng.NeoGeoSessionFrames(session) for session in sessions]
+    collections: dict = {}
+    progress = ProgressReporter(len(scan.frames), tr("Sprites: frames"))
+    for frame in scan.frames:
+        progress.advance()
+        order, index = frame.order, frame.index
+        levels = levels_by_session[order] if levels_by_session else None
+        level = int(levels[index]) if levels is not None and index < len(levels) else None
+        modes = modes_by_session[order] if modes_by_session else None
+        if modes is not None and index < len(modes) and int(modes[index]) != BIOS_MODE_GAME:
+            level = ATTRACT_LEVEL     # title, demo, intro: the game's level byte means nothing there
+        collection = collections.setdefault(level, LevelCollection())
+        collection.frames += 1
+        palette_ram = states[order].active_palette(index)
+        objects = fixer.apply(frame.objects) if fixer is not None else frame.objects
+        for placed in objects:
+            record = collection.objects.get(placed.layout)
+            if record is None:
+                record = collection.objects[placed.layout] = PatternRecord(placed.layout, (order, index))
+            record.observe(palette_ram)
+        if index_builder is not None and objects:
+            index_builder.add_placed(order, index, objects)
+        for key in frame.scenery:
+            record = collection.scenery.get(key)
+            if record is None:
+                record = collection.scenery[key] = PatternRecord(((0, 0, key[1]),), (order, index))
+            record.observe(palette_ram)
+    return collections
+
+
+def scan_sessions(sessions: list, graphics: ng.NeoGeoGraphics, sample_every: int = 1, log=print) -> Scan:
+    """The objects and the scenery columns of every saved VRAM frame."""
     empty = empty_tile_mask(graphics)
     masks = ColumnMasks(graphics)
-    collections: dict = {}
-    observed: set = set()
+    scan = Scan([], set())
+    layouts: dict = {}
+    strips: dict = {}
     from .progress import ProgressReporter
 
     plans = []
@@ -486,9 +569,8 @@ def collect(sessions: list, graphics: ng.NeoGeoGraphics, sample_every: int = 1,
             session=session.path.name, count=len(stable_by_session[-1])))
     frames_progress = ProgressReporter(total, tr("Sprite analysis: frames"))
     for order, (session, frames, indexes) in enumerate(plans):
-        levels = levels_by_session[order] if levels_by_session else None
         stable = stable_by_session[order]
-        for count, index in enumerate(indexes):
+        for index in indexes:
             frames_progress.advance()
             if not frames.has(index):
                 continue
@@ -496,40 +578,24 @@ def collect(sessions: list, graphics: ng.NeoGeoGraphics, sample_every: int = 1,
             if frame.fixed_layer_source == 0:
                 # BIOS screens (boot, memory test): the VRAM holds leftover data, not game graphics
                 continue
-            level = int(levels[index]) if levels is not None and index < len(levels) else None
-            modes = modes_by_session[order] if modes_by_session else None
-            if modes is not None and index < len(modes) and int(modes[index]) != BIOS_MODE_GAME:
-                level = ATTRACT_LEVEL     # title, demo, intro: the game's level byte means nothing there
-            collection = collections.setdefault(level, LevelCollection())
-            collection.frames += 1
-            palette_ram = frame.active_palette()
             columns = frame_columns(frame, empty, graphics.zoomy)
             scenery, objects = split_scenery(columns, stable)
             for column in columns:
-                observed.update(tile[0] for tile in column.tiles if tile is not None)
-            for group in group_objects(objects, masks):
-                layout = pattern_layout(group)
-                record = collection.objects.get(layout)
-                if record is None:
-                    record = collection.objects[layout] = PatternRecord(layout, (order, index))
-                record.observe(palette_ram, pattern_palettes(layout))
-            for column in scenery:
-                layout = ((0, 0, column.tiles),)
-                key = ((column.raw_y, column.raw_rows), column.tiles)
-                record = collection.scenery.get(key)
-                if record is None:
-                    record = collection.scenery[key] = PatternRecord(layout, (order, index))
-                record.observe(palette_ram, pattern_palettes(layout))
-    return collections, observed
+                scan.observed.update(tile[0] for tile in column.tiles if tile is not None)
+            keys = [((column.raw_y, column.raw_rows), column.tiles) for column in scenery]
+            scan.frames.append(ScannedFrame(
+                order, index, [placed_object(group, layouts) for group in group_objects(objects, masks)],
+                [strips.setdefault(key, key) for key in keys]))
+    return scan
 
 
 def objects_sheets(collection: LevelCollection, graphics, title: str, scale: int,
-                   legend_extra: list[str]) -> list[tuple[str, object]]:
+                   legend_extra: list[str], numbers: dict | None = None) -> list[tuple[str, object]]:
     """[(file name, Sheet)]: one sheet per size class (sheet_sprites_small/medium/large.png), so that each sheet
-    has a single panel and can be split into pages."""
+    has a single panel and can be split into pages. `numbers`: layout -> object of the sheet index."""
     from .layout import Cell, Panel, Sheet
 
-    records = unique_images(list(collection.objects.values()), graphics)
+    records = unique_images(list(collection.objects.values()), graphics, collection.discarded)
     classes: dict = {name: [] for _, name, _ in SIZE_CLASSES}
     for record, image in records:
         side = max(image.shape)
@@ -542,7 +608,7 @@ def objects_sheets(collection: LevelCollection, graphics, title: str, scale: int
         group = classes[name]
         if not group:
             continue
-        cells = [Cell(image) for _, image in group]
+        cells = [Cell(image, ref=numbers[record.layout] if numbers else None) for record, image in group]
         widest = max(image.shape[1] for _, image in group)
         cols = max(1, min(cols, MAX_ROW_WIDTH // widest))
         rows = (len(cells) + cols - 1) // cols

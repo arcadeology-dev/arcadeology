@@ -214,10 +214,16 @@ class SpriteFixer:
             actions = {mirrored(pose): None, tuple(sorted(pose)): None}
         return number, fix["type"], len(pose), actions
 
+    def _objects(self, groups: list) -> list:
+        return [_Object(group, self.nonempty) for group in groups]
+
+    def _merge(self, item: _Object, part: _Object) -> _Object:
+        return _Object(sorted(item.group + part.group, key=lambda entry: entry[0].index), self.nonempty)  # first = on top
+
     def apply(self, groups: list) -> list:
         if not self.rules or not groups:
             return groups
-        objects = [_Object(group, self.nonempty) for group in groups]
+        objects = self._objects(groups)
         for number, kind, size, actions in self.rules:
             found = [item for item in objects if len(item.tiles) == size and item.pose in actions]
             for item in found:
@@ -235,8 +241,7 @@ class SpriteFixer:
                                  and current.top - item.top == dy and current.pose == other), None)
                     if part is None:
                         continue
-                    merged = sorted(item.group + part.group, key=lambda entry: entry[0].index)  # first = on top
-                    objects[place] = _Object(merged, self.nonempty)
+                    objects[place] = self._merge(item, part)
                     objects = [current for current in objects if current is not part]
                 self.hits[number] += 1
         return [item.group for item in objects]
@@ -259,6 +264,7 @@ class IndexBuilder:
 
     OCCURRENCES = 4         # frames kept for each object...
     FRAME_GAP = 60          # ...at least this far from each other
+    FAMILY = "cps"          # how the colours and the graphics are to be read (see sprite_fix_view)
 
     def __init__(self, sessions: list, nonempty):
         self.names = [session.path.name for session in sessions]
@@ -277,21 +283,27 @@ class IndexBuilder:
         for pattern, group, color in objects:
             tiles = group_tiles(group, self.nonempty)
             left, top = min(tile[1] for tile in tiles), min(tile[2] for tile in tiles)
-            number = self.numbers.get(pattern)
-            if number is None:
-                number = self.numbers[pattern] = len(self.blocks)
-                blocks = []
-                for entry in group:
-                    placed = [[code, x - left, y - top, flips] for code, x, y, flips in
-                              group_tiles([entry], self.nonempty)]
-                    if placed:
-                        blocks.append([((entry[0].attr & 0x1F) - color) & 0x1F, *placed])
-                self.blocks.append(blocks)
-                self.seen.append([])
+
+            def blocks() -> list:
+                placed = [(entry, group_tiles([entry], self.nonempty)) for entry in group]
+                return [[((entry[0].attr & 0x1F) - color) & 0x1F,
+                         *([code, x - left, y - top, flips] for code, x, y, flips in found)]
+                        for entry, found in placed if found]
+
+            number = self._number(pattern, blocks)
             record["objects"].append([number, left, top, color])
             whole = (left >= 0 and top >= 0 and max(tile[1] for tile in tiles) + TILE <= self.width
                      and max(tile[2] for tile in tiles) + TILE <= self.height)
             self._see(self.seen[number], record, whole)
+
+    def _number(self, pattern: tuple, blocks) -> int:
+        """The number of an object; `blocks`: makes its blocks the first time."""
+        number = self.numbers.get(pattern)
+        if number is None:
+            number = self.numbers[pattern] = len(self.blocks)
+            self.blocks.append(blocks())
+            self.seen.append([])
+        return number
 
     def _see(self, seen: list, record: dict, whole: bool) -> None:
         if any(other is record or other["session"] == record["session"]
@@ -315,11 +327,13 @@ class IndexBuilder:
                     places[id(record)] = len(frames)
                     frames.append(record)
                 seen.setdefault(str(number), []).append(places[id(record)])
-        data = {"version": VERSION, "setname": self.setname, "fixes": fixes_digest(fixes), "sessions": self.names,
-                "screen": [self.width, self.height], "sheets": self.files, "objects": self.blocks, "seen": seen,
+        drawn = shown.union(item[0] for record in frames for item in record["objects"])
+        blocks = [found if number in drawn else [] for number, found in enumerate(self.blocks)]
+        data = {"version": VERSION, "family": self.FAMILY, "setname": self.setname, "fixes": fixes_digest(fixes), "sessions": self.names,
+                "screen": [self.width, self.height], "sheets": self.files, "objects": blocks, "seen": seen,
                 "frames": frames}
         with gzip.open(path, "wt", encoding="utf-8", compresslevel=6) as file:
-            json.dump(data, file, separators=(",", ":"))
+            file.write(json.dumps(data, separators=(",", ":")))     # ten times faster than json.dump
 
 
 class SheetIndex:
@@ -327,6 +341,7 @@ class SheetIndex:
 
     def __init__(self, data: dict):
         self.setname: str = data["setname"]
+        self.color_mask = 0xFF if data.get("family") == "neogeo" else 0x1F
         self.fixes: str = data["fixes"]          # fixes_digest of the corrections applied
         self.sessions: list[str] = data["sessions"]
         self.screen = tuple(data["screen"])

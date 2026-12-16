@@ -748,7 +748,8 @@ def tour_settings(session: Path, profile: dict | None) -> dict | None:
     return None
 
 
-def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
+def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Path,
+                           sprites_only: bool = False) -> list[str]:
     """pysg arguments for a Neo Geo (or Mega Drive: same options) profile: sheets in <output_root>\\<set>\\sprites."""
     options = profile.get("graphics_options") or {}
     command = "megadrive" if profile.get("graphics") == "megadrive" else "neogeo"
@@ -763,6 +764,8 @@ def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Pat
         arguments += ["--level-name", f"{number}={name}"]
     if options.get("validate"):
         arguments.append("--validate")
+    if sprites_only and command == "neogeo":
+        arguments.append("--sprites-only")
     return arguments
 
 
@@ -3046,7 +3049,8 @@ class MainWindow(QMainWindow):
                                                         sprites_only=regenerate is not None), log, progress,
                                    process_tree_changed)
                 elif profile["graphics"] in ("neogeo", "megadrive"):
-                    self._run_pysg(neogeo_extraction_args(profile, sessions, output.parent.parent), log, progress,
+                    self._run_pysg(neogeo_extraction_args(profile, sessions, output.parent.parent,
+                                                          sprites_only=regenerate is not None), log, progress,
                                    process_tree_changed)
                 else:
                     raise ValueError(tr("Graphics command not configured: {graphics}").format(graphics=profile['graphics']))
