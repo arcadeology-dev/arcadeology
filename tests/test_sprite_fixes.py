@@ -180,6 +180,42 @@ class CorrectionPanelTest(unittest.TestCase):
             self.assertEqual(opened.call_count, 1)
             self.assertTrue(panel.image.frame.isHidden())
 
+    def test_a_click_without_a_sheet_does_nothing(self):
+        panel = SpritePanel()
+        QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
+        self.assertEqual(panel.selection, [])
+
+    def test_several_sprites_discarded_and_restored_together(self):
+        panel = SpritePanel()
+        panel.load(self.sprites, "dino", self.root / "sessions")
+        first, second = ((QPoint(place[0] + 5, place[1] + 5)) for place in self.places[:2])
+        keys = Qt.KeyboardModifier
+        with patch.object(panel, "fix_menu") as opened:
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, keys.ControlModifier, first)
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, keys.ControlModifier, second)
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, keys.ControlModifier, QPoint(1, 1))
+            self.assertEqual(opened.call_count, 0)
+            self.assertEqual(panel.selection, self.places[:2])
+            self.assertEqual([box.getRect() for box in panel.image.others], [tuple(self.places[0][:4])])
+            self.assertIn("2 sprite selezionati", panel.size_label.text())
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, keys.ControlModifier, second)
+            self.assertEqual(panel.selection, self.places[:1])
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, keys.ShiftModifier, second)
+            self.assertEqual(panel.selection, self.places[:2])
+            panel.selected_cell = self.places[1]
+            QTest.mouseClick(panel.image, Qt.MouseButton.LeftButton, keys.ShiftModifier, first)     # backwards
+            self.assertEqual(panel.selection, [self.places[1], self.places[0]])
+        actions = panel.fix_menu(first.x(), first.y()).actions()
+        self.assertEqual([action.text() for action in actions], ["Scarta dagli sheet (2)"])
+        actions[0].trigger()
+        self.assertEqual([fix["type"] for fix in self._fixes("dino")], [fixes.DISCARD] * 2)
+        self.assertEqual(panel.selection, [])
+        panel.selection = [list(place) for place in self.places[:2]]
+        actions = panel.fix_menu(first.x(), first.y()).actions()
+        self.assertEqual([action.text() for action in actions], ["Rimuovi le correzioni (2)"])
+        actions[0].trigger()
+        self.assertEqual(self._fixes("dino"), [])
+
     def test_after_applying_the_panel_goes_to_the_corrected_sprite(self):
         """The sheet follows the ROM order: the corrected sprite may be somewhere else."""
         x, y, width, height, number = self.places[0]

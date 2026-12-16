@@ -7,7 +7,7 @@ import unicodedata
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QPoint, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer, QUrl, Signal
 
 from .i18n import N_, tr
 from PySide6.QtGui import (
@@ -457,9 +457,10 @@ class AudioPanel(QWidget):
 
 
 class SheetImage(QLabel):
-    """The shown sheet; `clicked` gives the place of a left click, `frame` outlines the chosen sprite."""
+    """The shown sheet; `clicked` gives the place of a left click and the keys held, `frame` outlines the chosen
+    sprite, `others` (rectangles) the other ones of a multiple choice."""
 
-    clicked = Signal(QPoint)
+    clicked = Signal(QPoint, object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -467,11 +468,23 @@ class SheetImage(QLabel):
         self.frame.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.frame.setStyleSheet("border: 3px solid #2ec4b6; background: rgba(46, 196, 182, 45);")
         self.frame.hide()
+        self.others: list[QRect] = []
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self.others:
+            painter = QPainter(self)
+            painter.setPen(QPen(QColor("#2ec4b6"), 3))
+            painter.setBrush(QColor(46, 196, 182, 45))
+            for box in self.others:
+                if box.intersects(event.rect()):
+                    painter.drawRect(box.adjusted(1, 1, -2, -2))
+            painter.end()
 
     def mouseReleaseEvent(self, event) -> None:
         position = event.position().toPoint()
         if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(position):
-            self.clicked.emit(position)
+            self.clicked.emit(position, event.modifiers())
         super().mouseReleaseEvent(event)
 
 
@@ -539,7 +552,7 @@ class SpritePanel(QWidget):
         self.scroll.viewport().setAutoFillBackground(True)
         self.image = SheetImage()
         self.image.clicked.connect(self._sprite_clicked)
-        self.selected_cell: list | None = None      # [x, y, width, height, object] of the highlighted sprite
+        self.selection: list[list] = []     # cells ([x, y, width, height, object]) of the highlighted sprites
         self.image.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.image.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.image.customContextMenuRequested.connect(self._context_menu)
@@ -569,7 +582,7 @@ class SpritePanel(QWidget):
             return
         text = tr("{n} sheets in {folder}").format(n=len(sheets), folder=sprites_dir)
         if self.index is not None:
-            text += " · " + tr("click a wrong sprite to correct it")
+            text += " · " + tr("click a wrong sprite to correct it (Ctrl or Shift + click: several sprites)")
         self.info.setText(text)
         folders: dict[str, QTreeWidgetItem] = {}
         first = None
@@ -651,7 +664,6 @@ class SpritePanel(QWidget):
             self.size_label.setText("")
             return
         self._mark_corrected()
-        self.size_label.setText(f"{self.current_path.name} · {self.pixmap.width()} x {self.pixmap.height()} px")
         self._apply_zoom(keep_position=False)
         if fractions is not None:
             # grid shown / hidden on the same sheet: stay on the same zone
@@ -765,23 +777,64 @@ class SpritePanel(QWidget):
         factor = self.pixmap.width() / self.image.width()
         return self.index.cell_at(name, int(x * factor), int(y * factor))
 
-    def _show_selected_cell(self) -> None:
-        self.image.frame.setVisible(self.selected_cell is not None)
-        if self.selected_cell is not None:
-            factor = self.image.width() / max(1, self.pixmap.width())
-            x, y, width, height = (round(value * factor) for value in self.selected_cell[:4])
-            self.image.frame.setGeometry(x, y, max(8, width), max(8, height))
+    @property
+    def selected_cell(self) -> list | None:
+        """The sprite chosen last."""
+        return self.selection[-1] if self.selection else None
 
-    def _sprite_clicked(self, position) -> None:
-        """A left click chooses a sprite and opens its menu; anywhere else it only takes the choice away."""
-        if self.cell_at(position.x(), position.y()) is not None:
+    @selected_cell.setter
+    def selected_cell(self, cell: list | None) -> None:
+        self.selection = [cell] if cell is not None else []
+
+    def _show_selected_cell(self) -> None:
+        if self.pixmap is None or self.pixmap.isNull():
+            return
+        factor = self.image.width() / max(1, self.pixmap.width())
+        boxes = []
+        for cell in self.selection:
+            x, y, width, height = (round(value * factor) for value in cell[:4])
+            boxes.append(QRect(x, y, max(8, width), max(8, height)))
+        self.image.frame.setVisible(bool(boxes))
+        if boxes:
+            self.image.frame.setGeometry(boxes[-1])
+        self.image.others = boxes[:-1]
+        self.image.update()
+        text = f"{self.current_path.name} · {self.pixmap.width()} x {self.pixmap.height()} px"
+        if len(boxes) > 1:
+            text += " · " + tr("{n} sprites selected: right click for what you can do").format(n=len(boxes))
+        self.size_label.setText(text)
+
+    def _sprite_clicked(self, position, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
+        """A left click chooses a sprite and opens its menu; anywhere else it only takes the choice away. With Ctrl it
+        adds or removes a sprite, with Shift it takes all those from the last one chosen."""
+        cell = self.cell_at(position.x(), position.y())
+        if modifiers & Qt.KeyboardModifier.ShiftModifier and cell is not None and self.selection:
+            cells = self.index.sheets[self._sheet()]["cells"]
+            start, end = cells.index(self.selection[-1]), cells.index(cell)
+            step = 1 if end >= start else -1
+            added = cells[start:end + step if end + step >= 0 else None:step]
+            self.selection = [one for one in self.selection if one not in added] + added
+        elif modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
+            if cell is None:
+                return              # a missed click does not lose the choice
+            if cell in self.selection:
+                self.selection.remove(cell)
+            else:
+                self.selection.append(cell)
+        elif cell is not None:
+            self.selected_cell = cell
             self._context_menu(position)
+            return
         else:
             self.selected_cell = None
-            self._show_selected_cell()
+        self._show_selected_cell()
 
     def _context_menu(self, position) -> None:
-        self.selected_cell = self.cell_at(position.x(), position.y())
+        if self.pixmap is None or self.pixmap.isNull():
+            return
+        cell = self.cell_at(position.x(), position.y())
+        if cell is None or cell not in self.selection:      # on one of several: the menu is for all of them
+            self.selected_cell = cell
         self._show_selected_cell()
         menu = self.fix_menu(position.x(), position.y())
         if menu is not None:
@@ -806,6 +859,9 @@ class SpritePanel(QWidget):
         cell = self.cell_at(x, y)
         if cell is None:
             return None
+        if len(self.selection) > 1 and cell in self.selection:
+            self._selection_menu(menu)
+            return menu
         number = cell[4]
         key = self.index.key(number)
         kinds = {fix["type"] for fix in self.fixes if sprite_fixes.fix_key(fix) == key}
@@ -821,6 +877,21 @@ class SpritePanel(QWidget):
             menu.addAction(tr("Remove the correction"), lambda: self.set_fixes(
                 [fix for fix in self.fixes if sprite_fixes.fix_key(fix) != key]))
         return menu
+
+    def _selection_menu(self, menu: QMenu) -> None:
+        """What can be done to several sprites at once: discard those without a correction, undo the others."""
+        from . import sprite_fixes
+
+        corrected = {sprite_fixes.fix_key(fix) for fix in self.fixes}
+        numbers = {self.index.key(cell[4]): cell[4] for cell in self.selection}     # mirrored or repeated: once
+        wrong = [number for key, number in numbers.items() if key not in corrected]
+        undo = corrected & set(numbers)
+        if wrong:
+            menu.addAction(tr("Discard from the sheets ({n})").format(n=len(wrong)), lambda: self.set_fixes(
+                self.fixes + [sprite_fixes.discard_fix(self.index.pose(number)) for number in wrong]))
+        if undo:
+            menu.addAction(tr("Remove the corrections ({n})").format(n=len(undo)), lambda: self.set_fixes(
+                [fix for fix in self.fixes if sprite_fixes.fix_key(fix) not in undo]))
 
     def correct(self, number: int, kind: str) -> None:
         """Ask the details of a correction and add it."""
