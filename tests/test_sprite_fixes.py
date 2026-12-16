@@ -52,6 +52,13 @@ class SpriteFixerTest(unittest.TestCase):
         self.assertEqual(self.apply([fix], [other]), [other])
         self.assertEqual(self.fixer.hits, {})
 
+    def test_an_extra_piece_is_left_out_of_the_sprite_only(self):
+        fix = fixes.split_fix(pose(self.two()), [0, 0, fixes.REMOVED, fixes.REMOVED])
+        alone = [entry(9, 300, 80, 3), entry(10, 300, 96, 4)]       # the same piece elsewhere: kept
+        self.assertEqual(codes(self.apply([fix], [self.two(), self.two(200, flip=True), alone])),
+                         [[1, 2], [1, 2], [3, 4]])
+        self.assertEqual(len(fixes.fix_results(fix)), 1)
+
     def test_split_needs_two_characters(self):
         with self.assertRaises(ValueError):
             fixes.split_fix(pose(self.two()), [0, 0, 0, 0])
@@ -150,7 +157,7 @@ class CorrectionPanelTest(unittest.TestCase):
         panel.load(self.sprites, "dino", self.root / "sessions")
         x, y, _, _, number = self.places[0]
         texts = lambda place: [action.text() for action in panel.fix_menu(place[0] + 5, place[1] + 5).actions()]
-        self.assertEqual(texts(self.places[0]), ["Fusi insieme…", "Mancano parti…", "Scarta dagli sheet"])
+        self.assertEqual(texts(self.places[0]), ["Fusi insieme…", "Pezzo di troppo da togliere…", "Mancano parti…", "Scarta dagli sheet"])
         self.assertEqual(texts(self.places[1]), ["Mancano parti…", "Scarta dagli sheet"])      # one block only
         self.assertIsNone(panel.fix_menu(1, 1))
         self.assertTrue(panel.apply_button.isHidden())
@@ -325,6 +332,29 @@ class CorrectionPanelTest(unittest.TestCase):
             self.assertEqual(dialog.size(), size)
             dialog.layout().setGeometry(dialog.rect())
             self.assertTrue(dialog.rect().contains(dialog.buttons.geometry()))
+
+    def test_the_window_for_an_extra_piece(self):
+        from pysg.sprite_fix_view import SplitDialog, fix_text
+
+        index = fixes.SheetIndex.load(self.sprites)
+        art = MagicMock()
+        art.draw.side_effect = lambda tiles, colors, palette, width, height, into=None: np.zeros((height, width),
+                                                                                                 dtype=np.uint32)
+        art.tiles = np.zeros((4, 16, 16), dtype=np.uint8)
+        dialog = SplitDialog(index, art, self.places[0][4], remove=True)
+        self.assertFalse(dialog.save_button.isEnabled())
+        dialog.assign_at(20, 4)
+        self.assertEqual(dialog.fixes()[0]["pieces"], [0, fixes.REMOVED])
+        self.assertTrue(dialog.save_button.isEnabled())
+        self.assertEqual(fix_text(dialog.fixes()[0]), "Pezzo di troppo: tolto")
+        dialog.assign_at(4, 4)                      # nothing left: that is a discard
+        self.assertFalse(dialog.save_button.isEnabled())
+        both = SplitDialog(index, art, self.places[0][4])
+        both._choose(both.REMOVE_BUTTON)
+        both.assign_at(4, 4)
+        both._choose(1)
+        both.divide(1)                              # the bar leaves the removed blocks alone
+        self.assertEqual(both.owner, [fixes.REMOVED, 1])
 
     def test_results_of_the_corrections(self):
         pose = ((1, 0, 0, 0), (2, 40, 0, 0))

@@ -1706,7 +1706,7 @@ msgstr "Impossibile interrompere i processi MAME: {error}"
 
 #: pysg/app.py:2919
 #: pysg/results_view.py:813
-#: pysg/sprite_fix_view.py:538
+#: pysg/sprite_fix_view.py:577
 msgid "Sprite corrections"
 msgstr "Correzioni degli sprite"
 
@@ -2490,7 +2490,7 @@ msgstr "Hai accettato queste condizioni."
 msgid "Quit"
 msgstr "Esci"
 
-#: pysg/results_view.py:1015
+#: pysg/results_view.py:1018
 #, python-brace-format
 msgid "Cannot save the corrections: {error}"
 msgstr "Impossibile salvare le correzioni: {error}"
@@ -2690,29 +2690,33 @@ msgid "Merged together…"
 msgstr "Fusi insieme…"
 
 #: pysg/results_view.py:950
+msgid "Extra piece to remove…"
+msgstr "Pezzo di troppo da togliere…"
+
+#: pysg/results_view.py:952
 msgid "Missing parts…"
 msgstr "Mancano parti…"
 
-#: pysg/results_view.py:952
-#: pysg/sprite_fix_view.py:409
+#: pysg/results_view.py:954
+#: pysg/sprite_fix_view.py:445
 msgid "Discard from the sheets"
 msgstr "Scarta dagli sheet"
 
-#: pysg/results_view.py:954
+#: pysg/results_view.py:956
 msgid "Remove the correction"
 msgstr "Togli la correzione"
 
-#: pysg/results_view.py:982
+#: pysg/results_view.py:984
 #, python-brace-format
 msgid "Discard from the sheets ({n})"
 msgstr "Scarta dagli sheet ({n})"
 
-#: pysg/results_view.py:984
+#: pysg/results_view.py:986
 #, python-brace-format
 msgid "Remove the corrections ({n})"
 msgstr "Rimuovi le correzioni ({n})"
 
-#: pysg/results_view.py:997
+#: pysg/results_view.py:999
 #, python-brace-format
 msgid "The captured session of this sprite is no longer there: {name}"
 msgstr "La sessione catturata di questo sprite non c'è più: {name}"
@@ -2868,92 +2872,116 @@ msgstr "Asset mancanti in {report}"
 msgid "effects: {scanned} codes scanned, {sounding} make a sound, {unique} unique; {groups}"
 msgstr "effetti: {scanned} codici scansionati, {sounding} suonano, {unique} unici; {groups}"
 
-#: pysg/sprite_fix_view.py:245
+#: pysg/sprite_fix_view.py:250
+msgid "Extra piece"
+msgstr "Pezzo di troppo"
+
+#: pysg/sprite_fix_view.py:250
 msgid "Merged together"
 msgstr "Fusi insieme"
 
-#: pysg/sprite_fix_view.py:258
+#: pysg/sprite_fix_view.py:265
+msgid "Click (or drag over) the blocks that do not belong to the sprite: they are left out of it. Where the game draws the removed piece alone, it keeps its own place in the sheets."
+msgstr "Fai clic (o trascina) sui blocchi che non appartengono allo sprite: ne restano fuori. Dove il gioco disegna il pezzo tolto da solo, questo mantiene il suo posto negli sheet."
+
+#: pysg/sprite_fix_view.py:267
 msgid "Choose a character, then click (or drag over) the blocks that belong to it. The bar below divides the blocks in the order the game draws them: the chosen character takes them from that point on. A character is usually drawn all at once, so this is often enough."
 msgstr "Scegli un personaggio, poi fai clic (o trascina) sui blocchi che gli appartengono. La barra in basso divide i blocchi nell'ordine in cui il gioco li disegna: il personaggio scelto prende quelli da quel punto in poi. Di solito un personaggio viene disegnato tutto di seguito, quindi spesso basta questo."
 
-#: pysg/sprite_fix_view.py:267
+#: pysg/sprite_fix_view.py:276
 #, python-brace-format
 msgid "Character {n}"
 msgstr "Personaggio {n}"
 
+#: pysg/sprite_fix_view.py:284
+msgid "To remove"
+msgstr "Da togliere"
+
+#: pysg/sprite_fix_view.py:285
+msgid "Blocks that belong to none of them: they are left out of the sprite"
+msgstr "Blocchi che non appartengono a nessuno: restano fuori dallo sprite"
+
 #: pysg/sprite_fix_view.py:292
+msgid "Keep"
+msgstr "Da tenere"
+
+#: pysg/sprite_fix_view.py:317
 msgid "Division in drawing order"
 msgstr "Divisione in ordine di disegno"
 
-#: pysg/sprite_fix_view.py:379
+#: pysg/sprite_fix_view.py:415
 msgid "Missing parts"
 msgstr "Mancano parti"
 
-#: pysg/sprite_fix_view.py:386
+#: pysg/sprite_fix_view.py:422
 msgid "The sprite is framed in orange in a moment of the capture. Click the pieces that belong to it: they are joined to it wherever they appear in the same position. A piece that the game never drew in the captures (for example off the screen) cannot be recovered."
 msgstr "Lo sprite è incorniciato in arancione in un momento della cattura. Fai clic sui pezzi che gli appartengono: verranno uniti ogni volta che compaiono nella stessa posizione. Un pezzo che il gioco non ha mai disegnato nelle catture (per esempio fuori dallo schermo) non si può recuperare."
 
-#: pysg/sprite_fix_view.py:398
+#: pysg/sprite_fix_view.py:434
 msgid "Result:"
 msgstr "Risultato:"
 
-#: pysg/sprite_fix_view.py:404
+#: pysg/sprite_fix_view.py:440
 msgid "In every captured moment this sprite crosses the edge of the screen (white line): the game did not draw the rest. If no piece completes it, discard it from the sheets."
 msgstr "In tutti i momenti catturati questo sprite attraversa il bordo dello schermo (linea bianca): il gioco non ha disegnato il resto. Se nessun pezzo lo completa, scartalo dagli sheet."
 
-#: pysg/sprite_fix_view.py:414
+#: pysg/sprite_fix_view.py:450
 msgid "Previous moment"
 msgstr "Momento precedente"
 
-#: pysg/sprite_fix_view.py:416
+#: pysg/sprite_fix_view.py:452
 msgid "Next moment"
 msgstr "Momento successivo"
 
-#: pysg/sprite_fix_view.py:461
+#: pysg/sprite_fix_view.py:497
 #, python-brace-format
 msgid "{n} of {total} · frame {frame}"
 msgstr "{n} di {total} · frame {frame}"
 
-#: pysg/sprite_fix_view.py:525
+#: pysg/sprite_fix_view.py:563
+msgid "Extra piece: removed"
+msgstr "Pezzo di troppo: tolto"
+
+#: pysg/sprite_fix_view.py:564
 #, python-brace-format
 msgid "Merged together: divided into {n} characters"
 msgstr "Fusi insieme: diviso in {n} personaggi"
 
-#: pysg/sprite_fix_view.py:527
+#: pysg/sprite_fix_view.py:566
 msgid "Missing parts: one piece added"
 msgstr "Mancano parti: aggiunto un pezzo"
 
-#: pysg/sprite_fix_view.py:528
+#: pysg/sprite_fix_view.py:567
 msgid "Discarded"
 msgstr "Scartato"
 
-#: pysg/sprite_fix_view.py:544
+#: pysg/sprite_fix_view.py:583
 msgid "They are applied every time the sheets of this game are generated, in this order. Removing one can make useless the later ones that start from its result."
 msgstr "Vengono applicate, in quest'ordine, ogni volta che si generano gli sheet di questo gioco. Toglierne una può rendere inutili le successive che partono dal suo risultato."
 
-#: pysg/sprite_fix_view.py:553
+#: pysg/sprite_fix_view.py:592
 msgid "Remove"
 msgstr "Togli"
 
-#: pysg/sprite_fix_view.py:556
+#: pysg/sprite_fix_view.py:595
 msgid "Show in the sheet"
 msgstr "Mostra nello sheet"
 
-#: pysg/sprite_fix_view.py:557
+#: pysg/sprite_fix_view.py:596
 msgid "Goes to the corrected sprite (it may have moved: the sheet follows the ROM order)"
 msgstr "Va allo sprite corretto (può essersi spostato: lo sheet segue l'ordine della ROM)"
 
-#: pysg/sprite_fixes.py:125
-#: pysg/sprite_fixes.py:123
+#: pysg/sprite_fixes.py:128
+#: pysg/sprite_fixes.py:126
 msgid "invalid correction"
 msgstr "correzione non valida"
 
-#: pysg/sprite_fixes.py:137
+#: pysg/sprite_fixes.py:140
 #, python-brace-format
 msgid "{file}: not a valid list of sprite corrections"
 msgstr "{file}: non è un elenco valido di correzioni degli sprite"
 
-#: pysg/sprite_fixes.py:62
+#: pysg/sprite_fixes.py:64
 msgid "A split needs at least two characters"
 msgstr "Per dividere uno sprite servono almeno due personaggi"
 

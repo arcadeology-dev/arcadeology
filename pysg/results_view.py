@@ -947,6 +947,8 @@ class SpritePanel(QWidget):
         else:
             if not kinds and len(self.index.objects[number]) > 1:
                 menu.addAction(tr("Merged together…"), lambda: self.correct(number, sprite_fixes.SPLIT))
+                menu.addAction(tr("Extra piece to remove…"),
+                               lambda: self.correct(number, sprite_fixes.SPLIT, remove=True))
             menu.addAction(tr("Missing parts…"), lambda: self.correct(number, sprite_fixes.JOIN))
             if not kinds:
                 menu.add_discard(tr("Discard from the sheets"), lambda: self.correct(number, sprite_fixes.DISCARD))
@@ -984,7 +986,7 @@ class SpritePanel(QWidget):
             menu.addAction(tr("Remove the corrections ({n})").format(n=len(undo)), lambda: self.set_fixes(
                 [fix for fix in self.fixes if sprite_fixes.fix_key(fix) not in undo]))
 
-    def correct(self, number: int, kind: str) -> None:
+    def correct(self, number: int, kind: str, remove: bool = False) -> None:
         """Ask the details of a correction and add it."""
         from . import sprite_fixes
         from .sprite_fix_view import JoinDialog, SplitDialog
@@ -998,7 +1000,8 @@ class SpritePanel(QWidget):
             return
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)    # the graphics ROM is decoded once
         try:
-            dialog = (SplitDialog(self.index, self.art(names[0]), number, self) if kind == sprite_fixes.SPLIT
+            dialog = (SplitDialog(self.index, self.art(names[0]), number, self, remove)
+                      if kind == sprite_fixes.SPLIT
                       else JoinDialog(self.index, self.art, number, self))
         finally:
             QGuiApplication.restoreOverrideCursor()

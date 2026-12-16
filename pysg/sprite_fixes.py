@@ -4,7 +4,8 @@ The automatic rules (`capcom_cps1.group_entries`, `PoseSplitter`) cannot get eve
 object by its *pose*: the non-empty ROM tiles, each with its place relative to the top left one and its flip bits,
 whatever the colours. `local/<set>/sprite_fixes.json` holds a list of corrections, numbers only (no graphics):
 
-- `split`: the pose holds several characters; `pieces` gives the character (0, 1, ...) of each tile of the pose;
+- `split`: the pose holds several characters; `pieces` gives the character (0, 1, ...) of each tile of the pose,
+  or REMOVED (-1) for what does not belong to it and is left out (a weapon on the ground beside a character);
 - `join`: the pose lacks a part; `other` is the pose of the part, at `dx`, `dy` pixels from this one;
 - `discard`: the pose is left out of the sheets.
 
@@ -25,6 +26,7 @@ VERSION = 1
 SPLIT, JOIN, DISCARD = "split", "join", "discard"
 INDEX_FILE = "sprite_index.json.gz"     # next to the sheets: what is in each cell and where it was seen
 TILE = 16
+REMOVED = -1        # in the pieces of a split
 
 Pose = tuple        # ((tile, x, y, flips), ...) sorted; flips: bit 0 = left to right, bit 1 = upside down
 
@@ -101,6 +103,7 @@ def fix_results(fix: dict) -> set[Pose]:
         pieces: dict[int, list] = {}
         for tile, piece in zip(pose, fix["pieces"]):
             pieces.setdefault(piece, []).append(tile)
+        pieces.pop(REMOVED, None)
         groups = list(pieces.values())
     else:
         groups = []
@@ -245,6 +248,7 @@ class SpriteFixer:
                             for code, x, y, flips in group_tiles([entry], self.nonempty))
             if votes:                   # a block of empty tiles only belongs to nobody
                 pieces.setdefault(votes.most_common(1)[0][0], []).append(entry)
+        pieces.pop(REMOVED, None)
         return [_Object(entries, self.nonempty) for entries in pieces.values()]
 
 

@@ -30,6 +30,7 @@ from .layout import gray_pens
 from .session import Session
 
 CHARACTER_COLORS = ("#ff5a1f", "#2ec4b6", "#ffd23f", "#9b5de5")
+REMOVED_COLOR = "#ff3b5c"
 BACKGROUND = QColor("#2b2b33")
 TILE = sprite_fixes.TILE
 
@@ -239,10 +240,14 @@ class FixDialog(QDialog):
 
 
 class SplitDialog(FixDialog):
-    """Several characters in one object: give each block of the sprite to its character."""
+    """Several characters in one object: give each block of the sprite to its character, or leave it out. With `remove`
+    the window only asks for the blocks to leave out."""
 
-    def __init__(self, index: sprite_fixes.SheetIndex, art: SpriteArt, number: int, parent: QWidget | None = None):
-        super().__init__(tr("Merged together"), parent)
+    REMOVE_BUTTON = len(CHARACTER_COLORS)       # its id: a group gives -1 to the buttons without one
+
+    def __init__(self, index: sprite_fixes.SheetIndex, art: SpriteArt, number: int, parent: QWidget | None = None,
+                 remove: bool = False):
+        super().__init__(tr("Extra piece") if remove else tr("Merged together"), parent)
         self.art = art
         record = index.frames[index.seen[number][0]]
         self.palette_id = record["palette"]
@@ -251,11 +256,15 @@ class SplitDialog(FixDialog):
         self.colors = [(color + block[0]) & 0x1F for block in index.objects[number]]
         self.pose = index.pose(number)
         self.box = tiles_rect(self.pose)
-        self.cuts = self.suggested_cuts()       # character 2, 3, 4 -> its first block in drawing order
-        self.current = 1
+        self.owner = [0] * len(self.blocks)
+        # character 2, 3, 4 -> its first block in drawing order
+        self.cuts = {} if remove else self.suggested_cuts()
+        self.current = sprite_fixes.REMOVED if remove else 1
 
         layout = QVBoxLayout(self)
         layout.addWidget(_explanation(tr(
+            "Click (or drag over) the blocks that do not belong to the sprite: they are left out of it. Where the game "
+            "draws the removed piece alone, it keeps its own place in the sheets.") if remove else tr(
             "Choose a character, then click (or drag over) the blocks that belong to it. The bar below divides the "
             "blocks in the order the game draws them: the chosen character takes them from that point on. A "
             "character is usually drawn all at once, so this is often enough."), 640))
@@ -267,8 +276,21 @@ class SplitDialog(FixDialog):
             button = QPushButton(QIcon(swatch), tr("Character {n}").format(n=character + 1))
             button.setCheckable(True)
             button.setChecked(character == self.current)
+            button.setVisible(not remove)
             self.characters.addButton(button, character)
             tools.addWidget(button)
+        swatch = QPixmap(14, 14)
+        swatch.fill(QColor(REMOVED_COLOR))
+        button = QPushButton(QIcon(swatch), tr("To remove"))
+        button.setToolTip(tr("Blocks that belong to none of them: they are left out of the sprite"))
+        button.setCheckable(True)
+        button.setChecked(remove)
+        self.characters.addButton(button, self.REMOVE_BUTTON)
+        tools.addWidget(button)
+        if remove:
+            keep = self.characters.button(0)
+            keep.setText(tr("Keep"))
+            keep.setVisible(True)
         self.characters.idClicked.connect(self._choose)
         tools.addStretch(1)
         layout.addLayout(tools)
@@ -288,14 +310,17 @@ class SplitDialog(FixDialog):
         self.area = PictureArea(content, resizable=True)
         layout.addWidget(self.area, 1)
 
-        order = QHBoxLayout()
+        bar = QWidget()
+        bar.setVisible(not remove)
+        order = QHBoxLayout(bar)
+        order.setContentsMargins(0, 0, 0, 0)
         order.addWidget(QLabel(tr("Division in drawing order")))
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setRange(0, len(self.blocks))
-        self.slider.setValue(self.cuts[self.current])
+        self.slider.setValue(self.cuts.get(self.current, 0))
         self.slider.valueChanged.connect(self.divide)
         order.addWidget(self.slider, 1)
-        layout.addLayout(order)
+        layout.addWidget(bar)
         layout.addWidget(self.buttons)
         self._divide()
         self._show()
@@ -315,11 +340,12 @@ class SplitDialog(FixDialog):
         return cuts
 
     def _divide(self) -> None:
-        self.owner = [max((character for character, cut in self.cuts.items() if block >= cut), default=0)
-                      for block in range(len(self.blocks))]
+        self.owner = [before if before == sprite_fixes.REMOVED
+                      else max((character for character, cut in self.cuts.items() if block >= cut), default=0)
+                      for block, before in enumerate(self.owner)]
 
-    def _choose(self, character: int) -> None:
-        self.current = character
+    def _choose(self, button: int) -> None:
+        character = self.current = sprite_fixes.REMOVED if button == self.REMOVE_BUTTON else button
         self.slider.blockSignals(True)
         self.slider.setEnabled(character > 0)
         self.slider.setValue(self.cuts.get(character, 0))
@@ -327,7 +353,7 @@ class SplitDialog(FixDialog):
 
     def divide(self, first: int) -> None:
         """The chosen character takes the blocks from `first` on, up to the next character."""
-        if self.current:
+        if self.current > 0:
             self.cuts[self.current] = first
             self._divide()
             self._show()
@@ -344,9 +370,19 @@ class SplitDialog(FixDialog):
         return to_image(self.art.draw(tiles, colors, self.palette_id, self.box.width(), self.box.height()))
 
     def _show(self) -> None:
-        self.canvas.show_picture(self._picture(range(len(self.blocks))),
-                                 [(tiles_rect(tiles), QColor(CHARACTER_COLORS[owner]), 2)
-                                  for tiles, owner in zip(self.blocks, self.owner)])
+        removed = [block for block, owner in enumerate(self.owner) if owner == sprite_fixes.REMOVED]
+        picture = QImage(self.box.size(), QImage.Format.Format_ARGB32)
+        picture.fill(BACKGROUND)
+        painter = QPainter(picture)
+        if removed:
+            painter.setOpacity(0.3)
+            painter.drawImage(0, 0, self._picture(removed))
+            painter.setOpacity(1)
+        painter.drawImage(0, 0, self._picture([block for block in range(len(self.blocks)) if block not in removed]))
+        painter.end()
+        self.canvas.show_picture(picture, [
+            (tiles_rect(tiles), QColor(REMOVED_COLOR if owner == sprite_fixes.REMOVED else CHARACTER_COLORS[owner]), 2)
+            for tiles, owner in zip(self.blocks, self.owner)])
         for character, label in enumerate(self.previews):
             blocks = [block for block, owner in enumerate(self.owner) if owner == character]
             label.setVisible(bool(blocks))
@@ -522,7 +558,10 @@ class JoinDialog(FixDialog):
 
 def fix_text(fix: dict) -> str:
     if fix["type"] == sprite_fixes.SPLIT:
-        return tr("Merged together: divided into {n} characters").format(n=len(set(fix["pieces"])))
+        characters = len(set(fix["pieces"]) - {sprite_fixes.REMOVED})
+        if characters == 1:
+            return tr("Extra piece: removed")
+        return tr("Merged together: divided into {n} characters").format(n=characters)
     if fix["type"] == sprite_fixes.JOIN:
         return tr("Missing parts: one piece added")
     return tr("Discarded")

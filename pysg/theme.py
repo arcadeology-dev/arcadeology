@@ -127,6 +127,7 @@ QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 4px; color
 QPushButton {{ background: {c.panel}; border: 1px solid {c.line}; border-radius: 8px; padding: 6px 14px; }}
 QPushButton:hover {{ border-color: {c.link}; }}
 QPushButton:pressed {{ background: {c.alternate}; }}
+QPushButton:checked {{ background: {c.alternate}; border: 2px solid {c.accent}; padding: 5px 13px; font-weight: 600; }}
 QPushButton:disabled {{ color: {c.muted}; background: {c.window}; border-color: {c.alternate}; }}
 QPushButton[primary="true"] {{ background: {c.primary}; color: {c.primary_text}; border-color: {c.primary};
     font-weight: 600; }}
