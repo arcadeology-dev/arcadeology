@@ -586,6 +586,19 @@ def published_sheet_sessions(graphics: str, output: Path) -> list[str]:
     return names
 
 
+def is_stretch(name: str) -> bool:
+    """A short dense piece of another session, captured for the animations: no backgrounds, few sprites."""
+    return "_stretch_" in name
+
+
+def default_sheet_sessions(names: list[str], published: list[str]) -> list[str]:
+    """Sessions ticked when a game is opened, from `names` (newest first): the ones its sheets were generated from,
+    otherwise the newest one; stretches only when there is nothing else."""
+    whole = [name for name in names if not is_stretch(name)]
+    sources = [name for name in whole if name in published]
+    return sources or whole[:1] or names[:1]
+
+
 def pysg_command(arguments: list[str]) -> list[str]:
     """Command line running pysg in a child process with the app's interpreter (pythonw.exe when started from
     Arcadeology.cmd: no console window)."""
@@ -1831,6 +1844,17 @@ class MainWindow(QMainWindow):
         for column in range(len(SESSION_COLUMNS) - 1):
             self.sessions.resizeColumnToContents(column)
 
+    def _published_sessions(self) -> list[str]:
+        """Sessions the sheets of the selected game were generated from."""
+        profile = self._effective_profile(self.selected_game)
+        if not profile or not profile.get("graphics"):
+            return []
+        try:
+            output = self._output_directory() / self.selected_game / "sprites"
+        except (OSError, ValueError):
+            return []
+        return published_sheet_sessions(profile["graphics"], output)
+
     def _fill_sessions(self, select_name: str | None) -> None:
         self.sessions.clear()
         self.sessions.setColumnHidden(ANIMATIONS_COLUMN,
@@ -1851,16 +1875,18 @@ class MainWindow(QMainWindow):
                 if isinstance(manifest, dict) and manifest.get("setname") == self.selected_game:
                     found.append((manifest_path.stat().st_mtime, path, manifest))
         found.sort(reverse=True)
+        names = [path.name for _, path, _ in found]
+        if select_name in names and not is_stretch(select_name):
+            ticked = {select_name}
+        else:
+            ticked = set(default_sheet_sessions(names, self._published_sessions()))
         for modified, path, manifest in found:
             item = SessionItem()
             item.setData(0, Qt.ItemDataRole.UserRole, str(path))
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(
                 0,
-                Qt.CheckState.Checked
-                if (select_name and path.name == select_name)
-                or (not select_name and not self.sessions.topLevelItemCount())
-                else Qt.CheckState.Unchecked,
+                Qt.CheckState.Checked if path.name in ticked else Qt.CheckState.Unchecked,
             )
             item.setText(0, path.name)
             item.setText(1, datetime.fromtimestamp(modified).strftime("%Y-%m-%d %H:%M"))
@@ -2950,6 +2976,12 @@ class MainWindow(QMainWindow):
         other_sources = [name for name in published_sheet_sessions(profile["graphics"], output)
                          if name not in selected_names]
         warnings = []
+        if all(is_stretch(path.name) for path in sessions):
+            warnings.append(
+                tr("Only stretches captured for the animations are selected: the sheets will hold only the graphics "
+                   "of those moments (on CPS-1 and CPS-2 without the backgrounds). For complete sheets select the whole "
+                   "sessions (demo, game, automatic tour).")
+            )
         if may_overwrite:
             warnings.append(
                 tr("These sessions already have results or an earlier / incomplete state:") + "\n"

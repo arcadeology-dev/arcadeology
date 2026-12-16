@@ -50,6 +50,16 @@ class TourHelperTests(unittest.TestCase):
             self.assertEqual(app.published_sheet_sessions("neogeo", output), ["mslug_tour_old", "mslug_play_old"])
             self.assertEqual(app.published_sheet_sessions("cps2", output), [])
 
+    def test_sessions_ticked_when_a_game_is_opened(self):
+        names = ["g_tour_a_stretch_1-9", "g_tour_b", "g_tour_a", "g_capture_c"]
+        pick = app.default_sheet_sessions
+        self.assertEqual(pick(names, []), ["g_tour_b"])                                  # newest whole session
+        self.assertEqual(pick(names, ["g_tour_a", "g_capture_c"]), ["g_tour_a", "g_capture_c"])
+        self.assertEqual(pick(names, ["g_tour_a_stretch_1-9"]), ["g_tour_b"])
+        self.assertEqual(pick(names, ["deleted"]), ["g_tour_b"])
+        self.assertEqual(pick(names[:1], []), names[:1])
+        self.assertEqual(pick([], []), [])
+
     def test_tour_environment_requires_a_level_address(self):
         with self.assertRaises(ValueError):
             app.tour_environment({"setname": "x"}, None, base={})
@@ -322,6 +332,33 @@ class MainWindowLayoutTests(unittest.TestCase):
             window.delete_selected_sessions()
         self.assertFalse(tour.exists())
         self.assertEqual(window.sessions.topLevelItemCount(), 1)
+
+    def test_sources_of_the_sheets_are_ticked_and_stretches_warn(self):
+        for name in ("gigawing_tour_a", "gigawing_tour_b", "gigawing_capture_c", "gigawing_tour_a_stretch_5-9"):
+            self._session(name, 10)
+        window = self._window()
+        output = Path(window._output_directory()) / "gigawing" / "sprites"
+        output.mkdir(parents=True)
+        (output / "cps2_report.json").write_text(json.dumps(
+            {"sessions": [{"session": "gigawing_tour_a"}, {"session": "gigawing_tour_b"}]}), encoding="utf-8")
+        self._select(window, "gigawing")
+
+        def ticked():
+            return sorted(path.name for path in window._checked_sessions())
+
+        self.assertEqual(ticked(), ["gigawing_tour_a", "gigawing_tour_b"])
+        window._populate_sessions(select_name="gigawing_tour_a_stretch_5-9")             # a stretch just captured
+        self.assertEqual(ticked(), ["gigawing_tour_a", "gigawing_tour_b"])
+        window._populate_sessions(select_name="gigawing_capture_c")
+        self.assertEqual(ticked(), ["gigawing_capture_c"])
+        for item in window._session_items():
+            item.setCheckState(0, Qt.CheckState.Checked if "_stretch_" in item.text(0) else Qt.CheckState.Unchecked)
+        self.assertEqual(ticked(), ["gigawing_tour_a_stretch_5-9"])
+        with patch("pysg.app.QMessageBox.question", return_value=QMessageBox.StandardButton.No) as question, \
+                patch.object(window, "_start_job") as start:
+            window.extract_graphics()
+        self.assertIn("senza i fondali", question.call_args.args[2])
+        start.assert_not_called()
 
     def test_highlighted_and_ticked_sessions_are_the_same(self):
         for name in ("a", "b", "c"):
