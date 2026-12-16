@@ -214,6 +214,13 @@ class SpriteFixer:
             actions = {mirrored(pose): None, tuple(sorted(pose)): None}
         return number, fix["type"], len(pose), actions
 
+    def take_discards(self) -> dict[Pose, int]:
+        """pose -> number of the corrections that discard it, no longer applied by `apply` (for the families where an
+        object first takes in the partial copies of itself)."""
+        discards = {pose: number for number, kind, _, actions in self.rules if kind == DISCARD for pose in actions}
+        self.rules = [rule for rule in self.rules if rule[1] != DISCARD]
+        return discards
+
     def _objects(self, groups: list) -> list:
         return [_Object(group, self.nonempty) for group in groups]
 
@@ -265,6 +272,7 @@ class IndexBuilder:
     OCCURRENCES = 4         # frames kept for each object...
     FRAME_GAP = 60          # ...at least this far from each other
     FAMILY = "cps"          # how the colours and the graphics are to be read (see sprite_fix_view)
+    TILE = TILE
 
     def __init__(self, sessions: list, nonempty):
         self.names = [session.path.name for session in sessions]
@@ -292,8 +300,8 @@ class IndexBuilder:
 
             number = self._number(pattern, blocks)
             record["objects"].append([number, left, top, color])
-            whole = (left >= 0 and top >= 0 and max(tile[1] for tile in tiles) + TILE <= self.width
-                     and max(tile[2] for tile in tiles) + TILE <= self.height)
+            whole = (left >= 0 and top >= 0 and max(tile[1] for tile in tiles) + self.TILE <= self.width
+                     and max(tile[2] for tile in tiles) + self.TILE <= self.height)
             self._see(self.seen[number], record, whole)
 
     def _number(self, pattern: tuple, blocks) -> int:
@@ -317,6 +325,10 @@ class IndexBuilder:
             if cut is not None:
                 seen[cut] = (record, whole)
 
+    def extra(self) -> dict:
+        """What else the family needs in the index."""
+        return {}
+
     def save(self, path: Path, fixes: list[dict]) -> None:
         shown = {cell[4] for sheet in self.files.values() for cell in sheet["cells"]}
         frames, places = [], {}
@@ -329,9 +341,9 @@ class IndexBuilder:
                 seen.setdefault(str(number), []).append(places[id(record)])
         drawn = shown.union(item[0] for record in frames for item in record["objects"])
         blocks = [found if number in drawn else [] for number, found in enumerate(self.blocks)]
-        data = {"version": VERSION, "family": self.FAMILY, "setname": self.setname, "fixes": fixes_digest(fixes), "sessions": self.names,
-                "screen": [self.width, self.height], "sheets": self.files, "objects": blocks, "seen": seen,
-                "frames": frames}
+        data = {"version": VERSION, "family": self.FAMILY, "tile": self.TILE, "setname": self.setname,
+                "fixes": fixes_digest(fixes), "sessions": self.names, "screen": [self.width, self.height],
+                "sheets": self.files, "objects": blocks, "seen": seen, "frames": frames, **self.extra()}
         with gzip.open(path, "wt", encoding="utf-8", compresslevel=6) as file:
             file.write(json.dumps(data, separators=(",", ":")))     # ten times faster than json.dump
 
@@ -341,6 +353,9 @@ class SheetIndex:
 
     def __init__(self, data: dict):
         self.setname: str = data["setname"]
+        self.family: str = data.get("family", "cps")
+        self.tile = int(data.get("tile", TILE))         # side of the tiles of the poses, in pixels
+        self.graphics: dict = data.get("graphics", {})  # tile -> its graphics, where no ROM holds them
         self.color_mask = 0xFF if data.get("family") == "neogeo" else 0x1F
         self.fixes: str = data["fixes"]          # fixes_digest of the corrections applied
         self.sessions: list[str] = data["sessions"]

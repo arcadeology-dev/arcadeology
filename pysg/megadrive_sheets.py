@@ -35,6 +35,8 @@ class PatternRecord:
     frames: int = 0
     colours: Counter = field(default_factory=Counter)
     colour_rgb: dict = field(default_factory=dict)
+    pattern: tuple | None = None          # megadrive_fixes.group_pattern and group_pose of the first object seen
+    pose: tuple | None = None
 
     def observe(self, cram_rgb: np.ndarray, lines: tuple, line_bytes: list | None = None) -> None:
         """Count one frame with these colours; `line_bytes` (the 4 lines' colours as bytes, computed once per
@@ -283,11 +285,15 @@ class LevelCollection:
     objects: dict = field(default_factory=dict)          # pens key -> PatternRecord
     planes: dict = field(default_factory=dict)           # plane -> {pens key -> PatternRecord}
     frames: int = 0
+    discarded: set = field(default_factory=set)          # keys of the objects left out of the sheets
 
 
 def collect(sessions: list, sample_every: int = 1, levels_by_session: list | None = None,
-            grouping: str = GROUPING_VRAM_BLOCK) -> dict:
-    """Scan the saved frames of the sessions; returns {level: LevelCollection}."""
+            grouping: str = GROUPING_VRAM_BLOCK, codes=None, fixer=None, index_builder=None,
+            planes: bool = True) -> dict:
+    """Scan the saved frames of the sessions; returns {level: LevelCollection}. `codes`, `fixer`, `index_builder`
+    (megadrive_fixes): the corrections of the sprites and what their windows need; `planes` False: sprites only."""
+    from . import megadrive_fixes as fixes
     from .progress import ProgressReporter
 
     plans = []
@@ -316,7 +322,20 @@ def collect(sessions: list, sample_every: int = 1, levels_by_session: list | Non
             line_bytes = [rgb[line * 16:line * 16 + 16].tobytes() for line in range(4)]
             vram = np.asarray(frame.vram, dtype=np.uint16)
             images: dict = {}
-            for group in group_sprites(visible_sprites(frame), tiles, images, grouping, frames.owners(index)):
+            sprites = visible_sprites(frame)
+            groups = group_sprites(sprites, tiles, images, grouping, frames.owners(index))
+            patterns = None
+            if codes is not None:
+                places = {sprite.index: place for place, sprite in enumerate(sprites)}
+                entries = [codes.entries(group, places, vram) for group in groups]
+                if fixer is not None:
+                    entries = fixer.apply(entries)
+                groups = [fixes.entry_sprites(group) for group in entries]
+                patterns = [fixes.group_pattern(group) for group in entries]
+                if index_builder is not None:
+                    index_builder.add_frame(order, index, index,
+                                            [(pattern, group, 0) for pattern, group in zip(patterns, entries)])
+            for number, group in enumerate(groups):
                 pens = group_pens(group, tiles, images)
                 if not pens.size:
                     continue
@@ -324,8 +343,10 @@ def collect(sessions: list, sample_every: int = 1, levels_by_session: list | Non
                 record = collection.objects.get(key)
                 if record is None:
                     record = collection.objects[key] = PatternRecord(pens.copy(), (order, index))
+                    if patterns is not None:
+                        record.pattern, record.pose = patterns[number], fixes.group_pose(entries[number])
                 record.observe(rgb, palette_lines(pens), line_bytes)
-            for plane, _label in PLANES:
+            for plane, _label in PLANES if planes else ():
                 records = collection.planes.setdefault(plane, {})
                 cache = tile_cache.setdefault((level, plane), {})
                 for entry in plane_entries(frame, plane).tolist():
@@ -414,11 +435,13 @@ def drop_contained(records: dict) -> int:
 
 # ------------------------------------------------------------------------------------------------- sheets
 def objects_sheets(collection: LevelCollection, title: str, scale: int, legend_extra: list[str],
-                   grouping: str = GROUPING_VRAM_BLOCK) -> list:
-    """[(file name, Sheet)]: one sheet per size class (sheet_sprites_small/medium/large.png)."""
+                   grouping: str = GROUPING_VRAM_BLOCK, numbers: dict | None = None) -> list:
+    """[(file name, Sheet)]: one sheet per size class (sheet_sprites_small/medium/large.png). `numbers`: pattern ->
+    object of the sheet index."""
     from .layout import Cell, Panel, Sheet
 
-    records = sorted(collection.objects.values(), key=lambda record: record.first_seen)
+    records = sorted((record for key, record in collection.objects.items() if key not in collection.discarded),
+                     key=lambda record: record.first_seen)
     classes: dict = {name: [] for _, name, _ in SIZE_CLASSES}
     for record in records:
         side = max(record.pens.shape)
@@ -431,7 +454,7 @@ def objects_sheets(collection: LevelCollection, title: str, scale: int, legend_e
         group = classes[name]
         if not group:
             continue
-        cells = [Cell(record.image()) for record in group]
+        cells = [Cell(record.image(), ref=numbers[record.pattern] if numbers else None) for record in group]
         widest = max(record.pens.shape[1] for record in group)
         cols = max(1, min(cols, MAX_ROW_WIDTH // widest))
         rows = (len(cells) + cols - 1) // cols

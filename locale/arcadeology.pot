@@ -17,8 +17,8 @@ msgid "--sample-every must be greater than zero"
 msgstr ""
 
 #: pysg/__main__.py:1681
-#: pysg/__main__.py:2372
-#: pysg/__main__.py:2545
+#: pysg/__main__.py:2393
+#: pysg/__main__.py:2579
 #, python-brace-format
 msgid "invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)"
 msgstr ""
@@ -48,7 +48,8 @@ msgid "{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} 
 msgstr ""
 
 #: pysg/__main__.py:2301
-#: pysg/__main__.py:2468
+#: pysg/__main__.py:2501
+#: pysg/__main__.py:2660
 #, python-brace-format
 msgid "sprite corrections: {used} of {total} found in these sessions"
 msgstr ""
@@ -63,229 +64,229 @@ msgstr ""
 msgid "grouped and variant sheets copied to {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2362
+#: pysg/__main__.py:2383
 #: pysg/animation_studio.py:112
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2367
-#: pysg/__main__.py:2540
+#: pysg/__main__.py:2388
+#: pysg/__main__.py:2574
 #, python-brace-format
 msgid "Sessions of different games: {names}"
 msgstr ""
 
-#: pysg/__main__.py:2377
-#: pysg/__main__.py:2549
+#: pysg/__main__.py:2398
+#: pysg/__main__.py:2583
 #, python-brace-format
 msgid "No session contains the read {read!r}"
 msgstr ""
 
-#: pysg/__main__.py:2400
+#: pysg/__main__.py:2422
 #, python-brace-format
 msgid "Neo Geo: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2414
-#: pysg/__main__.py:2562
+#: pysg/__main__.py:2440
+#: pysg/__main__.py:2607
 msgid "Sheets: levels"
 msgstr ""
 
-#: pysg/__main__.py:2446
+#: pysg/__main__.py:2478
 #, python-brace-format
 msgid "{session}: Neo Geo scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2464
+#: pysg/__main__.py:2497
 #, python-brace-format
 msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2484
+#: pysg/__main__.py:2517
 #, python-brace-format
 msgid "Compressing {name}: files"
 msgstr ""
 
-#: pysg/__main__.py:2491
+#: pysg/__main__.py:2524
 #, python-brace-format
 msgid "{name}: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2494
+#: pysg/__main__.py:2527
 #, python-brace-format
 msgid "{name}: already compressed"
 msgstr ""
 
-#: pysg/__main__.py:2496
+#: pysg/__main__.py:2529
 #, python-brace-format
 msgid "Total: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2535
+#: pysg/__main__.py:2569
 #: pysg/animation_studio.py:86
 #, python-brace-format
 msgid "{session}: Mega Drive data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2555
+#: pysg/__main__.py:2598
 #, python-brace-format
 msgid "Mega Drive: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2583
+#: pysg/__main__.py:2633
 #, python-brace-format
 msgid "{session}: Mega Drive scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2604
+#: pysg/__main__.py:2657
 #, python-brace-format
 msgid "Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2615
+#: pysg/__main__.py:2671
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)"
 msgstr ""
 
-#: pysg/__main__.py:2630
+#: pysg/__main__.py:2686
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without the captured state)"
 msgstr ""
 
-#: pysg/__main__.py:2650
+#: pysg/__main__.py:2706
 #, python-brace-format
 msgid "{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2654
+#: pysg/__main__.py:2710
 #, python-brace-format
 msgid "Duration: {seconds:.0f} s"
 msgstr ""
 
-#: pysg/__main__.py:2664
+#: pysg/__main__.py:2720
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
 msgstr ""
 
-#: pysg/__main__.py:2690
+#: pysg/__main__.py:2746
 #: pysg/app.py:2553
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2696
+#: pysg/__main__.py:2752
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr ""
 
-#: pysg/__main__.py:2706
+#: pysg/__main__.py:2762
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr ""
 
-#: pysg/__main__.py:2719
+#: pysg/__main__.py:2775
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr ""
 
-#: pysg/__main__.py:2720
+#: pysg/__main__.py:2776
 msgid "MAME probes"
 msgstr ""
 
-#: pysg/__main__.py:2733
+#: pysg/__main__.py:2789
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr ""
 
-#: pysg/__main__.py:2736
+#: pysg/__main__.py:2792
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr ""
 
-#: pysg/__main__.py:2748
-#: pysg/__main__.py:2768
-#: pysg/__main__.py:2788
+#: pysg/__main__.py:2804
+#: pysg/__main__.py:2824
+#: pysg/__main__.py:2844
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr ""
 
-#: pysg/__main__.py:2751
-#: pysg/__main__.py:2771
-#: pysg/__main__.py:2791
+#: pysg/__main__.py:2807
+#: pysg/__main__.py:2827
+#: pysg/__main__.py:2847
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr ""
 
-#: pysg/__main__.py:2755
+#: pysg/__main__.py:2811
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr ""
 
-#: pysg/__main__.py:2774
+#: pysg/__main__.py:2830
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2794
+#: pysg/__main__.py:2850
 #, python-brace-format
 msgid "{setname}: CPS-1 QSound audio configured (stop {stop}); {tracks} tracks from the M1 list"
 msgstr ""
 
-#: pysg/__main__.py:2797
+#: pysg/__main__.py:2853
 #, python-brace-format
 msgid "{setname}: CPS-1 audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2810
+#: pysg/__main__.py:2866
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr ""
 
-#: pysg/__main__.py:2818
+#: pysg/__main__.py:2874
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr ""
 
-#: pysg/__main__.py:2820
+#: pysg/__main__.py:2876
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2821
+#: pysg/__main__.py:2877
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2831
+#: pysg/__main__.py:2887
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2832
+#: pysg/__main__.py:2888
 #, python-brace-format
 msgid "included: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2834
+#: pysg/__main__.py:2890
 #, python-brace-format
 msgid "left out: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2839
+#: pysg/__main__.py:2895
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr ""
 
-#: pysg/__main__.py:2841
+#: pysg/__main__.py:2897
 msgid "check: valid and shareable profile"
 msgstr ""
 
-#: pysg/__main__.py:2849
+#: pysg/__main__.py:2905
 msgid "no scanned effect to group"
 msgstr ""
 
 #: pysg/__main__.py:944
 #: pysg/boards/capcom_cps1.py:400
-#: pysg/boards/sega_megadrive.py:353
+#: pysg/boards/sega_megadrive.py:357
 #: pysg/boards/snk_neogeo.py:366
 #, python-brace-format
 msgid "Validation {session}: screenshots"
@@ -1703,7 +1704,7 @@ msgstr ""
 
 #: pysg/app.py:2948
 #: pysg/results_view.py:813
-#: pysg/sprite_fix_view.py:609
+#: pysg/sprite_fix_view.py:642
 msgid "Sprite corrections"
 msgstr ""
 
@@ -2161,12 +2162,12 @@ msgid "{session}: the screen is flipped in {count} samples (Flip Screen DIP swit
 msgstr ""
 
 #: pysg/boards/capcom_cps1.py:840
-#: pysg/megadrive_sheets.py:140
+#: pysg/megadrive_sheets.py:142
 #, python-brace-format
 msgid "Unknown object grouping {value!r} in the profile of {setname}: use {choices}"
 msgstr ""
 
-#: pysg/boards/sega_megadrive.py:313
+#: pysg/boards/sega_megadrive.py:317
 #, python-brace-format
 msgid "The session {session} lacks the Mega Drive data: {items}"
 msgstr ""
@@ -2454,20 +2455,20 @@ msgstr ""
 msgid "{setname}: no profile in {folder}"
 msgstr ""
 
-#: pysg/megadrive_sheets.py:299
-#: pysg/neogeo_sheets.py:567
+#: pysg/megadrive_sheets.py:305
+#: pysg/neogeo_sheets.py:570
 msgid "Sprite analysis: frames"
 msgstr ""
 
-#: pysg/neogeo_sheets.py:509
+#: pysg/neogeo_sheets.py:512
 msgid "Sprites: frames"
 msgstr ""
 
-#: pysg/neogeo_sheets.py:554
+#: pysg/neogeo_sheets.py:557
 msgid "Background layers: frames"
 msgstr ""
 
-#: pysg/neogeo_sheets.py:565
+#: pysg/neogeo_sheets.py:568
 #, python-brace-format
 msgid "{session}: {count} stable background layers"
 msgstr ""
@@ -2670,7 +2671,7 @@ msgid "{n} sprites selected: right click for what you can do, Delete to discard 
 msgstr ""
 
 #: pysg/results_view.py:929
-msgid "Corrections work on CPS-1, CPS-2 and Neo Geo sheets: if this is one, generate it again"
+msgid "Corrections work on CPS-1, CPS-2, Neo Geo and Mega Drive sheets: if this is one, generate it again"
 msgstr ""
 
 #: pysg/results_view.py:934
@@ -2694,7 +2695,7 @@ msgid "Missing parts…"
 msgstr ""
 
 #: pysg/results_view.py:954
-#: pysg/sprite_fix_view.py:477
+#: pysg/sprite_fix_view.py:510
 msgid "Discard from the sheets"
 msgstr ""
 
@@ -2868,102 +2869,102 @@ msgstr ""
 msgid "effects: {scanned} codes scanned, {sounding} make a sound, {unique} unique; {groups}"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:282
+#: pysg/sprite_fix_view.py:314
 msgid "Extra piece"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:282
+#: pysg/sprite_fix_view.py:314
 msgid "Merged together"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:297
+#: pysg/sprite_fix_view.py:329
 msgid "Click (or drag over) the blocks that do not belong to the sprite: they are left out of it. Where the game draws the removed piece alone, it keeps its own place in the sheets."
 msgstr ""
 
-#: pysg/sprite_fix_view.py:299
+#: pysg/sprite_fix_view.py:331
 msgid "Choose a character, then click (or drag over) the blocks that belong to it. The bar below divides the blocks in the order the game draws them: the chosen character takes them from that point on. A character is usually drawn all at once, so this is often enough."
 msgstr ""
 
-#: pysg/sprite_fix_view.py:308
+#: pysg/sprite_fix_view.py:340
 #, python-brace-format
 msgid "Character {n}"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:316
+#: pysg/sprite_fix_view.py:348
 msgid "To remove"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:317
+#: pysg/sprite_fix_view.py:349
 msgid "Blocks that belong to none of them: they are left out of the sprite"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:324
+#: pysg/sprite_fix_view.py:356
 msgid "Keep"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:349
+#: pysg/sprite_fix_view.py:381
 msgid "Division in drawing order"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:447
+#: pysg/sprite_fix_view.py:480
 msgid "Missing parts"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:454
+#: pysg/sprite_fix_view.py:487
 msgid "The sprite is framed in orange in a moment of the capture. Click the pieces that belong to it: they are joined to it wherever they appear in the same position. A piece that the game never drew in the captures (for example off the screen) cannot be recovered."
 msgstr ""
 
-#: pysg/sprite_fix_view.py:466
+#: pysg/sprite_fix_view.py:499
 msgid "Result:"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:472
+#: pysg/sprite_fix_view.py:505
 msgid "In every captured moment this sprite crosses the edge of the screen (white line): the game did not draw the rest. If no piece completes it, discard it from the sheets."
 msgstr ""
 
-#: pysg/sprite_fix_view.py:482
+#: pysg/sprite_fix_view.py:515
 msgid "Previous moment"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:484
+#: pysg/sprite_fix_view.py:517
 msgid "Next moment"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:529
+#: pysg/sprite_fix_view.py:562
 #, python-brace-format
 msgid "{n} of {total} · frame {frame}"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:595
+#: pysg/sprite_fix_view.py:628
 msgid "Extra piece: removed"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:596
+#: pysg/sprite_fix_view.py:629
 #, python-brace-format
 msgid "Merged together: divided into {n} characters"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:598
+#: pysg/sprite_fix_view.py:631
 msgid "Missing parts: one piece added"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:599
+#: pysg/sprite_fix_view.py:632
 msgid "Discarded"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:615
+#: pysg/sprite_fix_view.py:648
 msgid "They are applied every time the sheets of this game are generated, in this order. Removing one can make useless the later ones that start from its result."
 msgstr ""
 
-#: pysg/sprite_fix_view.py:624
+#: pysg/sprite_fix_view.py:657
 msgid "Remove"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:627
+#: pysg/sprite_fix_view.py:660
 msgid "Show in the sheet"
 msgstr ""
 
-#: pysg/sprite_fix_view.py:628
+#: pysg/sprite_fix_view.py:661
 msgid "Goes to the corrected sprite (it may have moved: the sheet follows the ROM order)"
 msgstr ""
 

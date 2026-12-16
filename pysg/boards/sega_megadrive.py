@@ -42,10 +42,14 @@ PLANE_SIZES = {0: 32, 1: 64, 2: 32, 3: 128}     # register 16 field -> cells (2 
 
 def decode_tiles(vram: np.ndarray) -> np.ndarray:
     """(2048, 8, 8) pens of the VRAM tiles: 8 rows of 2 words, 4 pixels per word, high nibble on the left."""
-    words = np.asarray(vram, dtype=np.uint16).reshape(TILE_COUNT, 16)
+    return tile_pixels(np.asarray(vram, dtype=np.uint16).reshape(TILE_COUNT, 16))
+
+
+def tile_pixels(words: np.ndarray) -> np.ndarray:
+    """(n, 8, 8) pens of tiles given as (n, 16) words."""
     shifts = np.array([12, 8, 4, 0], np.uint16)
-    pixels = (words[:, :, None] >> shifts) & 0x0F                     # (2048, 16, 4)
-    return pixels.reshape(TILE_COUNT, 8, 8).astype(np.uint8)
+    pixels = (words[:, :, None] >> shifts) & 0x0F                     # (n, 16, 4)
+    return pixels.reshape(len(words), 8, 8).astype(np.uint8)
 
 
 def cram_rgb(cram: np.ndarray) -> np.ndarray:

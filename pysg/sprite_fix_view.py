@@ -25,9 +25,11 @@ from PySide6.QtWidgets import (
 
 from . import sprite_fixes
 from .boards import capcom_cps2 as cps2
+from .boards import sega_megadrive as md
 from .boards import snk_neogeo as ng
 from .i18n import tr
 from .layout import gray_pens
+from .megadrive_fixes import index_graphics
 from .session import Session
 
 CHARACTER_COLORS = ("#ff5a1f", "#2ec4b6", "#ffd23f", "#9b5de5")
@@ -45,10 +47,15 @@ class SpriteArt:
     """Draws objects of the index with the graphics and palettes of a captured session (CPS-1 and CPS-2)."""
 
     TRANSPARENT = cps2.TRANSPARENT
+    TILE = TILE
 
     def __init__(self, session: Session):
         self.session = session
         self.tiles = cps2.decode(session.region(cps2.GFX_REGION), cps2.SPRITE_LAYOUT)
+
+    def tile(self, code: int) -> np.ndarray:
+        """The pixels of a tile."""
+        return self.tiles[code % len(self.tiles)]
 
     def pens(self, palette: int | None, color: int) -> np.ndarray:
         """The 16 colours of a colour group."""
@@ -62,12 +69,12 @@ class SpriteArt:
         """`tiles`: (code, x, y, flips), the first on top; `colors`: colour group of each; palette None = grey."""
         image = np.zeros((height, width), dtype=np.uint32) if out is None else out
         for (code, x, y, flips), color in zip(reversed(tiles), reversed(colors)):
-            pixels = self.tiles[code % len(self.tiles)]
+            pixels = self.tile(code)
             if flips & 1:
                 pixels = pixels[:, ::-1]
             if flips & 2:
                 pixels = pixels[::-1]
-            x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + TILE, width), min(y + TILE, height)
+            x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + self.TILE, width), min(y + self.TILE, height)
             if x0 >= x1 or y0 >= y1:
                 continue
             part = pixels[y0 - y:y1 - y, x0 - x:x1 - x]
@@ -99,15 +106,39 @@ class NeoGeoArt(SpriteArt):
         return self.cache[1][color]
 
 
-def session_art(session: Session) -> SpriteArt:
+class MegaDriveArt(SpriteArt):
+    """The same for the Mega Drive: the tiles are in the index, a palette is a frame, a colour group a palette line."""
+
+    TRANSPARENT = 0
+    TILE = 8
+    MISSING = np.zeros((8, 8), dtype=np.uint8)
+
+    def __init__(self, session: Session, graphics: dict):
+        self.session = session
+        self.tiles = index_graphics(graphics)
+        self.frames = md.MegaDriveSessionFrames(session)
+
+    def tile(self, code: int) -> np.ndarray:
+        return self.tiles.get(code, self.MISSING)
+
+    def pens(self, palette: int | None, color: int) -> np.ndarray:
+        if palette is None or not self.frames.has(palette):
+            return gray_pens(16)
+        rgb = md.cram_rgb(self.frames.frame(palette).cram)[color * 16:color * 16 + 16].astype(np.uint32)
+        return rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2]
+
+
+def session_art(session: Session, index: sprite_fixes.SheetIndex | None = None) -> SpriteArt:
+    if index is not None and index.family == "megadrive":
+        return MegaDriveArt(session, index.graphics)
     return NeoGeoArt(session) if session.has_item(ng.ITEM_VIDEORAM) else SpriteArt(session)
 
 
 class SessionArt:
     """SpriteArt of the sessions of an index (the last one used is kept); None for a session that is gone."""
 
-    def __init__(self, sessions_dir: Path | None):
-        self.sessions_dir = sessions_dir
+    def __init__(self, sessions_dir: Path | None, index: sprite_fixes.SheetIndex | None = None):
+        self.sessions_dir, self.index = sessions_dir, index
         self._name: str | None = None
         self._art: SpriteArt | None = None
 
@@ -119,7 +150,7 @@ class SessionArt:
             self._name, self._art = name, None
             if self.exists(name):
                 try:
-                    self._art = session_art(Session.load(Path(self.sessions_dir) / name))
+                    self._art = session_art(Session.load(Path(self.sessions_dir) / name), self.index)
                 except (OSError, KeyError, TypeError, ValueError):
                     pass
         return self._art
@@ -130,6 +161,7 @@ class Scene:
 
     def __init__(self, index: sprite_fixes.SheetIndex, record: dict):
         self.record = record
+        self.tile = index.tile
         self.palette = record["palette"]
         self.numbers = [item[0] for item in record["objects"]]
         self.tiles, self.colors = [], []
@@ -138,12 +170,12 @@ class Scene:
             self.colors.append([(color + block[0]) & index.color_mask for block in index.objects[number] for _ in block[1:]])
 
     def box(self, item: int) -> QRect:
-        return tiles_rect(self.tiles[item])
+        return tiles_rect(self.tiles[item], self.tile)
 
 
-def tiles_rect(tiles) -> QRect:
+def tiles_rect(tiles, side: int = TILE) -> QRect:
     left, top = min(tile[1] for tile in tiles), min(tile[2] for tile in tiles)
-    return QRect(left, top, max(tile[1] for tile in tiles) - left + TILE, max(tile[2] for tile in tiles) - top + TILE)
+    return QRect(left, top, max(tile[1] for tile in tiles) - left + side, max(tile[2] for tile in tiles) - top + side)
 
 
 class Canvas(QWidget):
@@ -189,11 +221,11 @@ class Canvas(QWidget):
 
 
 def _opaque(art: SpriteArt, tiles, x: int, y: int) -> bool:
+    side = art.TILE
     for code, left, top, flips in tiles:
-        if left <= x < left + TILE and top <= y < top + TILE:
+        if left <= x < left + side and top <= y < top + side:
             column, row = x - left, y - top
-            pixel = art.tiles[code % len(art.tiles)][TILE - 1 - row if flips & 2 else row,
-                                                     TILE - 1 - column if flips & 1 else column]
+            pixel = art.tile(code)[side - 1 - row if flips & 2 else row, side - 1 - column if flips & 1 else column]
             if pixel != art.TRANSPARENT:
                 return True
     return False
@@ -205,7 +237,7 @@ def pick(art: SpriteArt, pieces: list, x: int, y: int) -> int | None:
         if _opaque(art, tiles, x, y):
             return number
     for number, tiles in enumerate(pieces):
-        if any(left <= x < left + TILE and top <= y < top + TILE for _, left, top, _ in tiles):
+        if any(left <= x < left + art.TILE and top <= y < top + art.TILE for _, left, top, _ in tiles):
             return number
     return None
 
@@ -287,7 +319,7 @@ class SplitDialog(FixDialog):
         self.blocks = [[tuple(tile) for tile in block[1:]] for block in index.objects[number]]
         self.colors = [(color + block[0]) & index.color_mask for block in index.objects[number]]
         self.pose = index.pose(number)
-        self.box = tiles_rect(self.pose)
+        self.box = tiles_rect(self.pose, art.TILE)
         self.owner = [0] * len(self.blocks)
         # character 2, 3, 4 -> its first block in drawing order
         self.cuts = {} if remove else self.suggested_cuts()
@@ -362,7 +394,8 @@ class SplitDialog(FixDialog):
         cuts = dict.fromkeys(range(1, len(CHARACTER_COLORS)), len(self.blocks))
         character, codes = 0, set()
         for block, tiles in enumerate(self.blocks):
-            new = {tile[0] for tile in tiles}
+            # 8x8 tiles repeat inside one character: there only a whole block drawn twice tells
+            new = {tile[0] for tile in tiles} if self.art.TILE == TILE else {tuple(tile[0] for tile in tiles)}
             if codes & new:
                 if character + 1 == len(CHARACTER_COLORS):
                     break
@@ -413,7 +446,7 @@ class SplitDialog(FixDialog):
         painter.drawImage(0, 0, self._picture([block for block in range(len(self.blocks)) if block not in removed]))
         painter.end()
         self.canvas.show_picture(picture, [
-            (tiles_rect(tiles), QColor(REMOVED_COLOR if owner == sprite_fixes.REMOVED else CHARACTER_COLORS[owner]), 2)
+            (tiles_rect(tiles, self.art.TILE), QColor(REMOVED_COLOR if owner == sprite_fixes.REMOVED else CHARACTER_COLORS[owner]), 2)
             for tiles, owner in zip(self.blocks, self.owner)])
         for character, label in enumerate(self.previews):
             blocks = [block for block, owner in enumerate(self.owner) if owner == character]
@@ -575,7 +608,7 @@ class JoinDialog(FixDialog):
 
         items = sorted([self.target, *self.chosen])
         placed = [tile for item in items for tile in scene.tiles[item]]
-        box = tiles_rect(placed)
+        box = tiles_rect(placed, self.art.TILE)
         picture = self.art.draw([(code, x - box.x(), y - box.y(), flips) for code, x, y, flips in placed],
                                 [color for item in items for color in scene.colors[item]], scene.palette,
                                 box.width(), box.height())
@@ -637,7 +670,7 @@ class FixesDialog(FixDialog):
         if self.art is None:
             return QIcon()
         pose = sprite_fixes.fix_pose(fix)
-        box = tiles_rect(pose)
+        box = tiles_rect(pose, self.art.TILE)
         return QIcon(QPixmap.fromImage(to_image(
             self.art.draw(list(pose), [0] * len(pose), None, box.width(), box.height()))))
 

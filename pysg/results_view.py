@@ -797,7 +797,7 @@ class SpritePanel(QWidget):
         self.index = sprite_fixes.SheetIndex.load(sprites_dir) if sprites_dir and setname else None
         self.fixes: list[dict] = []
         self.fixes_path: Path | None = None
-        self.art = SessionArt(sessions_dir)
+        self.art = SessionArt(sessions_dir, self.index)
         if self.index is not None:
             self.fixes_path = game_data.local_game_dir(setname) / game_data.SPRITE_FIXES_FILE
             try:
@@ -926,7 +926,7 @@ class SpritePanel(QWidget):
             return None
         menu = FixMenu(self)
         if self.index is None:
-            menu.addAction(tr("Corrections work on CPS-1, CPS-2 and Neo Geo sheets: if this is one, generate it again")).setEnabled(False)
+            menu.addAction(tr("Corrections work on CPS-1, CPS-2, Neo Geo and Mega Drive sheets: if this is one, generate it again")).setEnabled(False)
             return menu
         if self._sheet() is None:
             if self.grid.isChecked():

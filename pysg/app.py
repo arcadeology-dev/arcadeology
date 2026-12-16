@@ -764,7 +764,7 @@ def neogeo_extraction_args(profile: dict, sessions: list[Path], output_root: Pat
         arguments += ["--level-name", f"{number}={name}"]
     if options.get("validate"):
         arguments.append("--validate")
-    if sprites_only and command == "neogeo":
+    if sprites_only:
         arguments.append("--sprites-only")
     return arguments
 

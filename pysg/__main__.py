@@ -2327,12 +2327,12 @@ def remove_neogeo_published_sheets(directory: Path, sprites_only: bool = False, 
                 folder.rmdir()
 
 
-def previous_neogeo_report(args, output: Path, sessions: list[Session]) -> dict | None:
-    """For --sprites-only, as `previous_cps2_report`."""
+def previous_neogeo_report(args, output: Path, sessions: list[Session], name: str, settings: dict) -> dict | None:
+    """For --sprites-only, as `previous_cps2_report`; also for the Mega Drive."""
     try:
-        report = json.loads((output / NEOGEO_REPORT).read_text(encoding="utf-8"))
+        report = json.loads((output / name).read_text(encoding="utf-8"))
         same = ([record["session"] for record in report["sessions"]] == [current.path.name for current in sessions]
-                and report["sheet_settings"] == neogeo_sheet_settings(args)
+                and report["sheet_settings"] == settings
                 and all((output / name).is_file() for name in neogeo_scenery_files(report)))
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -2363,7 +2363,8 @@ def neogeo_sheet_settings(args) -> dict:
 
 
 def neogeo_scenery_files(report: dict) -> list[str]:
-    return [name for name in report["files"] if Path(name).name.startswith("sheet_scenery")]
+    """The sheets that do not show sprites."""
+    return [name for name in report["files"] if not Path(name).name.startswith("sheet_sprites")]
 
 
 def cmd_neogeo(args) -> None:
@@ -2402,7 +2403,8 @@ def cmd_neogeo(args) -> None:
     if args.level_read and any(mode is not None for mode in modes):
         LEVEL_NAMES.setdefault(sheets.ATTRACT_LEVEL, "attract")
     output = Path(args.output_root or ROOT / "output") / str(setname) / "sprites"
-    previous = previous_neogeo_report(args, output, sessions) if args.sprites_only else None
+    previous = (previous_neogeo_report(args, output, sessions, NEOGEO_REPORT, neogeo_sheet_settings(args))
+                if args.sprites_only else None)
     scan_file = output / "work" / neogeo_fixes.SCAN_FILE
     scan_key = neogeo_fixes.scan_key(sessions, args.sample_every)
     scan = neogeo_fixes.load_scan(scan_file, scan_key) if previous else None
@@ -2555,6 +2557,7 @@ def cmd_megadrive(args) -> None:
     import time
 
     from .boards import sega_megadrive as md
+    from . import megadrive_fixes
     from . import megadrive_sheets as sheets
 
     started = time.time()
@@ -2579,14 +2582,25 @@ def cmd_megadrive(args) -> None:
     if args.level_read and all(level is None for level in levels):
         raise SystemExit(tr("No session contains the read {read!r}").format(read=args.level_read))
     grouping = args.grouping or sheets.profile_grouping(str(setname))
-    collections = sheets.collect(sessions, args.sample_every, levels if args.level_read else None, grouping)
+    output = Path(args.output_root or ROOT / "output") / str(setname) / "sprites"
+    settings = {**neogeo_sheet_settings(args), "object_grouping": grouping}
+    previous = (previous_neogeo_report(args, output, sessions, MEGADRIVE_REPORT, settings)
+                if args.sprites_only else None)
+    fixes = game_fixes(str(setname), sessions[0].manifest.get("parent"))
+    fixer = megadrive_fixes.MegaDriveFixer(fixes) if fixes else None
+    codes = megadrive_fixes.TileCodes()
+    sprite_index = megadrive_fixes.MegaDriveIndexBuilder(sessions, codes)
+    collections = sheets.collect(sessions, args.sample_every, levels if args.level_read else None, grouping,
+                                 codes, fixer, sprite_index, planes=previous is None)
     if args.level_read:
         sheets.keep_lowest_level(collections)
     contained = sum(sheets.drop_contained(collection.objects) for collection in collections.values())
     print(tr("Mega Drive: {count} partial objects absorbed by bigger objects").format(count=contained))
-    output = Path(args.output_root or ROOT / "output") / str(setname) / "sprites"
+    if fixer is not None:
+        for collection in collections.values():
+            collection.discarded = fixer.discarded(collection.objects)
     output.mkdir(parents=True, exist_ok=True)
-    remove_neogeo_published_sheets(output)
+    remove_neogeo_published_sheets(output, previous is not None)
     files, level_report = [], {}
     from .progress import ProgressReporter
 
@@ -2599,15 +2613,20 @@ def cmd_megadrive(args) -> None:
             (output / folder).mkdir(exist_ok=True)
         prefix = f"{folder}/" if folder else ""
         heading = f"{setname} {level_title(level)}" if args.level_read else str(setname)
-        for name, sheet in (sheets.objects_sheets(collection, heading, args.scale, [], grouping)
-                            + sheets.plane_sheets(collection, heading, args.scale)):
+        for name, sheet in sheets.objects_sheets(collection, heading, args.scale, [], grouping, sprite_index.numbers):
+            files += save_sheet_pages(sheet, output, f"{prefix}{name}", sprite_index.files)
+        for name, sheet in sheets.plane_sheets(collection, heading, args.scale):
             files += save_sheet_pages(sheet, output, f"{prefix}{name}")
         level_report[folder or "all"] = {
-            "level": level, "frames": collection.frames, "objects": len(collection.objects),
-            "plane_tiles": {plane: len(records) for plane, records in collection.planes.items()},
+            "level": level, "frames": collection.frames, "objects": len(collection.objects) - len(collection.discarded),
+            "plane_tiles": (previous["levels"].get(folder, {}).get("plane_tiles", {}) if previous
+                            else {plane: len(records) for plane, records in collection.planes.items()}),
         }
-    validation = {}
-    if args.validate:
+    if previous:
+        files += neogeo_scenery_files(previous)
+    sprite_index.save(output / INDEX_FILE, fixes)
+    validation = previous["scene_validation"] if previous else {}
+    if args.validate and not previous:
         for current in sessions:
             validation[current.path.name] = entry = md.validate_session(current)
             share = entry["exact_rgb_matches"] / max(entry["screen_pixels"], 1)
@@ -2617,12 +2636,15 @@ def cmd_megadrive(args) -> None:
     for collection in collections.values():
         for plane, records in collection.planes.items():
             plane_tiles[plane] = plane_tiles.get(plane, 0) + len(records)
+    if previous:
+        plane_tiles = previous["plane_tiles"]
     report = {
         "setname": setname,
         "sessions": [{"session": current.path.name, "frames": current.nframes} for current in sessions],
         "sample_every": args.sample_every,
         "object_grouping": grouping,
-        "observed_objects": sum(len(c.objects) for c in collections.values()),
+        "sheet_settings": settings,
+        "observed_objects": sum(entry["objects"] for entry in level_report.values()),
         "objects_with_colour_variants": sum(
             sum(len(r.colours) > 1 for r in c.objects.values()) for c in collections.values()),
         "plane_tiles": plane_tiles,
@@ -2634,6 +2656,9 @@ def cmd_megadrive(args) -> None:
     (output / MEGADRIVE_REPORT).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(tr("Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}").format(
         objects=report["observed_objects"], tiles=sum(plane_tiles.values()), files=len(files), folder=output))
+    if fixer is not None:
+        print(tr("sprite corrections: {used} of {total} found in these sessions").format(
+            used=len(fixer.hits), total=len(fixes)))
 
 
 def cmd_megadrive_validate(args) -> None:
@@ -3107,6 +3132,9 @@ def main(argv: list[str] | None = None) -> None:
     mds.add_argument("--validate", action="store_true", help="also validate the scene against the screenshots")
     mds.add_argument("--grouping", choices=("vram_block", "contact", "owner"),
                      help="how sprites form one object (default: the game profile's graphics_options.object_grouping)")
+    mds.add_argument("--sprites-only", action="store_true",
+                     help="after a correction: keep the published backgrounds and the validation when they come from "
+                          "the same sessions and settings")
     mds.set_defaults(func=cmd_megadrive)
     mdv = sub.add_parser("megadrive-validate",
                          help="Mega Drive: render the captured frames and compare with the screenshots")

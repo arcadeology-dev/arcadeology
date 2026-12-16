@@ -15,7 +15,7 @@ import json
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .sprite_fixes import DISCARD, REMOVED, TILE, IndexBuilder, Pose, SpriteFixer, normalized
+from .sprite_fixes import REMOVED, TILE, IndexBuilder, Pose, SpriteFixer, normalized
 
 SCAN_FILE = "neogeo_scan.json.gz"       # work folder only
 SCAN_VERSION = 1
@@ -78,8 +78,7 @@ class NeoGeoFixer(SpriteFixer):
     def __init__(self, fixes: list[dict]):
         super().__init__(fixes, bool)
         self.poses: dict[tuple, Pose] = {}
-        self.discards = {pose: number for number, kind, _, actions in self.rules if kind == DISCARD for pose in actions}
-        self.rules = [rule for rule in self.rules if rule[1] != DISCARD]
+        self.discards = self.take_discards()
         self.wanted = {pose for *_, actions in self.rules for pose in actions}
 
     def pose(self, layout: tuple) -> Pose:
