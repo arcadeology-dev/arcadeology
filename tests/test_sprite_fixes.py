@@ -216,6 +216,48 @@ class CorrectionPanelTest(unittest.TestCase):
         actions[0].trigger()
         self.assertEqual(self._fixes("dino"), [])
 
+    def test_delete_discards_the_chosen_sprites_also_from_the_open_menu(self):
+        panel = SpritePanel()
+        panel.load(self.sprites, "dino", self.root / "sessions")
+        panel.discard_selected()                                    # nothing chosen
+        self.assertEqual(self._fixes("dino"), [])
+        x, y = self.places[0][0] + 5, self.places[0][1] + 5
+        panel.selected_cell = self.places[0]
+        menu = panel.fix_menu(x, y)
+        menu.popup(QPoint(0, 0))
+        QTest.keyClick(menu, Qt.Key.Key_Delete)
+        self.assertEqual(len(self._fixes("dino")), 1)
+        self.assertEqual(panel.selection, [])
+        panel.selection = [list(place) for place in self.places[:2]]
+        panel.discard_selected()                                    # the first one already is: only the second
+        self.assertEqual([fix["type"] for fix in self._fixes("dino")], [fixes.DISCARD] * 2)
+
+    def test_after_a_discard_the_view_stays_on_the_same_sprites(self):
+        """It went to the result of an older correction, chosen for no visible reason."""
+        joined = fixes.join_fixes([(1, 0, 0, 0)], [[(2, 16, 0, 0)]])       # old: its result is the first cell
+        fixes.save_fixes(self._local("dino") / "sprite_fixes.json", joined)
+        panel = SpritePanel()
+        panel.resize(500, 160)
+        panel.load(self.sprites, "dino", self.root / "sessions")
+        panel.zoom.setCurrentIndex(panel.zoom.findData("200%"))
+        panel.correct(self.places[1][4], fixes.DISCARD)
+        panel._apply_fixes()
+        self.assertIsNone(panel._to_reveal)
+        panel.show()
+        QTest.qWait(1)
+        bar = panel.scroll.verticalScrollBar()
+        bar.setValue(10)
+        made = fixes.SheetIndex.load(self.sprites)
+        made.fixes = fixes.fixes_digest(self._fixes("dino"))
+        cells = made.sheets["sheet_sprites_grouped.png"]["cells"]
+        cells[:] = [[cell[0], cell[1] + 7, *cell[2:]] for cell in cells if cell[4] != self.places[1][4]]
+        with patch.object(fixes.SheetIndex, "load", return_value=made):
+            panel.load(self.sprites, "dino", self.root / "sessions")
+        QTest.qWait(1)
+        self.assertEqual(panel.selection, [])
+        self.assertEqual(bar.value(), min(bar.maximum(), 10 + 2 * 7))
+        self.assertGreater(bar.value(), 10)
+
     def test_after_applying_the_panel_goes_to_the_corrected_sprite(self):
         """The sheet follows the ROM order: the corrected sprite may be somewhere else."""
         x, y, width, height, number = self.places[0]
@@ -225,7 +267,8 @@ class CorrectionPanelTest(unittest.TestCase):
         requests = []
         panel.regenerate_requested.connect(lambda: requests.append(1))
         panel.load(self.sprites, "dino", self.root / "sessions")
-        panel.apply_button.click()
+        with patch.object(panel.index, "find", return_value=[("sheet", self.places[0])]):      # not applied yet
+            panel.apply_button.click()
         self.assertEqual(requests, [1])
         self.assertIsNone(panel.selected_cell)
         builder_index = fixes.SheetIndex.load(self.sprites)

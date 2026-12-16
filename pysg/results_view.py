@@ -11,14 +11,17 @@ from PySide6.QtCore import QPoint, QRect, Qt, QTimer, QUrl, Signal
 
 from .i18n import N_, tr
 from PySide6.QtGui import (
+    QAction,
     QColor,
     QDesktopServices,
     QGuiApplication,
     QImage,
+    QKeySequence,
     QPainter,
     QPalette,
     QPen,
     QPixmap,
+    QShortcut,
 )
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -488,6 +491,30 @@ class SheetImage(QLabel):
         super().mouseReleaseEvent(event)
 
 
+class FixMenu(QMenu):
+    """Menu of the chosen sprites: the Delete key discards them here too (an open menu takes all the keys)."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.discard: QAction | None = None
+
+    def add_discard(self, text: str, discard) -> None:
+        self.discard = self.addAction(text, discard)
+        self.discard.setShortcut(QKeySequence(Qt.Key.Key_Delete))       # written beside the text
+        self.discard.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.discard.setShortcutVisibleInContextMenu(True)
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Delete and self.discard is not None:
+            action = self.discard
+            self.discard = None
+            action.trigger()
+            self.close()
+            return
+        super().keyPressEvent(event)
+
+
 class SpritePanel(QWidget):
     """Published sheets grouped by folder, with a zoomable viewer."""
 
@@ -535,7 +562,7 @@ class SpritePanel(QWidget):
         self.apply_button = QPushButton(tr("Apply the corrections"))
         self.apply_button.setToolTip(tr("Generates the sheets again from the same sessions, with your corrections"))
         self.apply_button.clicked.connect(self._apply_fixes)
-        self._reveal_corrected = False      # after "Apply the corrections": go to the last corrected sprite
+        self._to_reveal: dict | None = None     # correction to show once "Apply the corrections" has finished
         tools.addWidget(self.fixes_button)
         tools.addWidget(self.apply_button)
         self.open_button = QPushButton(tr("Open in the Windows viewer"))
@@ -557,6 +584,9 @@ class SpritePanel(QWidget):
         self.image.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.image.customContextMenuRequested.connect(self._context_menu)
         self.scroll.setWidget(self.image)
+        delete = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.scroll)
+        delete.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        delete.activated.connect(self.discard_selected)
         viewer_layout.addWidget(self.scroll, 1)
         splitter.addWidget(viewer)
         splitter.setStretchFactor(1, 3)
@@ -569,6 +599,7 @@ class SpritePanel(QWidget):
         self._load_fixes(None, None, None)
 
     def load(self, sprites_dir: Path | None, setname: str | None = None, sessions_dir: Path | None = None) -> None:
+        place = self._place() if sprites_dir is not None and sprites_dir == self.sprites_dir else None
         self.sheets.clear()
         self._load_fixes(sprites_dir, setname, sessions_dir)
         self.pixmap, self.current_path = None, None
@@ -600,15 +631,65 @@ class SpritePanel(QWidget):
             first = first or item
         if first is not None:
             self.sheets.setCurrentItem(first)
-        if self._reveal_corrected and self.index is not None and self.apply_button.isHidden():
-            self._reveal_corrected = False
-            if any(self.reveal(fix) for fix in reversed(self.fixes)):
+        if place is not None:
+            self._go_back(place)
+        if self._to_reveal is not None and self.index is not None and self.apply_button.isHidden():
+            fix, self._to_reveal = self._to_reveal, None
+            if self.reveal(fix):
                 self.info.setText(text + " · " + tr("green frame = corrected sprites (they may have moved: the sheet "
                                                     "follows the ROM order)"))
 
     def _apply_fixes(self) -> None:
-        self._reveal_corrected = True
+        """Generate the sheets again, then show the result of the last new correction. A discarded sprite has none: the
+        panel stays where it is (see load), it does not go to some older correction."""
+        from .sprite_fixes import fix_key, fix_results
+
+        new = self.index.find({fix_key(fix) for fix in self.fixes})     # sprites still in the sheets as they were
+        self._to_reveal = self.fixes[-1] if new and fix_results(self.fixes[-1]) else None
         self.regenerate_requested.emit()
+
+    def _place(self) -> tuple | None:
+        """What is shown, to find it again after the sheets are made anew: index, sheet, position of the scroll bars,
+        centre of the view in pixels of the sheet and zoom."""
+        if self.current_path is None or self.pixmap is None or self.pixmap.isNull():
+            return None
+        bars = self.scroll.horizontalScrollBar().value(), self.scroll.verticalScrollBar().value()
+        view = self.scroll.viewport()
+        factor = max(1, self.image.width()) / self.pixmap.width()
+        centre = (bars[0] + view.width() / 2) / factor, (bars[1] + view.height() / 2) / factor
+        return self.index if self._sheet() else None, self.current_path, bars, centre, factor
+
+    def _go_back(self, place: tuple) -> None:
+        """The same sheet with the same sprites in the same point of the window: sprites discarded before them have
+        moved them."""
+        old_index, path, (left, top), (centre_x, centre_y), factor = place
+        item = self._sheet_item(path)
+        if item is None:
+            return
+        self.sheets.setCurrentItem(item)
+        name = self._sheet()
+        if old_index is not None and name is not None:
+            cells = {self.index.key(cell[4]): cell for cell in self.index.sheets[name]["cells"]}
+            near = sorted(old_index.sheets[name]["cells"], key=lambda cell: (
+                abs(cell[1] + cell[3] / 2 - centre_y) + abs(cell[0] + cell[2] / 2 - centre_x)))
+            for old in near:
+                new = cells.get(old_index.key(old[4]))
+                if new is not None:
+                    left += round((new[0] - old[0]) * factor)
+                    top += round((new[1] - old[1]) * factor)
+                    break
+
+        def scroll() -> None:
+            self.scroll.horizontalScrollBar().setValue(left)
+            self.scroll.verticalScrollBar().setValue(top)
+
+        scroll()
+        QTimer.singleShot(0, scroll)        # the bars of a tab not shown yet get their range later
+
+    def _sheet_item(self, path: Path) -> QTreeWidgetItem | None:
+        return next((item for item in self.sheets.findItems("", Qt.MatchFlag.MatchContains
+                                                            | Qt.MatchFlag.MatchRecursive)
+                     if item.data(0, Qt.ItemDataRole.UserRole) == str(path)), None)
 
     def reveal(self, fix: dict) -> bool:
         """Show the sprite made by a correction in its sheet; False if it is not in the published sheets."""
@@ -618,10 +699,7 @@ class SpritePanel(QWidget):
         if not places:
             return False
         name, cell = places[0]
-        target = str(self.sprites_dir / name)
-        item = next((item for item in self.sheets.findItems("", Qt.MatchFlag.MatchContains
-                                                            | Qt.MatchFlag.MatchRecursive)
-                     if item.data(0, Qt.ItemDataRole.UserRole) == target), None)
+        item = self._sheet_item(self.sprites_dir / name)
         if item is None:
             return False
         self.grid.setChecked(True)          # without the grid the cells are not in their place
@@ -801,7 +879,7 @@ class SpritePanel(QWidget):
         self.image.update()
         text = f"{self.current_path.name} · {self.pixmap.width()} x {self.pixmap.height()} px"
         if len(boxes) > 1:
-            text += " · " + tr("{n} sprites selected: right click for what you can do").format(n=len(boxes))
+            text += " · " + tr("{n} sprites selected: right click for what you can do, Delete to discard them").format(n=len(boxes))
         self.size_label.setText(text)
 
     def _sprite_clicked(self, position, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
@@ -846,8 +924,7 @@ class SpritePanel(QWidget):
 
         if self.pixmap is None or self.pixmap.isNull():
             return None
-        menu = QMenu(self)
-        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu = FixMenu(self)
         if self.index is None:
             menu.addAction(tr("Corrections work on CPS-1 sheets: if this is one, generate it again")).setEnabled(False)
             return menu
@@ -872,23 +949,37 @@ class SpritePanel(QWidget):
                 menu.addAction(tr("Merged together…"), lambda: self.correct(number, sprite_fixes.SPLIT))
             menu.addAction(tr("Missing parts…"), lambda: self.correct(number, sprite_fixes.JOIN))
             if not kinds:
-                menu.addAction(tr("Discard from the sheets"), lambda: self.correct(number, sprite_fixes.DISCARD))
+                menu.add_discard(tr("Discard from the sheets"), lambda: self.correct(number, sprite_fixes.DISCARD))
         if kinds:
             menu.addAction(tr("Remove the correction"), lambda: self.set_fixes(
                 [fix for fix in self.fixes if sprite_fixes.fix_key(fix) != key]))
         return menu
 
-    def _selection_menu(self, menu: QMenu) -> None:
-        """What can be done to several sprites at once: discard those without a correction, undo the others."""
+    def _selected_numbers(self) -> tuple[list[int], set]:
+        """The chosen sprites without a correction, and the keys of those with one."""
         from . import sprite_fixes
 
         corrected = {sprite_fixes.fix_key(fix) for fix in self.fixes}
         numbers = {self.index.key(cell[4]): cell[4] for cell in self.selection}     # mirrored or repeated: once
-        wrong = [number for key, number in numbers.items() if key not in corrected]
-        undo = corrected & set(numbers)
+        return [number for key, number in numbers.items() if key not in corrected], corrected & set(numbers)
+
+    def discard_selected(self) -> None:
+        """The Delete key: discard the chosen sprites (those already corrected stay as they are)."""
+        from . import sprite_fixes
+
+        if self._sheet() is None or not self.selection:
+            return
+        wrong, _ = self._selected_numbers()
         if wrong:
-            menu.addAction(tr("Discard from the sheets ({n})").format(n=len(wrong)), lambda: self.set_fixes(
-                self.fixes + [sprite_fixes.discard_fix(self.index.pose(number)) for number in wrong]))
+            self.set_fixes(self.fixes + [sprite_fixes.discard_fix(self.index.pose(number)) for number in wrong])
+
+    def _selection_menu(self, menu: FixMenu) -> None:
+        """What can be done to several sprites at once: discard those without a correction, undo the others."""
+        from . import sprite_fixes
+
+        wrong, undo = self._selected_numbers()
+        if wrong:
+            menu.add_discard(tr("Discard from the sheets ({n})").format(n=len(wrong)), self.discard_selected)
         if undo:
             menu.addAction(tr("Remove the corrections ({n})").format(n=len(undo)), lambda: self.set_fixes(
                 [fix for fix in self.fixes if sprite_fixes.fix_key(fix) not in undo]))
