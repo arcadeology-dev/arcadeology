@@ -1159,7 +1159,7 @@ class MainWindow(QMainWindow):
         extract_layout = QHBoxLayout(extract_box)
         self.extract_button = QPushButton(tr("Generate sprite sheets"))
         self.extract_button.setToolTip(tr("Processes the sessions ticked in the table: sprite and background sheets"))
-        self.extract_button.clicked.connect(self.extract_graphics)
+        self.extract_button.clicked.connect(lambda: self.extract_graphics())
         self.extract_button.setProperty("primary", True)   # main action: dark (light theme) / accent (dark theme)
         self.audio_button = QPushButton(tr("Extract audio"))
         self.audio_button.clicked.connect(self.extract_audio)
@@ -1240,6 +1240,7 @@ class MainWindow(QMainWindow):
         self.result_tabs = QTabWidget()
         self.result_tabs.addTab(session_box, tr("Sessions"))
         self.sprite_panel = SpritePanel()
+        self.sprite_panel.regenerate_requested.connect(self.regenerate_sheets)
         self.result_tabs.addTab(self.sprite_panel, tr("Sprites"))
         self.audio_panel = AudioPanel()
         self.result_tabs.addTab(self.audio_panel, tr("Audio"))
@@ -1745,7 +1746,7 @@ class MainWindow(QMainWindow):
                                       select=getattr(self, "_animation_to_select", None))
             self._animation_to_select = None
         else:
-            self.sprite_panel.load(root / game / "sprites" if game else None)
+            self.sprite_panel.load(root / game / "sprites" if game else None, game, ROOT / "sessions")
 
     def _sessions_changed(self, _item: QTreeWidgetItem, column: int = 0) -> None:
         if column == 0:
@@ -2134,6 +2135,7 @@ class MainWindow(QMainWindow):
             and self.selected_game not in self.cartridges
         )
         profile = self._effective_profile(self.selected_game)
+        self.sprite_panel.apply_button.setEnabled(not busy)
         self.create_profile_button.setText(
             tr("Edit draft profile")
             if self.selected_game in self.profile_drafts
@@ -2840,11 +2842,27 @@ class MainWindow(QMainWindow):
             self._log(tr("Cannot stop the MAME processes: {error}").format(error=exc))
             QMessageBox.critical(self, tr("Cancel task"), str(exc))
 
-    def extract_graphics(self) -> None:
+    def regenerate_sheets(self) -> None:
+        """The published sheets again, from the same sessions (after the user corrected some sprites)."""
+        profile = self._effective_profile(self.selected_game)
+        if not profile:
+            return
+        output = self._output_directory() / self.selected_game / "sprites"
+        sessions = [ROOT / "sessions" / name for name in published_sheet_sessions(profile["graphics"], output)]
+        missing = [path.name for path in sessions if not (path / "manifest.json").is_file()]
+        if missing or not sessions:
+            QMessageBox.warning(self, tr("Sprite corrections"),
+                                tr("The sheets cannot be generated again: these sessions are no longer there:")
+                                + "\n" + "\n".join(missing))
+            return
+        self.extract_graphics(sessions)
+
+    def extract_graphics(self, regenerate: list[Path] | None = None) -> None:
+        """Sheets from the checked sessions; `regenerate`: from these, without asking to replace the old ones."""
         game = self.selected_game
         # supported profile, or the family defaults for a verified draft (family profile)
         profile = self._effective_profile(game)
-        sessions = self._checked_sessions()
+        sessions = regenerate or self._checked_sessions()
         if not sessions or not profile:
             return
         try:
@@ -2879,7 +2897,7 @@ class MainWindow(QMainWindow):
                 + "\n".join(f"• {name}" for name in other_sources)
                 + "\n" + tr("Those sheets will be replaced by the ones of the selected sessions.")
             )
-        if warnings:
+        if warnings and not regenerate:
             answer = QMessageBox.question(
                 self,
                 tr("Overwriting the sheets"),

@@ -32,6 +32,7 @@ NOTES_FILE = "notes.md"
 TRACKS_FILE = "tracks.txt"
 SOUND_PS1_FILE = "sound.ps1"
 SOUND_JSON_FILE = "sound.json"
+SPRITE_FIXES_FILE = "sprite_fixes.json"     # corrections of wrong sprites made in the app (pysg/sprite_fixes.py)
 
 
 def game_layers(root: Path | None = None) -> list[Path]:

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import game_data
 from .i18n import tr
+from .sprite_fixes import load_fixes
 
 GRAPHICS = {"cps1", "cps2", "neogeo", "megadrive", "m4", "bublbobl", "konami88"}
 FAMILY_GRAPHICS = {"cps1", "cps2", "neogeo", "megadrive"}
@@ -98,6 +99,11 @@ class GameCheck:
                                   if path.name == game_data.CHEATS_FILE else ""))
                 else:
                     self.warning(tr("{file}: fine for personal use but cannot be shared").format(file=relative))
+            elif relative == game_data.SPRITE_FIXES_FILE and not self.community:
+                try:
+                    load_fixes(path)
+                except (OSError, ValueError) as exc:
+                    self.error(str(exc))
             elif relative not in COMMUNITY_FILES:
                 self.warning(tr("{file}: file not part of the format (allowed: {allowed})").format(
                     file=relative, allowed=', '.join(sorted(COMMUNITY_FILES))))

@@ -30,6 +30,7 @@ class Cell:
     img: np.ndarray | None              # (h, w) uint32 ARGB, None = cella vuota
     border: tuple | None = None         # colore cornice (default GRID)
     caption: str | None = None          # testo sotto la cella
+    ref: int | None = None              # what the cell shows, for the caller (see `places` in render_sheet)
 
 
 @dataclass
@@ -60,7 +61,7 @@ def _text_w(draw, s, font):
     return r - l
 
 
-def _render_variable_panel(p: Panel, scale: int) -> Image.Image:
+def _render_variable_panel(p: Panel, scale: int, places: list | None = None) -> Image.Image:
     font = _font(11)
     small = _font(9)
     rows = (len(p.cells) + p.cols - 1) // p.cols
@@ -151,15 +152,17 @@ def _render_variable_panel(p: Panel, scale: int) -> Image.Image:
                 draw.rectangle([x, row_y, x + cell_w - 1, row_y + row_h - 1], outline=GRID)
                 if cell.border is not None:
                     draw.rectangle([x, row_y, x + cell_w - 1, row_y + row_h - 1], outline=cell.border)
+            if places is not None and cell.ref is not None:
+                places.append([x, row_y, cell_w, row_h, cell.ref])
             if cell_w:
                 x += cell_w + 1
         row_y += row_h + 1
     return im
 
 
-def render_panel(p: Panel, scale: int) -> Image.Image:
+def render_panel(p: Panel, scale: int, places: list | None = None) -> Image.Image:
     if p.variable_cells:
-        return _render_variable_panel(p, scale)
+        return _render_variable_panel(p, scale, places)
 
     font = _font(11)
     small = _font(9)
@@ -236,8 +239,10 @@ def render_panel(p: Panel, scale: int) -> Image.Image:
     return im
 
 
-def render_sheet(sheet: Sheet) -> Image.Image:
-    imgs = [render_panel(p, sheet.scale) for p in sheet.panels]
+def render_sheet(sheet: Sheet, places: list | None = None) -> Image.Image:
+    """`places` receives [x, y, width, height, ref] of the cells with a `ref` (variable cells only)."""
+    panel_places = [[] for _ in sheet.panels]
+    imgs = [render_panel(p, sheet.scale, found) for p, found in zip(sheet.panels, panel_places)]
     font = _font(11)
     leg_h = 14 * len(sheet.legend) + (6 if sheet.legend else 0)
     W = sum(i.width for i in imgs) + sheet.gap * (len(imgs) - 1)
@@ -251,8 +256,10 @@ def render_sheet(sheet: Sheet) -> Image.Image:
         for k, s in enumerate(sheet.legend):
             d.text((6, 3 + 14 * k), s, font=font, fill=TEXT)
     x = 0
-    for i in imgs:
+    for i, found in zip(imgs, panel_places):
         out.alpha_composite(i, (x, leg_h))
+        if places is not None:
+            places.extend([cell_x + x, cell_y + leg_h, *rest] for cell_x, cell_y, *rest in found)
         x += i.width + sheet.gap
     return out
 

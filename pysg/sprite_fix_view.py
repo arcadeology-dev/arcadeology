@@ -1,0 +1,459 @@
+"""Windows of the Sprite tab that correct a wrong sprite: characters merged in one object, missing parts, objects to
+leave out (`sprite_fixes`). Pictures are redrawn from the captured session: nothing but tile numbers is saved."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import sprite_fixes
+from .boards import capcom_cps2 as cps2
+from .i18n import tr
+from .layout import gray_pens
+from .session import Session
+
+CHARACTER_COLORS = ("#ff5a1f", "#2ec4b6", "#ffd23f", "#9b5de5")
+BACKGROUND = QColor("#2b2b33")
+TILE = sprite_fixes.TILE
+
+
+def to_image(argb: np.ndarray) -> QImage:
+    data = np.ascontiguousarray(argb.astype(np.uint32))
+    return QImage(data.data, data.shape[1], data.shape[0], data.shape[1] * 4, QImage.Format.Format_ARGB32).copy()
+
+
+class SpriteArt:
+    """Draws objects of the index with the graphics and palettes of a captured session."""
+
+    def __init__(self, session: Session):
+        self.session = session
+        self.tiles = cps2.decode(session.region(cps2.GFX_REGION), cps2.SPRITE_LAYOUT)
+
+    def draw(self, tiles, colors, palette: int | None, width: int, height: int,
+             out: np.ndarray | None = None) -> np.ndarray:
+        """`tiles`: (code, x, y, flips), the first on top; `colors`: colour group of each; palette None = grey."""
+        image = np.zeros((height, width), dtype=np.uint32) if out is None else out
+        for (code, x, y, flips), color in zip(reversed(tiles), reversed(colors)):
+            pixels = self.tiles[code % len(self.tiles)]
+            if flips & 1:
+                pixels = pixels[:, ::-1]
+            if flips & 2:
+                pixels = pixels[::-1]
+            x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + TILE, width), min(y + TILE, height)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            part = pixels[y0 - y:y1 - y, x0 - x:x1 - x]
+            if palette is None or not 0 <= palette < len(self.session.palettes):
+                pens = gray_pens(16)
+            else:
+                base = color * cps2.COLOR_GRANULARITY
+                pens = self.session.palettes[palette][base:base + cps2.COLOR_GRANULARITY]
+            opaque = part != cps2.TRANSPARENT
+            image[y0:y1, x0:x1][opaque] = pens[part[opaque]] | 0xFF000000
+        return image
+
+
+class SessionArt:
+    """SpriteArt of the sessions of an index (the last one used is kept); None for a session that is gone."""
+
+    def __init__(self, sessions_dir: Path | None):
+        self.sessions_dir = sessions_dir
+        self._name: str | None = None
+        self._art: SpriteArt | None = None
+
+    def exists(self, name: str) -> bool:
+        return self.sessions_dir is not None and (Path(self.sessions_dir) / name / "manifest.json").is_file()
+
+    def __call__(self, name: str) -> SpriteArt | None:
+        if name != self._name:
+            self._name, self._art = name, None
+            if self.exists(name):
+                try:
+                    self._art = SpriteArt(Session.load(Path(self.sessions_dir) / name))
+                except (OSError, KeyError, TypeError, ValueError):
+                    pass
+        return self._art
+
+
+class Scene:
+    """One frame of the index: its objects as tiles with their colour groups, in drawing order."""
+
+    def __init__(self, index: sprite_fixes.SheetIndex, record: dict):
+        self.record = record
+        self.palette = record["palette"]
+        self.numbers = [item[0] for item in record["objects"]]
+        self.tiles, self.colors = [], []
+        for number, left, top, color in record["objects"]:
+            self.tiles.append([(code, x + left, y + top, flips) for code, x, y, flips in index.tiles(number)])
+            self.colors.append([(color + block[0]) & 0x1F for block in index.objects[number] for _ in block[1:]])
+
+    def box(self, item: int) -> QRect:
+        return tiles_rect(self.tiles[item])
+
+
+def tiles_rect(tiles) -> QRect:
+    left, top = min(tile[1] for tile in tiles), min(tile[2] for tile in tiles)
+    return QRect(left, top, max(tile[1] for tile in tiles) - left + TILE, max(tile[2] for tile in tiles) - top + TILE)
+
+
+class Canvas(QWidget):
+    """A picture at a whole zoom with outlines over it; reports the pixel under the mouse."""
+
+    pressed = Signal(int, int)
+
+    def __init__(self, zoom: int, drag: bool = False):
+        super().__init__()
+        self.zoom, self.drag = zoom, drag
+        self.picture: QImage | None = None
+        self.outlines: list[tuple[QRect, QColor, int]] = []
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def show_picture(self, picture: QImage, outlines: list) -> None:
+        self.picture, self.outlines = picture, outlines
+        self.setFixedSize(picture.width() * self.zoom, picture.height() * self.zoom)
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        if self.picture is None:
+            return
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), BACKGROUND)
+        painter.drawImage(self.rect(), self.picture)
+        for box, color, width in self.outlines:
+            painter.setPen(QPen(color, width))
+            painter.drawRect(QRect(box.x() * self.zoom + width // 2, box.y() * self.zoom + width // 2,
+                                   box.width() * self.zoom - width, box.height() * self.zoom - width))
+        painter.end()
+
+    def _report(self, event) -> None:
+        x, y = int(event.position().x()) // self.zoom, int(event.position().y()) // self.zoom
+        if self.picture is not None and 0 <= x < self.picture.width() and 0 <= y < self.picture.height():
+            self.pressed.emit(x, y)
+
+    def mousePressEvent(self, event) -> None:
+        self._report(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self.drag:
+            self._report(event)
+
+
+def _opaque(art: SpriteArt, tiles, x: int, y: int) -> bool:
+    for code, left, top, flips in tiles:
+        if left <= x < left + TILE and top <= y < top + TILE:
+            column, row = x - left, y - top
+            pixel = art.tiles[code % len(art.tiles)][TILE - 1 - row if flips & 2 else row,
+                                                     TILE - 1 - column if flips & 1 else column]
+            if pixel != cps2.TRANSPARENT:
+                return True
+    return False
+
+
+def pick(art: SpriteArt, pieces: list, x: int, y: int) -> int | None:
+    """The piece (list of tiles, the first on top) drawn at pixel x, y, or else one with a tile there."""
+    for number, tiles in enumerate(pieces):
+        if _opaque(art, tiles, x, y):
+            return number
+    for number, tiles in enumerate(pieces):
+        if any(left <= x < left + TILE and top <= y < top + TILE for _, left, top, _ in tiles):
+            return number
+    return None
+
+
+def _explanation(text: str, width: int) -> QLabel:
+    """Wrapped text with room for all its lines at `width` (a dialog does not reserve it by itself)."""
+    label = QLabel(text)
+    label.setWordWrap(True)
+    label.setMinimumSize(width, label.heightForWidth(width))
+    return label
+
+
+class FixDialog(QDialog):
+    """Common part: Save / Cancel."""
+
+    def __init__(self, title: str, parent: QWidget | None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        self.save_button = self.buttons.button(QDialogButtonBox.StandardButton.Save)
+
+
+class SplitDialog(FixDialog):
+    """Several characters in one object: give each block of the sprite to its character."""
+
+    def __init__(self, index: sprite_fixes.SheetIndex, art: SpriteArt, number: int, parent: QWidget | None = None):
+        super().__init__(tr("Merged together"), parent)
+        self.art = art
+        record = index.frames[index.seen[number][0]]
+        self.palette_id = record["palette"]
+        color = next(item[3] for item in record["objects"] if item[0] == number)
+        self.blocks = [[tuple(tile) for tile in block[1:]] for block in index.objects[number]]
+        self.colors = [(color + block[0]) & 0x1F for block in index.objects[number]]
+        self.pose = index.pose(number)
+        self.box = tiles_rect(self.pose)
+        self.cuts = self.suggested_cuts()       # character 2, 3, 4 -> its first block in drawing order
+        self.current = 1
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(_explanation(tr(
+            "Choose a character, then click (or drag over) the blocks that belong to it. The bar below divides the "
+            "blocks in the order the game draws them: the chosen character takes them from that point on. A "
+            "character is usually drawn all at once, so this is often enough."), 640))
+        tools = QHBoxLayout()
+        self.characters = QButtonGroup(self)
+        for character, name in enumerate(CHARACTER_COLORS):
+            swatch = QPixmap(14, 14)
+            swatch.fill(QColor(name))
+            button = QPushButton(QIcon(swatch), tr("Character {n}").format(n=character + 1))
+            button.setCheckable(True)
+            button.setChecked(character == self.current)
+            self.characters.addButton(button, character)
+            tools.addWidget(button)
+        self.characters.idClicked.connect(self._choose)
+        tools.addStretch(1)
+        layout.addLayout(tools)
+
+        body = QHBoxLayout()
+        self.canvas = Canvas(max(2, min(6, 480 // max(self.box.width(), self.box.height()))), drag=True)
+        self.canvas.pressed.connect(self.assign_at)
+        body.addWidget(self.canvas, 0, Qt.AlignmentFlag.AlignTop)
+        previews = QVBoxLayout()
+        self.previews = [QLabel() for _ in CHARACTER_COLORS]
+        for label in self.previews:
+            previews.addWidget(label)
+        previews.addStretch(1)
+        body.addLayout(previews, 1)
+        layout.addLayout(body)
+
+        order = QHBoxLayout()
+        order.addWidget(QLabel(tr("Division in drawing order")))
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(0, len(self.blocks))
+        self.slider.setValue(self.cuts[self.current])
+        self.slider.valueChanged.connect(self.divide)
+        order.addWidget(self.slider, 1)
+        layout.addLayout(order)
+        layout.addWidget(self.buttons)
+        self._divide()
+        self._show()
+
+    def suggested_cuts(self) -> dict[int, int]:
+        """A block with a tile that the character already has starts another one: copies of the same enemy."""
+        cuts = dict.fromkeys(range(1, len(CHARACTER_COLORS)), len(self.blocks))
+        character, codes = 0, set()
+        for block, tiles in enumerate(self.blocks):
+            new = {tile[0] for tile in tiles}
+            if codes & new:
+                if character + 1 == len(CHARACTER_COLORS):
+                    break
+                character, codes = character + 1, set()
+                cuts[character] = block
+            codes |= new
+        return cuts
+
+    def _divide(self) -> None:
+        self.owner = [max((character for character, cut in self.cuts.items() if block >= cut), default=0)
+                      for block in range(len(self.blocks))]
+
+    def _choose(self, character: int) -> None:
+        self.current = character
+        self.slider.blockSignals(True)
+        self.slider.setEnabled(character > 0)
+        self.slider.setValue(self.cuts.get(character, 0))
+        self.slider.blockSignals(False)
+
+    def divide(self, first: int) -> None:
+        """The chosen character takes the blocks from `first` on, up to the next character."""
+        if self.current:
+            self.cuts[self.current] = first
+            self._divide()
+            self._show()
+
+    def assign_at(self, x: int, y: int) -> None:
+        block = pick(self.art, self.blocks, x, y)
+        if block is not None and self.owner[block] != self.current:
+            self.owner[block] = self.current
+            self._show()
+
+    def _picture(self, blocks) -> QImage:
+        tiles = [tile for block in blocks for tile in self.blocks[block]]
+        colors = [self.colors[block] for block in blocks for _ in self.blocks[block]]
+        return to_image(self.art.draw(tiles, colors, self.palette_id, self.box.width(), self.box.height()))
+
+    def _show(self) -> None:
+        self.canvas.show_picture(self._picture(range(len(self.blocks))),
+                                 [(tiles_rect(tiles), QColor(CHARACTER_COLORS[owner]), 2)
+                                  for tiles, owner in zip(self.blocks, self.owner)])
+        for character, label in enumerate(self.previews):
+            blocks = [block for block, owner in enumerate(self.owner) if owner == character]
+            label.setVisible(bool(blocks))
+            if not blocks:
+                continue
+            picture = QPixmap(self.box.size())
+            picture.fill(BACKGROUND)
+            painter = QPainter(picture)
+            painter.drawImage(0, 0, self._picture(blocks))
+            painter.setPen(QPen(QColor(CHARACTER_COLORS[character]), 1))
+            painter.drawRect(0, 0, picture.width() - 1, picture.height() - 1)
+            painter.end()
+            label.setPixmap(picture)
+        self.save_button.setEnabled(len(set(self.owner)) > 1)
+
+    def fixes(self) -> list[dict]:
+        owner_of = {tile: owner for tiles, owner in zip(self.blocks, self.owner) for tile in tiles}
+        return [sprite_fixes.split_fix(self.pose, [owner_of[tile] for tile in self.pose])]
+
+
+class JoinDialog(FixDialog):
+    """Missing parts: moments of the capture where the object was seen, with everything else drawn there."""
+
+    ZOOM = 2
+
+    def __init__(self, index: sprite_fixes.SheetIndex, art_of: SessionArt, number: int,
+                 parent: QWidget | None = None):
+        super().__init__(tr("Missing parts"), parent)
+        self.index, self.art_of, self.number = index, art_of, number
+        self.records = [index.frames[frame] for frame in index.seen[number]
+                        if art_of.exists(index.sessions[index.frames[frame]["session"]])]
+        self.chosen: list[int] = []
+        layout = QVBoxLayout(self)
+        layout.addWidget(_explanation(tr(
+            "The sprite is framed in orange in a moment of the capture. Click the pieces that belong to it: they "
+            "are joined to it wherever they appear in the same position. A piece that the game never drew in the "
+            "captures (for example off the screen) cannot be recovered."), index.screen[0] * self.ZOOM))
+        self.canvas = Canvas(self.ZOOM)
+        self.canvas.pressed.connect(self.toggle_at)
+        layout.addWidget(self.canvas, 0, Qt.AlignmentFlag.AlignHCenter)
+        tools = QHBoxLayout()
+        self.previous = QPushButton(tr("Previous moment"))
+        self.previous.clicked.connect(lambda: self.show_moment(self.place - 1))
+        self.next = QPushButton(tr("Next moment"))
+        self.next.clicked.connect(lambda: self.show_moment(self.place + 1))
+        self.moment = QLabel()
+        for widget in (self.previous, self.next, self.moment):
+            tools.addWidget(widget)
+        tools.addStretch(1)
+        layout.addLayout(tools)
+        layout.addWidget(QLabel(tr("Result:")))
+        self.preview = QLabel()
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        area = QScrollArea()
+        area.setWidget(self.preview)
+        area.setWidgetResizable(True)
+        area.setMinimumHeight(150)
+        layout.addWidget(area, 1)
+        layout.addWidget(self.buttons)
+        self.show_moment(0)
+
+    def show_moment(self, place: int) -> None:
+        self.place = place
+        record = self.records[place]
+        self.art = self.art_of(self.index.sessions[record["session"]])
+        self.scene = Scene(self.index, record)
+        self.target = self.scene.numbers.index(self.number)
+        self.chosen = []
+        self.previous.setEnabled(place > 0)
+        self.next.setEnabled(place < len(self.records) - 1)
+        self.moment.setText(tr("{n} of {total} · frame {frame}").format(
+            n=place + 1, total=len(self.records), frame=record["frame"]))
+        self._show()
+
+    def toggle_at(self, x: int, y: int) -> None:
+        item = pick(self.art, self.scene.tiles, x, y)
+        if item is None or item == self.target:
+            return
+        if item in self.chosen:
+            self.chosen.remove(item)
+        else:
+            self.chosen.append(item)
+        self._show()
+
+    def _show(self) -> None:
+        width, height = self.index.screen
+        scene = self.scene
+        everything = np.zeros((height, width), dtype=np.uint32)
+        for tiles, colors in reversed(list(zip(scene.tiles, scene.colors))):
+            self.art.draw(tiles, colors, scene.palette, width, height, everything)
+        outlines = [(scene.box(item), QColor(150, 150, 170, 130), 1) for item in range(len(scene.tiles))
+                    if item != self.target and item not in self.chosen]
+        outlines += [(scene.box(item), QColor(CHARACTER_COLORS[1]), 2) for item in self.chosen]
+        outlines.append((scene.box(self.target), QColor(CHARACTER_COLORS[0]), 3))
+        self.canvas.show_picture(to_image(everything), outlines)
+
+        items = sorted([self.target, *self.chosen])
+        placed = [tile for item in items for tile in scene.tiles[item]]
+        box = tiles_rect(placed)
+        picture = self.art.draw([(code, x - box.x(), y - box.y(), flips) for code, x, y, flips in placed],
+                                [color for item in items for color in scene.colors[item]], scene.palette,
+                                box.width(), box.height())
+        self.preview.setPixmap(QPixmap.fromImage(to_image(picture)))
+        self.save_button.setEnabled(bool(self.chosen))
+
+    def fixes(self) -> list[dict]:
+        return sprite_fixes.join_fixes(self.scene.tiles[self.target], [self.scene.tiles[item] for item in self.chosen])
+
+
+def fix_text(fix: dict) -> str:
+    if fix["type"] == sprite_fixes.SPLIT:
+        return tr("Merged together: divided into {n} characters").format(n=len(set(fix["pieces"])))
+    if fix["type"] == sprite_fixes.JOIN:
+        return tr("Missing parts: one piece added")
+    return tr("Discarded")
+
+
+class FixesDialog(FixDialog):
+    """The corrections of a game, to remove the wrong ones."""
+
+    def __init__(self, fixes: list[dict], art: SpriteArt | None, parent: QWidget | None = None):
+        super().__init__(tr("Sprite corrections"), parent)
+        self.resize(460, 480)
+        self.remaining = list(fixes)
+        self.art = art
+        layout = QVBoxLayout(self)
+        layout.addWidget(_explanation(tr(
+            "They are applied every time the sheets of this game are generated, in this order. Removing one can "
+            "make useless the later ones that start from its result."), 430))
+        self.list = QListWidget()
+        self.list.setIconSize(QPixmap(72, 72).size())
+        self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        for fix in self.remaining:
+            self.list.addItem(QListWidgetItem(self._icon(fix), fix_text(fix)))
+        layout.addWidget(self.list, 1)
+        self.remove_button = QPushButton(tr("Remove"))
+        self.remove_button.setEnabled(False)
+        self.remove_button.clicked.connect(self.remove_selected)
+        self.list.itemSelectionChanged.connect(
+            lambda: self.remove_button.setEnabled(bool(self.list.selectedItems())))
+        self.buttons.addButton(self.remove_button, QDialogButtonBox.ButtonRole.ActionRole)
+        layout.addWidget(self.buttons)
+
+    def _icon(self, fix: dict) -> QIcon:
+        if self.art is None:
+            return QIcon()
+        pose = sprite_fixes.fix_pose(fix)
+        box = tiles_rect(pose)
+        return QIcon(QPixmap.fromImage(to_image(
+            self.art.draw(list(pose), [0] * len(pose), None, box.width(), box.height()))))
+
+    def remove_selected(self) -> None:
+        for row in sorted((self.list.row(item) for item in self.list.selectedItems()), reverse=True):
+            self.list.takeItem(row)
+            del self.remaining[row]

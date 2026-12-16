@@ -1,0 +1,175 @@
+import environment  # noqa: F401  (Italian texts, fixture game profiles: see tests/environment.py)
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import numpy as np
+from PIL import Image
+from PySide6.QtWidgets import QApplication
+
+from pysg import sprite_fixes as fixes
+from pysg.boards import capcom_cps1 as cps1
+from pysg.layout import Cell, Panel, Sheet, render_sheet
+from pysg.results_view import SpritePanel
+
+
+def entry(index, x, y, code, color=3, flip=False):
+    """A 16x16 sprite list entry."""
+    return cps1.Cps1Sprite(index, x, y, code, color | (0x20 if flip else 0)), [(code, x, y)]
+
+
+def pose(group):
+    return fixes.normalized(fixes.group_tiles(group, bool))
+
+
+def codes(groups):
+    return [[tiles[0][0] for _, tiles in group] for group in groups]
+
+
+class SpriteFixerTest(unittest.TestCase):
+    def apply(self, corrections, groups):
+        self.fixer = fixes.SpriteFixer(corrections, bool)       # tile 0 = empty
+        return self.fixer.apply(groups)
+
+    def two(self, x=50, flip=False):
+        """Two characters of two tiles each in one object."""
+        places = [(0, 0, 1), (0, 16, 2), (24, 0, 3), (24, 16, 4)]
+        return [entry(i, x + (24 - dx if flip else dx), 80 + dy, code, flip=flip)
+                for i, (dx, dy, code) in enumerate(places)]
+
+    def test_split_also_works_moved_and_mirrored(self):
+        fix = fixes.split_fix(pose(self.two()), [0, 0, 1, 1])
+        for group in (self.two(), self.two(200), self.two(200, flip=True)):
+            self.assertEqual(codes(self.apply([fix], [group])), [[1, 2], [3, 4]])
+        other = self.two()[:3]
+        self.assertEqual(self.apply([fix], [other]), [other])
+        self.assertEqual(self.fixer.hits, {})
+
+    def test_split_needs_two_characters(self):
+        with self.assertRaises(ValueError):
+            fixes.split_fix(pose(self.two()), [0, 0, 0, 0])
+
+    def test_join_takes_the_parts_at_the_same_distance_only(self):
+        body, head, hand = [entry(5, 100, 80, 1)], [entry(2, 104, 64, 2)], [entry(9, 116, 84, 3)]
+        tiles = [fixes.group_tiles(group, bool) for group in (body, head, hand)]
+        corrections = fixes.join_fixes(tiles[0], tiles[1:])
+        self.assertEqual([(fix["dx"], fix["dy"]) for fix in corrections], [(4, -16), (16, 20)])
+        self.assertEqual(codes(self.apply(corrections, [head, body, hand])), [[2, 1, 3]])      # drawing order kept
+        mirrored = [[entry(2, 96, 64, 2, flip=True)], [entry(5, 100, 80, 1, flip=True)], [entry(9, 84, 84, 3, flip=True)]]
+        self.assertEqual(codes(self.apply(corrections, mirrored)), [[2, 1, 3]])
+        far = [entry(2, 150, 64, 2)]
+        self.assertEqual(codes(self.apply(corrections, [far, body, hand])), [[2], [1], [3]])
+
+    def test_discard_and_order(self):
+        split = fixes.split_fix(pose(self.two()), [0, 0, 1, 1])
+        drop = fixes.discard_fix(pose(self.two()[2:]))          # a piece made by the first correction
+        self.assertEqual(codes(self.apply([split, drop], [self.two(), self.two(200)])), [[1, 2], [1, 2]])
+        self.assertEqual(self.fixer.hits, {0: 2, 1: 2})
+        self.assertEqual(len(self.apply([drop, split], [self.two()])), 2)
+
+    def test_the_board_draws_a_join_with_parts_flipped_differently(self):
+        board = cps1.Cps1Board(SimpleNamespace(layer_control=0))
+        board.empty_code = 0
+        body, hand = entry(0, 100, 80, 1), entry(1, 116, 80, 2, flip=True)
+        sprite = board._descriptor([body, hand])
+        self.assertEqual(sprite.parts, ((0, 0, 0, 0), (16, 0, 0, 1)))
+        self.assertEqual(sprite.tile_codes, (1, 2))
+
+    def test_file_round_trip_and_errors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dino" / "sprite_fixes.json"
+            saved = [fixes.split_fix(pose(self.two()), [0, 0, 1, 1]), fixes.discard_fix(((7, 0, 0, 0),))]
+            fixes.save_fixes(path, saved)
+            self.assertEqual(fixes.load_fixes(path), saved)
+            self.assertEqual(fixes.fixes_digest(fixes.load_fixes(path)), fixes.fixes_digest(saved))
+            path.write_text('{"fixes": [{"type": "split", "pose": [[1, 0, 0, 0]], "pieces": [0]}]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                fixes.load_fixes(path)
+            fixes.save_fixes(path, [])
+            self.assertFalse(path.exists())
+            self.assertEqual(fixes.load_fixes(path), [])
+
+
+class CorrectionPanelTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.sprites = self.root / "output"
+        self.sprites.mkdir()
+        session = SimpleNamespace(path=Path("dino_play"), manifest={"setname": "dino",
+                                                                    "screen": {"width": 384, "height": 224}})
+        builder = fixes.IndexBuilder([session], bool)
+        one, two = [entry(0, 10, 10, 1), entry(1, 26, 10, 2)], [entry(2, 80, 10, 3)]
+        builder.add_frame(0, 30, 4, [("a", one, 3), ("b", two, 3)])
+        builder.add_frame(0, 35, 4, [("a", one, 3)])            # too close to the first: not kept
+        picture = np.full((16, 16), 0xFFFFFFFF, dtype=np.uint32)
+        places = []
+        image = render_sheet(Sheet([Panel([Cell(picture, ref=builder.numbers["a"]),
+                                           Cell(picture, ref=builder.numbers["b"])], 2, 16, 16, title="T",
+                                          variable_cells=True)], legend=["legend"], scale=2), places)
+        image.save(self.sprites / "sheet_sprites_grouped.png")
+        builder.files["sheet_sprites_grouped.png"] = {"size": list(image.size), "cells": places}
+        builder.save(self.sprites / fixes.INDEX_FILE, [])
+        self.image, self.places = image, places
+        for target in ("pysg.game_data.local_game_dir", "pysg.sprite_fixes.game_fixes"):
+            patcher = patch(target, side_effect=self._local if "local" in target else self._fixes)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _local(self, setname, root=None):
+        return self.root / "local" / setname
+
+    def _fixes(self, setname, parent=None):
+        return fixes.load_fixes(self._local(setname) / "sprite_fixes.json")
+
+    def test_the_index_gives_the_place_of_each_sprite(self):
+        index = fixes.SheetIndex.load(self.sprites)
+        x, y, width, height, number = self.places[0]
+        self.assertEqual(Image.open(self.sprites / "sheet_sprites_grouped.png").convert("RGBA").getpixel(
+            (x + width // 2, y + height // 2)), (255, 255, 255, 255))
+        self.assertEqual(index.object_at("sheet_sprites_grouped.png", x + 3, y + 3), number)
+        self.assertIsNone(index.object_at("sheet_sprites_grouped.png", 1, 1))
+        self.assertEqual(index.seen[number], [0])
+        self.assertEqual(index.frames[0]["objects"], [[0, 10, 10, 3], [1, 80, 10, 3]])
+        self.assertEqual(index.pose(0), ((1, 0, 0, 0), (2, 16, 0, 0)))
+
+    def test_right_click_discard_undo(self):
+        panel = SpritePanel()
+        panel.load(self.sprites, "dino", self.root / "sessions")
+        x, y, _, _, number = self.places[0]
+        texts = lambda place: [action.text() for action in panel.fix_menu(place[0] + 5, place[1] + 5).actions()]
+        self.assertEqual(texts(self.places[0]), ["Fusi insieme…", "Mancano parti…", "Scarta dagli sheet"])
+        self.assertEqual(texts(self.places[1]), ["Mancano parti…", "Scarta dagli sheet"])      # one block only
+        self.assertIsNone(panel.fix_menu(1, 1))
+        self.assertTrue(panel.apply_button.isHidden())
+        panel.correct(number, fixes.DISCARD)
+        self.assertFalse(panel.apply_button.isHidden())
+        self.assertEqual(len(self._fixes("dino")), 1)
+        self.assertEqual(len(texts(self.places[0])), 2)
+        reloaded = SpritePanel()
+        reloaded.load(self.sprites, "dino", self.root / "sessions")
+        self.assertEqual(len(reloaded.fixes), 1)
+        panel.fix_menu(x + 5, y + 5).actions()[-1].trigger()
+        self.assertEqual(self._fixes("dino"), [])
+        self.assertTrue(panel.apply_button.isHidden())
+
+    def test_sheets_without_index_say_so(self):
+        (self.sprites / fixes.INDEX_FILE).unlink()
+        panel = SpritePanel()
+        panel.load(self.sprites, "dino", self.root / "sessions")
+        actions = panel.fix_menu(5, 5).actions()
+        self.assertEqual([action.isEnabled() for action in actions], [False])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,7 +10,16 @@ import numpy as np
 from PySide6.QtCore import Qt, QUrl, Signal
 
 from .i18n import N_, tr
-from PySide6.QtGui import QColor, QDesktopServices, QImage, QPalette, QPixmap
+from PySide6.QtGui import (
+    QColor,
+    QDesktopServices,
+    QGuiApplication,
+    QImage,
+    QPainter,
+    QPalette,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -18,6 +27,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -448,6 +458,8 @@ class AudioPanel(QWidget):
 class SpritePanel(QWidget):
     """Published sheets grouped by folder, with a zoomable viewer."""
 
+    regenerate_requested = Signal()     # make the sheets again, with the corrections of the user
+
     ZOOMS = {"100%": 1.0, "200%": 2.0, "50%": 0.5, N_("Fit to width"): None}   # first = default
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -484,6 +496,14 @@ class SpritePanel(QWidget):
         tools.addWidget(self.grid)
         self.size_label = QLabel("")
         tools.addWidget(self.size_label, 1)
+        self.fixes_button = QPushButton()
+        self.fixes_button.setToolTip(tr("The wrong sprites you reported (right click on a sprite)"))
+        self.fixes_button.clicked.connect(self.show_fixes)
+        self.apply_button = QPushButton(tr("Apply the corrections"))
+        self.apply_button.setToolTip(tr("Generates the sheets again from the same sessions, with your corrections"))
+        self.apply_button.clicked.connect(self.regenerate_requested)
+        tools.addWidget(self.fixes_button)
+        tools.addWidget(self.apply_button)
         self.open_button = QPushButton(tr("Open in the Windows viewer"))
         self.open_button.clicked.connect(self.open_external)
         tools.addWidget(self.open_button)
@@ -498,6 +518,8 @@ class SpritePanel(QWidget):
         self.scroll.viewport().setAutoFillBackground(True)
         self.image = QLabel()
         self.image.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.image.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.image.customContextMenuRequested.connect(self._context_menu)
         self.scroll.setWidget(self.image)
         viewer_layout.addWidget(self.scroll, 1)
         splitter.addWidget(viewer)
@@ -508,9 +530,11 @@ class SpritePanel(QWidget):
         self.pixmap: QPixmap | None = None
         self.current_path: Path | None = None
         self.open_button.setEnabled(False)
+        self._load_fixes(None, None, None)
 
-    def load(self, sprites_dir: Path | None) -> None:
+    def load(self, sprites_dir: Path | None, setname: str | None = None, sessions_dir: Path | None = None) -> None:
         self.sheets.clear()
+        self._load_fixes(sprites_dir, setname, sessions_dir)
         self.pixmap, self.current_path = None, None
         self.image.clear()
         self.size_label.setText("")
@@ -520,7 +544,10 @@ class SpritePanel(QWidget):
             self.info.setText(tr("No sheet published for this game (use \"{button}\").").format(
                 button=tr("Generate sprite sheets")))
             return
-        self.info.setText(tr("{n} sheets in {folder}").format(n=len(sheets), folder=sprites_dir))
+        text = tr("{n} sheets in {folder}").format(n=len(sheets), folder=sprites_dir)
+        if self.index is not None:
+            text += " · " + tr("right click on a wrong sprite to correct it")
+        self.info.setText(text)
         folders: dict[str, QTreeWidgetItem] = {}
         first = None
         for path in sheets:
@@ -567,6 +594,7 @@ class SpritePanel(QWidget):
             self.image.setText(tr("Cannot open {name}").format(name=self.current_path.name))
             self.size_label.setText("")
             return
+        self._mark_corrected()
         self.size_label.setText(f"{self.current_path.name} · {self.pixmap.width()} x {self.pixmap.height()} px")
         self._apply_zoom(keep_position=False)
         if fractions is not None:
@@ -612,6 +640,150 @@ class SpritePanel(QWidget):
             view = self.scroll.viewport()
             self.scroll.horizontalScrollBar().setValue(int(fractions[0] * shown.width() - view.width() / 2))
             self.scroll.verticalScrollBar().setValue(int(fractions[1] * shown.height() - view.height() / 2))
+
+    # ------------------------------------------------------------------------------------ corrections (sprite_fixes)
+    def _load_fixes(self, sprites_dir: Path | None, setname: str | None, sessions_dir: Path | None) -> None:
+        from . import game_data, sprite_fixes
+        from .sprite_fix_view import SessionArt
+
+        self.sprites_dir = sprites_dir
+        self.index = sprite_fixes.SheetIndex.load(sprites_dir) if sprites_dir and setname else None
+        self.fixes: list[dict] = []
+        self.fixes_path: Path | None = None
+        self.art = SessionArt(sessions_dir)
+        if self.index is not None:
+            self.fixes_path = game_data.local_game_dir(setname) / game_data.SPRITE_FIXES_FILE
+            try:
+                self.fixes = sprite_fixes.game_fixes(setname)
+            except ValueError as exc:       # not a list of corrections: never overwrite it
+                self.index = None
+                self._warn(str(exc))
+        self._update_fixes()
+
+    def _warn(self, text: str) -> None:
+        from PySide6.QtWidgets import QMessageBox
+
+        QMessageBox.warning(self, tr("Sprite corrections"), text)
+
+    def _update_fixes(self) -> None:
+        from .sprite_fixes import fixes_digest
+
+        self.fixes_button.setVisible(self.index is not None and bool(self.fixes))
+        self.fixes_button.setText(tr("Corrections ({n})…").format(n=len(self.fixes)))
+        self.apply_button.setVisible(self.index is not None and self.index.fixes != fixes_digest(self.fixes))
+
+    def _sheet(self) -> str | None:
+        """Name of the shown sheet in the index, None if its pixels are not in their place (grid lines removed)."""
+        if self.index is None or self.current_path is None or self.pixmap is None:
+            return None
+        name = self.current_path.relative_to(self.sprites_dir).as_posix()
+        size = self.index.sheets.get(name, {}).get("size")
+        return name if size == [self.pixmap.width(), self.pixmap.height()] else None
+
+    def _mark_corrected(self) -> None:
+        """Orange frame and bar on the sprites corrected after the sheet was made."""
+        from .sprite_fixes import fix_key
+
+        name = self._sheet()
+        keys = {fix_key(fix) for fix in self.fixes}
+        if name is None or not keys:
+            return
+        painter = QPainter(self.pixmap)
+        painter.setPen(QPen(QColor("#ff5a1f"), 3))
+        for x, y, width, height, number in self.index.sheets[name]["cells"]:
+            if self.index.key(number) in keys:
+                painter.drawRect(x + 1, y + 1, width - 3, height - 3)
+                painter.drawLine(x, y + height, x + width, y)
+        painter.end()
+
+    def object_at(self, x: float, y: float) -> int | None:
+        """The sprite at a point of the shown (zoomed) image."""
+        name = self._sheet()
+        if name is None or not self.image.width():
+            return None
+        factor = self.pixmap.width() / self.image.width()
+        return self.index.object_at(name, int(x * factor), int(y * factor))
+
+    def _context_menu(self, position) -> None:
+        menu = self.fix_menu(position.x(), position.y())
+        if menu is not None:
+            menu.exec(self.image.mapToGlobal(position))
+
+    def fix_menu(self, x: float, y: float) -> QMenu | None:
+        """What can be wrong with the sprite at a point of the image."""
+        from . import sprite_fixes
+
+        if self.pixmap is None or self.pixmap.isNull():
+            return None
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        if self.index is None:
+            menu.addAction(tr("Corrections work on CPS-1 sheets: if this is one, generate it again")).setEnabled(False)
+            return menu
+        if self._sheet() is None:
+            if self.grid.isChecked():
+                return None                 # a sheet of background tiles
+            menu.addAction(tr("Turn the grid on to correct a sprite")).setEnabled(False)
+            return menu
+        number = self.object_at(x, y)
+        if number is None:
+            return None
+        key = self.index.key(number)
+        kinds = {fix["type"] for fix in self.fixes if sprite_fixes.fix_key(fix) == key}
+        if kinds & {sprite_fixes.SPLIT, sprite_fixes.DISCARD}:
+            menu.addAction(tr("Already corrected: apply the corrections to see the result")).setEnabled(False)
+        else:
+            if not kinds and len(self.index.objects[number]) > 1:
+                menu.addAction(tr("Merged together…"), lambda: self.correct(number, sprite_fixes.SPLIT))
+            menu.addAction(tr("Missing parts…"), lambda: self.correct(number, sprite_fixes.JOIN))
+            if not kinds:
+                menu.addAction(tr("Discard from the sheets"), lambda: self.correct(number, sprite_fixes.DISCARD))
+        if kinds:
+            menu.addAction(tr("Remove the correction"), lambda: self.set_fixes(
+                [fix for fix in self.fixes if sprite_fixes.fix_key(fix) != key]))
+        return menu
+
+    def correct(self, number: int, kind: str) -> None:
+        """Ask the details of a correction and add it."""
+        from . import sprite_fixes
+        from .sprite_fix_view import JoinDialog, SplitDialog
+
+        if kind == sprite_fixes.DISCARD:
+            self.set_fixes(self.fixes + [sprite_fixes.discard_fix(self.index.pose(number))])
+            return
+        names = [self.index.sessions[self.index.frames[frame]["session"]] for frame in self.index.seen[number]]
+        if not self.art.exists(names[0]):
+            self._warn(tr("The captured session of this sprite is no longer there: {name}").format(name=names[0]))
+            return
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)    # the graphics ROM is decoded once
+        try:
+            dialog = (SplitDialog(self.index, self.art(names[0]), number, self) if kind == sprite_fixes.SPLIT
+                      else JoinDialog(self.index, self.art, number, self))
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if dialog.exec():
+            self.set_fixes(self.fixes + dialog.fixes())
+        dialog.deleteLater()
+
+    def set_fixes(self, fixes: list[dict]) -> None:
+        from .sprite_fixes import save_fixes
+
+        try:
+            save_fixes(self.fixes_path, fixes)
+        except OSError as exc:
+            self._warn(tr("Cannot save the corrections: {error}").format(error=exc))
+            return
+        self.fixes = fixes
+        self._update_fixes()
+        self.show_selected(keep_position=True)
+
+    def show_fixes(self) -> None:
+        from .sprite_fix_view import FixesDialog
+
+        dialog = FixesDialog(self.fixes, self.art(self.index.sessions[0]), self)
+        if dialog.exec() and dialog.remaining != self.fixes:
+            self.set_fixes(dialog.remaining)
+        dialog.deleteLater()
 
     def open_external(self) -> None:
         if self.current_path is not None:

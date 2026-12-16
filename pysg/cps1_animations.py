@@ -16,6 +16,7 @@ from .boards import capcom_cps1 as cps1
 from .boards import capcom_cps2 as cps2
 from .cps2_animations import Cps2Objects
 from .i18n import tr
+from .sprite_fixes import SpriteFixer, game_fixes
 
 
 def is_cps1_session(session) -> bool:
@@ -39,6 +40,7 @@ class Cps1Objects(Cps2Objects):
     shot_lag = cps1.STATE_LAG_FRAMES
     grouping = cps1.GROUPING_GRID
     linked: dict[int, int] = {}
+    fixer = None                                    # sprite_fixes.SpriteFixer: the corrections made by the user
     poses: "cps1.PoseSplitter | None" = None        # contact grouping: learned at the first frame read
 
     def __init__(self, session):
@@ -53,6 +55,9 @@ class Cps1Objects(Cps2Objects):
         self.objects = session.item_frames(cps1.SPRITE_LIST_ITEM)
         self.grouping = cps1.profile_grouping(manifest["setname"], manifest.get("parent"))
         self.linked = cps1.profile_linked_colors(manifest["setname"], manifest.get("parent"))
+        fixes = game_fixes(manifest["setname"], manifest.get("parent"))
+        if fixes:
+            self.fixer = SpriteFixer(fixes, self._drawn)
         flipped = cps1.flipped_samples(session)
         if flipped:     # positions upside down: movements reversed, clicks on the screenshots off
             print(tr(cps1.FLIP_WARNING).format(session=session.path.name, count=flipped))
@@ -60,6 +65,9 @@ class Cps1Objects(Cps2Objects):
         self.width, self.height = int(screen["width"]), int(screen["height"])
         self.layouts: list[tuple] = []
         self._ids: dict[tuple, int] = {}
+
+    def _drawn(self, tile: int) -> bool:
+        return tile < len(self.tiles) and not self.empty(tile)
 
     def indexes(self) -> list[int]:
         from .session import share_has_frame
@@ -99,12 +107,13 @@ class Cps1Objects(Cps2Objects):
         runs = self._runs(index)
         if contact:
             if self.poses is None:
-                poses = cps1.PoseSplitter(lambda tile: tile < len(self.tiles) and not self.empty(tile),
-                                          self.width, self.height)
+                poses = cps1.PoseSplitter(self._drawn, self.width, self.height)
                 for number in self.indexes():
                     poses.learn(self._runs(number))
                 self.poses = poses
             runs = self.poses.split(runs)
+        if self.fixer is not None:
+            runs = self.fixer.apply(runs)
         for run in runs:
             # grid: the run is one part; contact: every entry of the run is a part with its own colour group
             pieces = [[entry] for entry in run] if contact else [run]

@@ -494,20 +494,25 @@ class Cps1Board:
     # holes of the grid of a grouped object. None = no grouping (one descriptor per entry).
     empty_code: int | None = None
 
+    fixer = None                            # sprite_fixes.SpriteFixer: the corrections made by the user
     poses: "PoseSplitter | None" = None     # contact grouping: splits overlapping characters (see learn_poses)
 
     def learn_poses(self, frames, nonempty, width: int, height: int) -> None:
         """First pass over the sprite lists to be read: the poses seen alone (PoseSplitter)."""
-        self.poses = None
+        self.poses, fixer, self.fixer = None, self.fixer, None
         poses = PoseSplitter(lambda tile: bool(nonempty[tile % len(nonempty)]), width, height)
         for objects in frames:
             poses.learn(self._object_groups(objects))
-        self.poses = poses
+        self.poses, self.fixer = poses, fixer
 
     def iter_sprite_objects(self, objects) -> list[cps2.Cps2Sprite]:
         """The sprite list as CPS-2 sprite descriptors (ROM tile codes in screen order, x / y with the screen
         origin like CPS-2). With `empty_code`, the entries of one object are joined (group_entries)."""
         return [self._descriptor(group) for group in self._object_groups(objects)]
+
+    def sprite_objects(self, objects) -> list[tuple[cps2.Cps2Sprite, list]]:
+        """iter_sprite_objects with the group of sprite list entries of each object."""
+        return [(self._descriptor(group), group) for group in self._object_groups(objects)]
 
     def _object_groups(self, objects) -> list:
         entries = []
@@ -520,7 +525,9 @@ class Cps1Board:
         if self.empty_code is None:
             return [[entry] for entry in entries]
         groups = group_entries(entries, self.grouping, self.linked)
-        return self.poses.split(groups) if self.poses is not None else groups
+        if self.poses is not None:
+            groups = self.poses.split(groups)
+        return self.fixer.apply(groups) if self.fixer is not None else groups
 
     def _descriptor(self, group) -> cps2.Cps2Sprite:
         first = group[0][0]
@@ -536,16 +543,19 @@ class Cps1Board:
             top = min(y for _, _, y in tiles)
             width = (max(x for _, x, _ in tiles) - left + 15) // 16 + 1
             height = (max(y for _, _, y in tiles) - top + 15) // 16 + 1
-            colors = {sprite.attr & 0x1F for sprite, _ in group}
-            if len(colors) == 1 and not any((x - left) % 16 or (y - top) % 16 for _, x, y in tiles):
+            looks = {sprite.attr & 0x7F for sprite, _ in group}
+            if len(looks) == 1 and not any((x - left) % 16 or (y - top) % 16 for _, x, y in tiles):
                 grid = [self.empty_code] * (width * height)
                 for tile, x, y in tiles:
                     grid[(y - top) // 16 * width + (x - left) // 16] = tile
                 codes = tuple(grid)
-            else:       # blocks off the 16-pixel grid or with linked colour groups (contact grouping)
+            else:       # blocks off the 16-pixel grid, with linked colour groups (contact grouping) or joined by hand
                 codes = tuple(tile for tile, _, _ in tiles)
                 parts = tuple((x - left, y - top, ((sprite.attr & 0x1F) - (attr & 0x1F)) & 0x1F)
                               for sprite, entry_tiles in group for _, x, y in entry_tiles)
+                if len({look & 0x60 for look in looks}) > 1:        # parts flipped unlike the first one
+                    flips = [((sprite.attr ^ attr) >> 5) & 3 for sprite, entry_tiles in group for _ in entry_tiles]
+                    parts = tuple((*part, flip) for part, flip in zip(parts, flips))
         return cps2.Cps2Sprite(
             x=(left + SCREEN_ORIGIN_X) & 0x1FF, y=(top + SCREEN_ORIGIN_Y) & 0x1FF, width=width, height=height,
             color_group=attr & 0x1F, flip_x=bool(attr & 0x20), flip_y=bool(attr & 0x40), priority=0,

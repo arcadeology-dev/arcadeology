@@ -24,6 +24,7 @@ from .i18n import tr
 from .boards.capcom_cps2 import Cps2LayerImage, Cps2Sprite
 from .boards import gng as board
 from .session import Session, SparseShareFrames, share_has_frame
+from .sprite_fixes import INDEX_FILE, IndexBuilder, SpriteFixer, game_fixes
 
 ROOT = paths.DATA_DIR      # sessions/ and output/ (the project folder from the sources)
 
@@ -312,10 +313,11 @@ def merge_session_palettes(
     return palettes, maps, origins
 
 
-def save_sheet_pages(sheet, output: Path, name: str) -> list[str]:
+def save_sheet_pages(sheet, output: Path, name: str, index: dict | None = None) -> list[str]:
     """Render and save a sheet; if it is taller than layout.MAX_SHEET_HEIGHT, save pages <stem>_001.png, ...
 
-    `name` may contain a sub-folder (level3/sheet_sprites.png). Returns the relative names written."""
+    `name` may contain a sub-folder (level3/sheet_sprites.png). Returns the relative names written. `index` receives
+    the size of each page and the places of its cells (sprite_fixes.IndexBuilder.files)."""
     from PIL import Image
 
     from .layout import render_sheet, split_sheet_pages
@@ -331,7 +333,11 @@ def save_sheet_pages(sheet, output: Path, name: str) -> list[str]:
         names = [str(target.with_name(f"{target.stem}_{number:03d}{target.suffix}")).replace("\\", "/")
                  for number in range(1, len(pages) + 1)]
     for page, page_name in zip(pages, names):
-        render_sheet(page).save(output / page_name, optimize=True)
+        places: list = []
+        image = render_sheet(page, places)
+        image.save(output / page_name, optimize=True)
+        if index is not None:
+            index[page_name] = {"size": list(image.size), "cells": places}
     return names
 
 
@@ -370,6 +376,7 @@ def remove_cps2_published_sheets(directory: Path) -> None:
         "sheet_sprites_level*.png",
         "sheet_scroll*.png",
         "sheet_sprites_rom_*.png",
+        INDEX_FILE,
         "sheet_cps2_sprites_*.png",  # name used for the ROM pages before 2026-11-29
     ):
         for path in directory.glob(pattern):
@@ -407,7 +414,7 @@ def cps2_grouped_sheet(
         main = record["variants"][0]
         is_unknown = _cps2_unknown_colour(main)
         unknown += is_unknown
-        cells.append(Cell(main["image"], border=HIGHLIGHT if is_unknown else None))
+        cells.append(Cell(main["image"], border=HIGHLIGHT if is_unknown else None, ref=record.get("ref")))
     rows = (len(cells) + cols - 1) // cols
     return Sheet(
         [
@@ -445,15 +452,16 @@ def cps2_variant_sheet(
     from .layout import Cell, Panel, Sheet
 
     rows_with_variants = [
-        (index, record["variants"])
+        (index, record)
         for index, record in enumerate(pattern_records)
         if len(record["variants"]) > 1
     ]
     if not rows_with_variants:
         return None
-    vcols = min(CPS2_VARIANT_COLUMNS, max(len(variants) for _, variants in rows_with_variants))
+    vcols = min(CPS2_VARIANT_COLUMNS, max(len(record["variants"]) for _, record in rows_with_variants))
     cells, labels = [], []
-    for index, variants in rows_with_variants:
+    for index, record in rows_with_variants:
+        variants = record["variants"]
         for start in range(0, len(variants), vcols):
             chunk = variants[start:start + vcols]
             labels.append(f"{index:04X}" if start == 0 else f"{index:04X}+")
@@ -462,7 +470,7 @@ def cps2_variant_sheet(
                 group = min(variant["color_groups"])
                 palette_id = min(variant["palette_ids"])
                 caption = f"{tag}c{group:X} P{palette_id}" if palette_id >= 0 else f"{tag}c{group:X} P?"
-                cells.append(Cell(variant["image"], caption=caption))
+                cells.append(Cell(variant["image"], caption=caption, ref=record.get("ref")))
             cells.extend(Cell(None) for _ in range(vcols - len(chunk)))
     return Sheet(
         [
@@ -1639,6 +1647,10 @@ def cmd_cps2(args) -> None:
         # join the entries of one object (a character drawn tile by tile): holes of its grid = an empty ROM tile
         empty = np.flatnonzero(~nonempty)
         board.empty_code = int(empty[0]) if empty.size else None
+        fixes = game_fixes(str(session.manifest.get("setname")), session.manifest.get("parent"))
+        if fixes:
+            board.fixer = SpriteFixer(fixes, lambda tile: bool(nonempty[tile % len(nonempty)]))
+        sprite_index = IndexBuilder(sessions, lambda tile: bool(nonempty[tile % len(nonempty)]))
     palettes, palette_maps, palette_origins = merge_session_palettes(sessions)
     palette_width = palettes.shape[1] if palettes.size else 0
     from . import cps2_tilemaps
@@ -1677,7 +1689,7 @@ def cmd_cps2(args) -> None:
         screen = sessions[0].manifest["screen"]
         board.learn_poses(sprite_lists(), nonempty, int(screen["width"]), int(screen["height"]))
     session_records = []
-    for current, palette_map, levels in zip(sessions, palette_maps, level_maps):
+    for number, (current, palette_map, levels) in enumerate(zip(sessions, palette_maps, level_maps)):
         if cps1:
             object_rams = [current.item_frames(capcom_cps1.SPRITE_LIST_ITEM)]
             output_frames = bank_watch = None
@@ -1718,6 +1730,7 @@ def cmd_cps2(args) -> None:
             palette_id = palette_map.get(local_palette, -1)
             output_registers = output_frames[frame_index] if output_frames is not None else None
             frame_seen = set()
+            frame_objects = []      # CPS-1: for the index of the sheets
             if bank_watch is None:
                 banks_to_scan = range(len(object_rams))
             else:
@@ -1729,11 +1742,12 @@ def cmd_cps2(args) -> None:
                 if not share_has_frame(ram_frames, frame_index):
                     continue
                 sprites = (
-                    board.iter_sprite_objects(ram_frames[frame_index])
+                    board.sprite_objects(ram_frames[frame_index])
                     if cps1
-                    else board.iter_sprite_objects(ram_frames[frame_index], output_registers)
+                    else [(sprite, None) for sprite in
+                          board.iter_sprite_objects(ram_frames[frame_index], output_registers)]
                 )
-                for sprite in sprites:
+                for sprite, sprite_group in sprites:
                     codes = tuple(code % len(decoded) for code in sprite.tile_codes)
                     palette_base = sprite.color_group * board.COLOR_GRANULARITY
                     has_palette = (
@@ -1760,6 +1774,8 @@ def cmd_cps2(args) -> None:
                         sprite.parts,
                     )
                     sprite_patterns.setdefault(pattern, (sprite, codes))
+                    if cps1:
+                        frame_objects.append((pattern, sprite_group, sprite.color_group))
                     if contact and pattern not in whole_patterns:
                         if pattern not in placed_patterns:
                             placed_patterns[pattern] = capcom_cps1.placed_tiles(sprite, codes, nonempty)
@@ -1785,6 +1801,8 @@ def cmd_cps2(args) -> None:
                     if has_palette:
                         options = sprite_palette_options.setdefault(pattern, Counter())
                         options[(sprite.color_group, palette_id)] += 1
+            if frame_objects:
+                sprite_index.add_frame(number, int(frame_index), local_palette, frame_objects)
 
         session_records.append(
             {
@@ -1880,7 +1898,8 @@ def cmd_cps2(args) -> None:
 
     def render_object(codes, width, height, flip_x, flip_y, color_group, palette_id, parts=()):
         """A grid of width x height tiles of one colour group, or with `parts` tiles at pixel offsets, each with its
-        colour group offset (CPS-1 contact grouping), drawn in order (later tiles on top)."""
+        colour group offset and, if they are not all flipped alike, its flip bits relative to flip_x / flip_y (CPS-1
+        contact grouping and corrections); the first tile is on top, as in the sprite list of the hardware."""
         def pens_of(group):
             if palette_id < 0:
                 return gray
@@ -1888,14 +1907,15 @@ def cmd_cps2(args) -> None:
             return palettes[palette_id][base:base + board.COLOR_GRANULARITY]
 
         image = np.zeros((height * 16, width * 16), dtype=np.uint32)
-        for index, code in enumerate(codes):
-            pixels = decoded[code]
-            if flip_x:
+        for index in reversed(range(len(codes))):
+            pixels = decoded[codes[index]]
+            flips = parts[index][3] if parts and len(parts[index]) > 3 else 0
+            if flip_x != bool(flips & 1):
                 pixels = np.fliplr(pixels)
-            if flip_y:
+            if flip_y != bool(flips & 2):
                 pixels = np.flipud(pixels)
             if parts:
-                x, y, offset = parts[index]
+                x, y, offset = parts[index][:3]
                 tile = tile_image(pixels, pens_of((color_group + offset) & 0x1F), board.TRANSPARENT)
                 area = image[y:y + 16, x:x + 16]
                 opaque = pixels != board.TRANSPARENT
@@ -1961,6 +1981,7 @@ def cmd_cps2(args) -> None:
                 "codes": codes,
                 "variants": variants,
                 "samples": sprite_usage[pattern],
+                **({"ref": sprite_index.numbers[pattern]} if cps1 else {}),
             }
         )
 
@@ -2000,6 +2021,7 @@ def cmd_cps2(args) -> None:
                                    family_label),
                 output,
                 grouped_name,
+                sprite_index.files if cps1 else None,
             )
             grouped_sheets.extend(written)
             sheet_files.extend(written)
@@ -2007,7 +2029,8 @@ def cmd_cps2(args) -> None:
             variant_sheet = cps2_variant_sheet(records, cols, title, args.scale, Path(grouped_name).name,
                                                family_label)
             if variant_sheet is not None:
-                written = save_sheet_pages(variant_sheet, output, variant_name)
+                written = save_sheet_pages(variant_sheet, output, variant_name,
+                                           sprite_index.files if cps1 else None)
                 variant_sheets.extend(written)
                 sheet_files.extend(written)
                 files.extend(written)
@@ -2188,6 +2211,8 @@ def cmd_cps2(args) -> None:
             else "no_valid_palette_samples"
         ),
     }
+    if cps1:
+        sprite_index.save(output / INDEX_FILE, fixes)
     save_cps2_palette_origins(output / CPS2_PALETTE_ORIGINS, palette_origins)
     (output / report_name).write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
@@ -2199,11 +2224,14 @@ def cmd_cps2(args) -> None:
         output,
         session,
         # ROM pages are diagnostic (raw ROM, shared with the scroll layers): they stay in the work folder only
-        grouped_sheets + variant_sheets + tilemap_sheets + [report_name],
+        grouped_sheets + variant_sheets + tilemap_sheets + [report_name] + ([INDEX_FILE] if cps1 else []),
         cps2_publish_dir(args, session),
     )
     print(tr("{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated").format(
         family=family_label, tiles=report['observed_nonempty_elements'], patterns=report['observed_object_patterns'], sheets=len(sheet_files)))
+    if cps1 and board.fixer is not None:
+        print(tr("sprite corrections: {used} of {total} found in these sessions").format(
+            used=len(board.fixer.hits), total=len(fixes)))
     print(tr("output in {folder}").format(folder=output))
     if published_sheets is not None and (grouped_sheets or variant_sheets):
         print(tr("grouped and variant sheets copied to {folder}").format(folder=published_sheets))
