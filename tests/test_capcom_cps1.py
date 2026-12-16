@@ -258,6 +258,19 @@ class Cps1ContactGroupingTest(unittest.TestCase):
             (100, 50, 0x101, 3), (140, 50, 0x102, 3), (116, 58, 0x111, 0x0103)))     # head, tail, body
         self.assertEqual([sprite.tile_codes for sprite in sprites], [(0x101, 0x102, 0x111, 0x112)])
 
+    def test_a_picture_of_mirrored_quarters_is_one_object(self):
+        quarters = [(116, 66, 0x101, 0x0069), (100, 66, 0x101, 0x0049), (116, 50, 0x101, 0x0029),
+                    (100, 50, 0x101, 0x0009)]
+        smoke = (84, 50, 0x120, 0x1109)         # before it in the list, same colour, overlapping
+        again = [(x + 24, y, code, attr) for x, y, code, attr in quarters]      # a second explosion over the first
+        sprites = self.board().iter_sprite_objects(sprite_list(smoke, *quarters, *again))
+        self.assertEqual([len(sprite.tile_codes) for sprite in sprites], [4, 4, 4])
+        self.assertEqual({sprite.tile_codes for sprite in sprites[1:]}, {(0x101,) * 4})
+
+    def test_characters_face_to_face_stay_apart(self):
+        sprites = self.board().iter_sprite_objects(sprite_list((100, 50, 0x101, 0x0009), (116, 50, 0x101, 0x0029)))
+        self.assertEqual(len(sprites), 2)
+
     def test_patterns_cut_by_the_screen_edge_are_left_out_when_seen_complete(self):
         full = (2, 1, (1, 2), False, False, ())
         half = (1, 1, (2,), False, False, ())

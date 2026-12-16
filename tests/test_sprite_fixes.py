@@ -247,6 +247,8 @@ class CorrectionPanelTest(unittest.TestCase):
                          ["nothing", "hero with the shared shadow 5", "hero big", "hero small", "other"])
 
     def test_missing_parts_shows_what_lies_beyond_the_edge_of_the_screen(self):
+        from PySide6.QtCore import QRect
+
         from pysg.sprite_fix_view import JoinDialog
 
         session = SimpleNamespace(path=Path("dino_play"), manifest={"setname": "dino",
@@ -273,6 +275,13 @@ class CorrectionPanelTest(unittest.TestCase):
         inside = JoinDialog(index, art_of, builder.numbers["inside"])
         self.assertEqual(inside.area.getRect(), (0, 0, 384, 224))
         self.assertTrue(inside.edge_note.isHidden())
+        for available in (QRect(0, 0, 1536, 816), QRect(0, 0, 1024, 560)):      # the buttons stay on the screen
+            size = dialog.fitted_size(available)
+            self.assertLessEqual(size.height(), available.height() - dialog.DECORATION)
+            dialog.resize(size)
+            self.assertEqual(dialog.size(), size)
+            dialog.layout().setGeometry(dialog.rect())
+            self.assertTrue(dialog.rect().contains(dialog.buttons.geometry()))
 
     def test_results_of_the_corrections(self):
         pose = ((1, 0, 0, 0), (2, 40, 0, 0))

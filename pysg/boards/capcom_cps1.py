@@ -567,6 +567,7 @@ class Cps1Board:
 TOUCH_GAP = 2      # pixels between two tiles that still touch
 
 
+MIRRORED_MAX = 16       # most entries of a picture made of mirrored copies
 CONTACT_LOOKBACK = 2   # contact grouping: an entry may touch one of the last objects of its colour
 
 
@@ -579,12 +580,22 @@ def group_entries(entries, grouping: str = GROUPING_GRID, linked: dict[int, int]
     "contact" (Cadillacs and Dinosaurs): a character is a run of blocks of any size, 8 pixels off each other, in one
     colour group (or in groups `linked` by the profile: colour -> first colour of its set). An entry joins the last
     CONTACT_LOOKBACK objects of its colour with the same flip bits whose blocks overlap or touch it: touching two,
-    it makes them one (the head and the tail of a raptor, joined by the body drawn after them)."""
+    it makes them one (the head and the tail of a raptor, joined by the body drawn after them). Pictures made of
+    mirrored copies of a quarter or a half (explosions) come first, see mirrored_pictures: nothing else joins them."""
     groups = []
     if grouping == GROUPING_CONTACT:
         linked = linked or {}
         by_color: dict[int, list] = {}
-        for sprite, tiles in entries:
+        entries = list(entries)
+        pictures = mirrored_pictures(entries)
+        picture_end = 0
+        for place, (sprite, tiles) in enumerate(entries):
+            if place < picture_end:
+                continue
+            if place in pictures:
+                picture_end = pictures[place]
+                groups.append(entries[place:picture_end])
+                continue
             color = sprite.attr & 0x1F
             same = by_color.setdefault(linked.get(color, color), [])
             touched = [group for group in same[-CONTACT_LOOKBACK:] if _touches(group, sprite, tiles)]
@@ -735,6 +746,47 @@ def cut_patterns(placed: dict, whole: set) -> set:
 def _tiles_box(tiles) -> tuple[int, int, int, int]:
     return (min(x for _, x, _ in tiles), min(y for _, _, y in tiles),
             max(x for _, x, _ in tiles) + 16, max(y for _, _, y in tiles) + 16)
+
+
+def mirrored_pictures(entries) -> dict[int, int]:
+    """Pictures drawn with mirrored copies of their quarters or halves, as the explosions of Cadillacs and Dinosaurs:
+    entries that follow one another in the sprite list, {place of the first: place after the last}."""
+    pictures, start = {}, 0
+    while start < len(entries):
+        end = start + 1
+        while (end < len(entries) and end - start < MIRRORED_MAX
+               and entries[end][0].index == entries[end - 1][0].index + 1
+               and (entries[end][0].attr ^ entries[start][0].attr) & 0x1F == 0):
+            end += 1
+            if _is_mirrored(entries[start:end]):        # the shortest: another explosion may follow in the list
+                pictures[start] = end
+                break
+        start = pictures.get(start, start + 1)
+    return pictures
+
+
+def _is_mirrored(entries) -> bool:
+    """A connected outline equal to its mirror images, with the first and the last block drawn both upright and upside
+    down (so that a cloud of smoke before an explosion is not taken for a part of it). Characters do not pass: they
+    are never upside down."""
+    flips: dict[int, set] = {}
+    for entry, _ in entries:
+        flips.setdefault(entry.code, set()).add(entry.attr & 0x40)
+    if len(flips[entries[0][0].code]) < 2 or len(flips[entries[-1][0].code]) < 2:
+        return False
+    cells = {(x, y) for _, tiles in entries for _, x, y in tiles}
+    across = min(x for x, _ in cells) + max(x for x, _ in cells)
+    down = min(y for _, y in cells) + max(y for _, y in cells)
+    if any((across - x, y) not in cells or (x, down - y) not in cells for x, y in cells):
+        return False
+    reached = [next(iter(cells))]
+    missing = cells - set(reached)
+    while reached and missing:
+        x, y = reached.pop()
+        near = {cell for cell in missing if abs(cell[0] - x) <= 16 and abs(cell[1] - y) <= 16}
+        missing -= near
+        reached.extend(near)
+    return not missing
 
 
 def _touches(group, sprite, tiles) -> bool:

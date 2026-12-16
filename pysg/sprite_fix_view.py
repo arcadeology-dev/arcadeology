@@ -5,12 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
     QDialogButtonBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -184,8 +185,29 @@ def _explanation(text: str, width: int) -> QLabel:
     return label
 
 
+class PictureArea(QScrollArea):
+    """A picture that asks for its whole size but gives way, with scroll bars, where the screen is too small."""
+
+    def __init__(self, picture: QWidget, resizable: bool = False):
+        super().__init__()
+        self.setWidget(picture)
+        self.setWidgetResizable(resizable)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+    def sizeHint(self) -> QSize:
+        frame = 2 * self.frameWidth() + 2
+        picture = self.widget().sizeHint() if self.widgetResizable() else self.widget().size()
+        return picture + QSize(frame, frame)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(160, 120)
+
+
 class FixDialog(QDialog):
-    """Common part: Save / Cancel."""
+    """Common part: Save / Cancel, and a size that always keeps them on the screen."""
+
+    PREFERRED = QSize(0, 0)
+    DECORATION = 48         # pixels left to the title bar and the borders of the window
 
     def __init__(self, title: str, parent: QWidget | None):
         super().__init__(parent)
@@ -194,6 +216,26 @@ class FixDialog(QDialog):
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         self.save_button = self.buttons.button(QDialogButtonBox.StandardButton.Save)
+
+    def fitted_size(self, available: QRect) -> QSize:
+        for area in self.findChildren(PictureArea):         # sizes known only now that the pictures are drawn
+            if area.widget().layout() is not None:
+                area.widget().layout().invalidate()
+            area.updateGeometry()
+        self.layout().invalidate()
+        return self.sizeHint().expandedTo(self.PREFERRED).boundedTo(
+            available.size() - QSize(self.DECORATION // 2, self.DECORATION))
+
+    def showEvent(self, event) -> None:
+        if event.spontaneous():             # back from the taskbar
+            super().showEvent(event)
+            return
+        available = self.screen().availableGeometry()
+        self.resize(self.fitted_size(available))
+        super().showEvent(event)
+        left = min(self.x(), available.right() - self.width() - self.DECORATION // 4)
+        top = min(self.y(), available.bottom() - self.height() - self.DECORATION)
+        self.move(max(available.left(), left), max(available.top(), top))
 
 
 class SplitDialog(FixDialog):
@@ -231,17 +273,20 @@ class SplitDialog(FixDialog):
         tools.addStretch(1)
         layout.addLayout(tools)
 
-        body = QHBoxLayout()
+        content = QWidget()
+        body = QHBoxLayout(content)
         self.canvas = Canvas(max(2, min(6, 480 // max(self.box.width(), self.box.height()))), drag=True)
         self.canvas.pressed.connect(self.assign_at)
         body.addWidget(self.canvas, 0, Qt.AlignmentFlag.AlignTop)
-        previews = QVBoxLayout()
+        previews = QGridLayout()
         self.previews = [QLabel() for _ in CHARACTER_COLORS]
-        for label in self.previews:
-            previews.addWidget(label)
-        previews.addStretch(1)
+        for place, label in enumerate(self.previews):
+            previews.addWidget(label, place // 2, place % 2, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        previews.setRowStretch(2, 1)
+        previews.setColumnStretch(2, 1)
         body.addLayout(previews, 1)
-        layout.addLayout(body)
+        self.area = PictureArea(content, resizable=True)
+        layout.addWidget(self.area, 1)
 
         order = QHBoxLayout()
         order.addWidget(QLabel(tr("Division in drawing order")))
@@ -326,6 +371,7 @@ class JoinDialog(FixDialog):
     """Missing parts: moments of the capture where the object was seen, with everything else drawn there."""
 
     ZOOM = 2
+    RESULT_WIDTH = 220
     MARGIN = 16         # pixels around what lies beyond the edge of the screen
 
     def __init__(self, index: sprite_fixes.SheetIndex, art_of: SessionArt, number: int,
@@ -343,7 +389,18 @@ class JoinDialog(FixDialog):
             "captures (for example off the screen) cannot be recovered."), index.screen[0] * self.ZOOM))
         self.canvas = Canvas(self.ZOOM)
         self.canvas.pressed.connect(self.toggle_at)
-        layout.addWidget(self.canvas, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.view = PictureArea(self.canvas)
+        self.preview = QLabel()
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        result = PictureArea(self.preview, resizable=True)
+        result.setMinimumWidth(self.RESULT_WIDTH)
+        column = QVBoxLayout()
+        column.addWidget(QLabel(tr("Result:")))
+        column.addWidget(result, 1)
+        pictures = QHBoxLayout()            # side by side: screens are wide, not high
+        pictures.addWidget(self.view, 1)
+        pictures.addLayout(column)
+        layout.addLayout(pictures, 1)
         self.edge_note = _explanation(tr(
             "In every captured moment this sprite crosses the edge of the screen (white line): the game did not draw "
             "the rest. If no piece completes it, discard it from the sheets."), index.screen[0] * self.ZOOM)
@@ -363,14 +420,6 @@ class JoinDialog(FixDialog):
             tools.addWidget(widget)
         tools.addStretch(1)
         layout.addLayout(tools)
-        layout.addWidget(QLabel(tr("Result:")))
-        self.preview = QLabel()
-        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        area = QScrollArea()
-        area.setWidget(self.preview)
-        area.setWidgetResizable(True)
-        area.setMinimumHeight(150)
-        layout.addWidget(area, 1)
         layout.addWidget(self.buttons)
         self.show_moment(0)
 
@@ -412,6 +461,18 @@ class JoinDialog(FixDialog):
         self.moment.setText(tr("{n} of {total} · frame {frame}").format(
             n=place + 1, total=len(self.records), frame=record["frame"]))
         self._show()
+        self.center_on_sprite()
+
+    def center_on_sprite(self) -> None:
+        """Where the picture does not fit: the part with the sprite."""
+        middle = self.scene.box(self.target).translated(-self.area.x(), -self.area.y()).center() * self.ZOOM
+        self.view.ensureVisible(middle.x(), middle.y(), self.view.viewport().width() // 2,
+                                self.view.viewport().height() // 2)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.layout().activate()
+        self.center_on_sprite()
 
     def toggle_at(self, x: int, y: int) -> None:
         item = pick(self.art, self.scene.tiles, x + self.area.x(), y + self.area.y())
@@ -470,12 +531,13 @@ def fix_text(fix: dict) -> str:
 class FixesDialog(FixDialog):
     """The corrections of a game, to remove the wrong ones."""
 
+    PREFERRED = QSize(460, 480)
+
     def __init__(self, fixes: list[dict], art: SpriteArt | None, parent: QWidget | None = None, can_show=None):
         """`can_show`: whether the result of a correction is in the published sheets."""
         super().__init__(tr("Sprite corrections"), parent)
         self.can_show = can_show or (lambda fix: False)
         self.to_show: dict | None = None        # the correction whose result the user wants to see
-        self.resize(460, 480)
         self.remaining = list(fixes)
         self.art = art
         layout = QVBoxLayout(self)
