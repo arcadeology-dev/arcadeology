@@ -228,6 +228,14 @@ class Cps1ContactGroupingTest(unittest.TestCase):
         board.empty_code = 0
         return board
 
+    def test_a_tile_over_another_one_is_kept(self):
+        """A body on its own shadow, both on the same 16-pixel grid: the sheet showed the shadow only."""
+        sprites = self.board().iter_sprite_objects(sprite_list((100, 50, 0x101, 0x0103), (100, 50, 0x180, 0x0003)))
+        self.assertEqual(len(sprites), 1)
+        tiles = list(zip(sprites[0].tile_codes, (part[:2] for part in sprites[0].parts)))
+        self.assertEqual(len(tiles), 3)
+        self.assertEqual([place for _, place in tiles], [(0, 0), (16, 0), (0, 0)])     # the body first: on top
+
     def test_touching_blocks_off_the_grid_are_one_object_with_parts(self):
         board = self.board()
         board.linked = {3: 3, 5: 3}

@@ -544,12 +544,14 @@ class Cps1Board:
             width = (max(x for _, x, _ in tiles) - left + 15) // 16 + 1
             height = (max(y for _, _, y in tiles) - top + 15) // 16 + 1
             looks = {sprite.attr & 0x7F for sprite, _ in group}
-            if len(looks) == 1 and not any((x - left) % 16 or (y - top) % 16 for _, x, y in tiles):
+            # a tile over another one (a body on its own shadow) does not fit in a grid of one tile per place
+            overlaid = len({(x, y) for _, x, y in tiles}) < len(tiles)
+            if len(looks) == 1 and not overlaid and not any((x - left) % 16 or (y - top) % 16 for _, x, y in tiles):
                 grid = [self.empty_code] * (width * height)
                 for tile, x, y in tiles:
                     grid[(y - top) // 16 * width + (x - left) // 16] = tile
                 codes = tuple(grid)
-            else:       # blocks off the 16-pixel grid, with linked colour groups (contact grouping) or joined by hand
+            else:       # blocks off the 16-pixel grid or one over another, with linked colour groups (contact grouping) or joined by hand
                 codes = tuple(tile for tile, _, _ in tiles)
                 parts = tuple((x - left, y - top, ((sprite.attr & 0x1F) - (attr & 0x1F)) & 0x1F)
                               for sprite, entry_tiles in group for _, x, y in entry_tiles)
