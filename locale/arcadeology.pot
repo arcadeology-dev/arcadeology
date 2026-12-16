@@ -17,8 +17,8 @@ msgid "--sample-every must be greater than zero"
 msgstr ""
 
 #: pysg/__main__.py:1620
-#: pysg/__main__.py:2227
-#: pysg/__main__.py:2373
+#: pysg/__main__.py:2241
+#: pysg/__main__.py:2387
 #, python-brace-format
 msgid "invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)"
 msgstr ""
@@ -32,248 +32,248 @@ msgstr ""
 msgid "--min-palette-frames cannot be negative"
 msgstr ""
 
-#: pysg/__main__.py:1684
+#: pysg/__main__.py:1687
 #, python-brace-format
 msgid "{session}: the session contains no object RAM frames"
 msgstr ""
 
-#: pysg/__main__.py:1697
+#: pysg/__main__.py:1700
 #, python-brace-format
 msgid "Analysis {session}: frames"
 msgstr ""
 
-#: pysg/__main__.py:2180
+#: pysg/__main__.py:2194
 #, python-brace-format
 msgid "{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated"
 msgstr ""
 
-#: pysg/__main__.py:2182
+#: pysg/__main__.py:2196
 #, python-brace-format
 msgid "output in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2184
+#: pysg/__main__.py:2198
 #, python-brace-format
 msgid "grouped and variant sheets copied to {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2217
+#: pysg/__main__.py:2231
 #: pysg/animation_studio.py:112
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2222
-#: pysg/__main__.py:2368
+#: pysg/__main__.py:2236
+#: pysg/__main__.py:2382
 #, python-brace-format
 msgid "Sessions of different games: {names}"
 msgstr ""
 
-#: pysg/__main__.py:2232
-#: pysg/__main__.py:2377
+#: pysg/__main__.py:2246
+#: pysg/__main__.py:2391
 #, python-brace-format
 msgid "No session contains the read {read!r}"
 msgstr ""
 
-#: pysg/__main__.py:2245
+#: pysg/__main__.py:2259
 #, python-brace-format
 msgid "Neo Geo: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2255
-#: pysg/__main__.py:2390
+#: pysg/__main__.py:2269
+#: pysg/__main__.py:2404
 msgid "Sheets: levels"
 msgstr ""
 
-#: pysg/__main__.py:2278
+#: pysg/__main__.py:2292
 #, python-brace-format
 msgid "{session}: Neo Geo scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2295
+#: pysg/__main__.py:2309
 #, python-brace-format
 msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2312
+#: pysg/__main__.py:2326
 #, python-brace-format
 msgid "Compressing {name}: files"
 msgstr ""
 
-#: pysg/__main__.py:2319
+#: pysg/__main__.py:2333
 #, python-brace-format
 msgid "{name}: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2322
+#: pysg/__main__.py:2336
 #, python-brace-format
 msgid "{name}: already compressed"
 msgstr ""
 
-#: pysg/__main__.py:2324
+#: pysg/__main__.py:2338
 #, python-brace-format
 msgid "Total: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2363
+#: pysg/__main__.py:2377
 #: pysg/animation_studio.py:86
 #, python-brace-format
 msgid "{session}: Mega Drive data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2383
+#: pysg/__main__.py:2397
 #, python-brace-format
 msgid "Mega Drive: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2411
+#: pysg/__main__.py:2425
 #, python-brace-format
 msgid "{session}: Mega Drive scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2432
+#: pysg/__main__.py:2446
 #, python-brace-format
 msgid "Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2443
+#: pysg/__main__.py:2457
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)"
 msgstr ""
 
-#: pysg/__main__.py:2458
+#: pysg/__main__.py:2472
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without the captured state)"
 msgstr ""
 
-#: pysg/__main__.py:2478
+#: pysg/__main__.py:2492
 #, python-brace-format
 msgid "{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2482
+#: pysg/__main__.py:2496
 #, python-brace-format
 msgid "Duration: {seconds:.0f} s"
 msgstr ""
 
-#: pysg/__main__.py:2492
+#: pysg/__main__.py:2506
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
 msgstr ""
 
-#: pysg/__main__.py:2518
+#: pysg/__main__.py:2532
 #: pysg/app.py:2457
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2524
+#: pysg/__main__.py:2538
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr ""
 
-#: pysg/__main__.py:2534
-msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
-msgstr ""
-
-#: pysg/__main__.py:2547
-#, python-brace-format
-msgid "{setname}: plays with the inputs of the profile's automatic tour"
-msgstr ""
-
 #: pysg/__main__.py:2548
-msgid "MAME probes"
+msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr ""
 
 #: pysg/__main__.py:2561
 #, python-brace-format
+msgid "{setname}: plays with the inputs of the profile's automatic tour"
+msgstr ""
+
+#: pysg/__main__.py:2562
+msgid "MAME probes"
+msgstr ""
+
+#: pysg/__main__.py:2575
+#, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr ""
 
-#: pysg/__main__.py:2564
+#: pysg/__main__.py:2578
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr ""
 
-#: pysg/__main__.py:2576
-#: pysg/__main__.py:2596
-#: pysg/__main__.py:2616
+#: pysg/__main__.py:2590
+#: pysg/__main__.py:2610
+#: pysg/__main__.py:2630
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr ""
 
-#: pysg/__main__.py:2579
-#: pysg/__main__.py:2599
-#: pysg/__main__.py:2619
+#: pysg/__main__.py:2593
+#: pysg/__main__.py:2613
+#: pysg/__main__.py:2633
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr ""
 
-#: pysg/__main__.py:2583
+#: pysg/__main__.py:2597
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr ""
 
-#: pysg/__main__.py:2602
+#: pysg/__main__.py:2616
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2622
+#: pysg/__main__.py:2636
 #, python-brace-format
 msgid "{setname}: CPS-1 QSound audio configured (stop {stop}); {tracks} tracks from the M1 list"
 msgstr ""
 
-#: pysg/__main__.py:2625
+#: pysg/__main__.py:2639
 #, python-brace-format
 msgid "{setname}: CPS-1 audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2638
+#: pysg/__main__.py:2652
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr ""
 
-#: pysg/__main__.py:2646
+#: pysg/__main__.py:2660
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr ""
 
-#: pysg/__main__.py:2648
+#: pysg/__main__.py:2662
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2649
+#: pysg/__main__.py:2663
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:2659
+#: pysg/__main__.py:2673
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2660
+#: pysg/__main__.py:2674
 #, python-brace-format
 msgid "included: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2662
+#: pysg/__main__.py:2676
 #, python-brace-format
 msgid "left out: {files}"
 msgstr ""
 
-#: pysg/__main__.py:2667
+#: pysg/__main__.py:2681
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr ""
 
-#: pysg/__main__.py:2669
+#: pysg/__main__.py:2683
 msgid "check: valid and shareable profile"
 msgstr ""
 
-#: pysg/__main__.py:2677
+#: pysg/__main__.py:2691
 msgid "no scanned effect to group"
 msgstr ""
 
@@ -2038,7 +2038,7 @@ msgstr ""
 
 #: pysg/app.py:591
 #: pysg/app.py:600
-#: pysg/game_check.py:218
+#: pysg/game_check.py:224
 #, python-brace-format
 msgid "auto_tour.env: key not allowed {key!r}"
 msgstr ""
@@ -2140,7 +2140,7 @@ msgstr ""
 msgid "{session}: the screen is flipped in {count} samples (Flip Screen DIP switch on): Arcadeology does not reproduce it; set Flip Screen to Off in the MAME DIP switches and capture again"
 msgstr ""
 
-#: pysg/boards/capcom_cps1.py:601
+#: pysg/boards/capcom_cps1.py:657
 #: pysg/megadrive_sheets.py:140
 #, python-brace-format
 msgid "Unknown object grouping {value!r} in the profile of {setname}: use {choices}"
@@ -2250,149 +2250,154 @@ msgstr ""
 
 #: pysg/game_check.py:174
 #, python-brace-format
+msgid "graphics_options.linked_colors: write {example} (colour groups 0-31)"
+msgstr ""
+
+#: pysg/game_check.py:180
+#, python-brace-format
 msgid "sprite_owner: write {example}"
 msgstr ""
 
-#: pysg/game_check.py:177
+#: pysg/game_check.py:183
 msgid "sprite list"
 msgstr ""
 
-#: pysg/game_check.py:179
+#: pysg/game_check.py:185
 msgid "graphics_options.object_grouping = \"owner\" without sprite_owner: the captures cannot record the sprites' owners, the grouping falls back to contact"
 msgstr ""
 
-#: pysg/game_check.py:189
+#: pysg/game_check.py:195
 msgid "auto_cheats must be an object"
 msgstr ""
 
-#: pysg/game_check.py:193
+#: pysg/game_check.py:199
 #, python-brace-format
 msgid "invalid auto_cheats.levels: {value!r}"
 msgstr ""
 
-#: pysg/game_check.py:196
+#: pysg/game_check.py:202
 msgid "auto_cheats.planes must be a list of names"
 msgstr ""
 
-#: pysg/game_check.py:199
+#: pysg/game_check.py:205
 msgid "auto_cheats without a cheats file (cheats.txt)"
 msgstr ""
 
-#: pysg/game_check.py:204
+#: pysg/game_check.py:210
 msgid "auto_tour must be an object"
 msgstr ""
 
-#: pysg/game_check.py:207
+#: pysg/game_check.py:213
 msgid "auto_tour without level_addr: the tour cannot tell when the level changes"
 msgstr ""
 
-#: pysg/game_check.py:210
+#: pysg/game_check.py:216
 #, python-brace-format
 msgid "invalid auto_tour.last_level: {value!r}"
 msgstr ""
 
-#: pysg/game_check.py:213
+#: pysg/game_check.py:219
 #, python-brace-format
 msgid "auto_tour.default_choice {value!r} outside the auto_cheats.planes list"
 msgstr ""
 
-#: pysg/game_check.py:215
+#: pysg/game_check.py:221
 msgid "auto_tour without a cheats file: the automatic tour needs at least infinite lives"
 msgstr ""
 
-#: pysg/game_check.py:235
-#: pysg/game_check.py:281
+#: pysg/game_check.py:241
+#: pysg/game_check.py:287
 #, python-brace-format
 msgid "{file} line {number}"
 msgstr ""
 
-#: pysg/game_check.py:238
+#: pysg/game_check.py:244
 #, python-brace-format
 msgid "{where}: unknown directive {directive!r} (allowed: {allowed})"
 msgstr ""
 
-#: pysg/game_check.py:243
+#: pysg/game_check.py:249
 #, python-brace-format
 msgid "{where}: cpu needs a tag, for example :maincpu"
 msgstr ""
 
-#: pysg/game_check.py:247
+#: pysg/game_check.py:253
 #, python-brace-format
 msgid "{where}: start needs a frame number"
 msgstr ""
 
-#: pysg/game_check.py:251
+#: pysg/game_check.py:257
 #, python-brace-format
 msgid "{where}: player needs 1-4 or all"
 msgstr ""
 
-#: pysg/game_check.py:255
+#: pysg/game_check.py:261
 #, python-brace-format
 msgid "{where}: {directive} needs {count} values"
 msgstr ""
 
-#: pysg/game_check.py:256
+#: pysg/game_check.py:262
 msgid " or "
 msgstr ""
 
-#: pysg/game_check.py:262
+#: pysg/game_check.py:268
 #, python-brace-format
 msgid "{where}: invalid value {value!r} (one byte, 0-255)"
 msgstr ""
 
-#: pysg/game_check.py:264
+#: pysg/game_check.py:270
 #, python-brace-format
 msgid "{where}: level at {address} but the profile uses {profile}"
 msgstr ""
 
-#: pysg/game_check.py:275
+#: pysg/game_check.py:281
 msgid "tracks.txt: ASCII characters only (MAME writes the files with these names)"
-msgstr ""
-
-#: pysg/game_check.py:283
-#, python-brace-format
-msgid "{where}: format \"code|name.wav|seconds\""
-msgstr ""
-
-#: pysg/game_check.py:287
-#, python-brace-format
-msgid "{where}: invalid code {code!r}"
 msgstr ""
 
 #: pysg/game_check.py:289
 #, python-brace-format
-msgid "{where}: name {name!r}: it must start with music_, sfx_ or voice_ and end with .wav"
+msgid "{where}: format \"code|name.wav|seconds\""
 msgstr ""
 
-#: pysg/game_check.py:292
+#: pysg/game_check.py:293
 #, python-brace-format
-msgid "{where}: repeated name {name}"
+msgid "{where}: invalid code {code!r}"
+msgstr ""
+
+#: pysg/game_check.py:295
+#, python-brace-format
+msgid "{where}: name {name!r}: it must start with music_, sfx_ or voice_ and end with .wav"
 msgstr ""
 
 #: pysg/game_check.py:298
 #, python-brace-format
+msgid "{where}: repeated name {name}"
+msgstr ""
+
+#: pysg/game_check.py:304
+#, python-brace-format
 msgid "{where}: invalid maximum length {value!r}"
 msgstr ""
 
-#: pysg/game_check.py:306
+#: pysg/game_check.py:312
 #, python-brace-format
 msgid "sound.json unreadable: {error}"
 msgstr ""
 
-#: pysg/game_check.py:309
+#: pysg/game_check.py:315
 #, python-brace-format
 msgid "sound.json: unknown key {key!r}"
 msgstr ""
 
-#: pysg/game_check.py:311
+#: pysg/game_check.py:317
 msgid "sound.json without tracks.txt"
 msgstr ""
 
-#: pysg/game_check.py:314
+#: pysg/game_check.py:320
 msgid "audio enabled but no configuration (sound.json + tracks.txt)"
 msgstr ""
 
-#: pysg/game_check.py:318
+#: pysg/game_check.py:324
 #, python-brace-format
 msgid "folder does not exist: {folder}"
 msgstr ""

@@ -228,18 +228,46 @@ class Cps1ContactGroupingTest(unittest.TestCase):
         board.empty_code = 0
         return board
 
-    def test_touching_blocks_off_the_grid_and_of_other_colours_are_one_object_with_parts(self):
-        sprites = self.board().iter_sprite_objects(sprite_list(
+    def test_touching_blocks_off_the_grid_are_one_object_with_parts(self):
+        board = self.board()
+        board.linked = {3: 3, 5: 3}
+        entries = sprite_list(
             (100, 50, 0x101, 0x0103),          # 2x1 block, colour 3
-            (108, 66, 0x111, 0x0005),          # 8 pixels to the right, below: colour 5
+            (108, 66, 0x111, 0x0005),          # 8 pixels to the right, below: colour 5, linked to 3
             (300, 50, 0x200, 0x0003),          # far away: another object
-        ))
+        )
+        sprites = board.iter_sprite_objects(entries)
         self.assertEqual(len(sprites), 2)
         sprite = sprites[0]
         self.assertEqual(sprite.tile_codes, (0x101, 0x102, 0x111))
         self.assertEqual(sprite.parts, ((0, 0, 0), (16, 0, 0), (8, 16, 2)))     # x, y, colour group offset
         self.assertEqual((sprite.width, sprite.height, sprite.color_group), (2, 2, 3))
         self.assertEqual(sprites[1].parts, ())
+        self.assertEqual(len(self.board().iter_sprite_objects(entries)), 3)     # not linked: two characters
+
+    def test_an_entry_touching_two_objects_makes_them_one(self):
+        sprites = self.board().iter_sprite_objects(sprite_list(
+            (100, 50, 0x101, 3), (140, 50, 0x102, 3), (116, 58, 0x111, 0x0103)))     # head, tail, body
+        self.assertEqual([sprite.tile_codes for sprite in sprites], [(0x101, 0x102, 0x111, 0x112)])
+
+    def test_patterns_cut_by_the_screen_edge_are_left_out_when_seen_complete(self):
+        full = (2, 1, (1, 2), False, False, ())
+        half = (1, 1, (2,), False, False, ())
+        other = (1, 1, (3,), False, False, ())
+        placed = {full: [(1, 0, 0), (2, 16, 0)], half: [(2, 0, 0)], other: [(3, 0, 0)]}
+        self.assertEqual(cps1.cut_patterns(placed, {full}), {half})
+        self.assertEqual(cps1.cut_patterns(placed, {full, half}), set())     # seen alone inside the screen: kept
+        sprite = cps2.Cps2Sprite(x=64 - 8, y=16, width=1, height=1, color_group=0, flip_x=False, flip_y=False,
+                                 priority=0, tile_codes=(2,))
+        self.assertFalse(cps1.whole_on_screen(sprite, [(2, 0, 0)], 384, 224))
+
+    def test_linked_colors_of_the_profile(self):
+        from unittest import mock
+
+        with mock.patch("pysg.game_data.load_game_profiles",
+                        return_value={"dino": {"graphics_options": {"linked_colors": [[30, 31]]}}}):
+            self.assertEqual(cps1.profile_linked_colors("dino"), {30: 30, 31: 30})
+            self.assertEqual(cps1.profile_linked_colors("ffight"), {})
 
     def test_an_entry_may_join_the_object_before_the_last_one(self):
         sprites = self.board().iter_sprite_objects(sprite_list(

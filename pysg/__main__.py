@@ -1658,6 +1658,9 @@ def cmd_cps2(args) -> None:
     sprite_palette_options: dict[tuple, Counter[tuple[int, int]]] = {}
     sprite_usage: Counter[tuple] = Counter()
     pattern_levels: dict[tuple, int] = {}  # lowest level in which each pattern was seen
+    contact = cps1 and board.grouping == capcom_cps1.GROUPING_CONTACT
+    placed_patterns: dict[tuple, list] = {}     # contact grouping: the tiles of each pattern...
+    whole_patterns: set[tuple] = set()          # ...and the patterns seen whole inside the screen
     level_maps = [with_tour_attract(current, session_levels(current, args.level_read)) for current in sessions]
     if any(levels is not None and tour_start_frame(current) is not None
            for current, levels in zip(sessions, level_maps)):
@@ -1746,6 +1749,13 @@ def cmd_cps2(args) -> None:
                         sprite.parts,
                     )
                     sprite_patterns.setdefault(pattern, (sprite, codes))
+                    if contact and pattern not in whole_patterns:
+                        if pattern not in placed_patterns:
+                            placed_patterns[pattern] = capcom_cps1.placed_tiles(sprite, codes, nonempty)
+                        screen = current.manifest["screen"]
+                        if capcom_cps1.whole_on_screen(sprite, placed_patterns[pattern], int(screen["width"]),
+                                                       int(screen["height"])):
+                            whole_patterns.add(pattern)
                     if frame_level is not None and frame_level < pattern_levels.get(pattern, frame_level + 1):
                         pattern_levels[pattern] = frame_level
                     palette_key = palette_id if has_palette else -1
@@ -1787,6 +1797,10 @@ def cmd_cps2(args) -> None:
                 "level_read": levels is not None,
             }
         )
+
+    cut = capcom_cps1.cut_patterns(placed_patterns, whole_patterns) if contact else set()
+    for pattern in cut:         # cut by the edge of the screen, seen complete elsewhere
+        del sprite_patterns[pattern]
 
     output = cps2_out_dir(args, sessions)
     remove_cps2_published_sheets(output)

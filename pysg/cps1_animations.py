@@ -4,7 +4,7 @@ Same interface as `cps2_animations.Cps2Objects`, which it reuses for patterns, p
 a character as a run of consecutive sprite list entries (Final Fight: one 16x16 entry per tile): the runs found by
 `capcom_cps1.group_entries` are the parts, and an entity is the union of the parts of one colour group that touch
 (`cps2_animations.entities`). With the "contact" object grouping of the game's profile (Cadillacs and Dinosaurs:
-blocks off the 16-pixel grid, a colour group per body part) every entry is a part with its own colour and an entity
+blocks off the 16-pixel grid) every entry is a part with its own colour and an entity
 is an object found by `group_entries`. The sprite list of a frame is shown one frame later (`STATE_LAG_FRAMES`, validated at
 100% on Final Fight), with the palette of the frame it is shown on.
 """
@@ -38,6 +38,7 @@ class Cps1Objects(Cps2Objects):
 
     shot_lag = cps1.STATE_LAG_FRAMES
     grouping = cps1.GROUPING_GRID
+    linked: dict[int, int] = {}
 
     def __init__(self, session):
         self.session = session
@@ -50,6 +51,7 @@ class Cps1Objects(Cps2Objects):
         self._empty: dict[int, bool] = {}
         self.objects = session.item_frames(cps1.SPRITE_LIST_ITEM)
         self.grouping = cps1.profile_grouping(manifest["setname"], manifest.get("parent"))
+        self.linked = cps1.profile_linked_colors(manifest["setname"], manifest.get("parent"))
         flipped = cps1.flipped_samples(session)
         if flipped:     # positions upside down: movements reversed, clicks on the screenshots off
             print(tr(cps1.FLIP_WARNING).format(session=session.path.name, count=flipped))
@@ -89,7 +91,7 @@ class Cps1Objects(Cps2Objects):
                 entries.append((sprite, cps1.unwrapped_tiles(cps1.sprite_tiles(sprite, code))))
         contact = self.grouping == cps1.GROUPING_CONTACT
         result = []
-        for run in cps1.group_entries(entries, self.grouping):
+        for run in cps1.group_entries(entries, self.grouping, self.linked):
             # grid: the run is one part; contact: every entry of the run is a part with its own colour group
             pieces = [[entry] for entry in run] if contact else [run]
             parts = []

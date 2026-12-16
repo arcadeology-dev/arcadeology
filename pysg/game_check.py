@@ -167,6 +167,12 @@ class GameCheck:
         if grouping is not None and grouping not in groupings:
             self.error(tr("graphics_options.object_grouping: {value!r} is not one of {choices}").format(
                 value=grouping, choices=", ".join(groupings) or "-"))
+        linked = options.get("linked_colors")
+        if linked is not None and not (isinstance(linked, list) and all(
+                isinstance(colors, list) and len(colors) > 1 and all(
+                    type(color) is int and 0 <= color < 32 for color in colors) for colors in linked)):
+            self.error(tr("graphics_options.linked_colors: write {example} (colour groups 0-31)").format(
+                example="[[30, 31]]"))
         owner = profile.get("sprite_owner")
         if owner is not None:
             if not isinstance(owner, dict) or not re.fullmatch(r"[AD][0-7]", str(owner.get("register", ""))) \

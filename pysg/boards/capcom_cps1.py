@@ -475,9 +475,10 @@ class Cps1Board:
     OUT_OF_RANGE = 1 << 30                       # mapped code of out of range tiles: beyond every decoded set
     tilemap_decoded_sets = staticmethod(cps2.tilemap_decoded_sets)
 
-    def __init__(self, config: Cps1Config, grouping: str = GROUPING_GRID):
+    def __init__(self, config: Cps1Config, grouping: str = GROUPING_GRID, linked: dict[int, int] | None = None):
         self.config = config
         self.grouping = grouping
+        self.linked = linked or {}
         self.LAYER_CONTROL_OFFSET = config.layer_control
 
     def enabled_tilemap_layers(self, layer_control: int, video_control: int) -> dict[int, bool]:
@@ -503,7 +504,7 @@ class Cps1Board:
             code = map_code(self.config, "sprites", sprite.code)
             if code >= 0:
                 entries.append((sprite, unwrapped_tiles(sprite_tiles(sprite, code))))
-        groups = (group_entries(entries, self.grouping) if self.empty_code is not None
+        groups = (group_entries(entries, self.grouping, self.linked) if self.empty_code is not None
                   else [[entry] for entry in entries])
         return [self._descriptor(group) for group in groups]
 
@@ -527,7 +528,7 @@ class Cps1Board:
                 for tile, x, y in tiles:
                     grid[(y - top) // 16 * width + (x - left) // 16] = tile
                 codes = tuple(grid)
-            else:       # blocks off the 16-pixel grid or with several colour groups (contact grouping)
+            else:       # blocks off the 16-pixel grid or with linked colour groups (contact grouping)
                 codes = tuple(tile for tile, _, _ in tiles)
                 parts = tuple((x - left, y - top, ((sprite.attr & 0x1F) - (attr & 0x1F)) & 0x1F)
                               for sprite, entry_tiles in group for _, x, y in entry_tiles)
@@ -540,33 +541,83 @@ class Cps1Board:
 TOUCH_GAP = 2      # pixels between two tiles that still touch
 
 
-CONTACT_LOOKBACK = 2   # contact grouping: an entry may join one of the last objects (a weapon drawn between parts)
+CONTACT_LOOKBACK = 2   # contact grouping: an entry may touch one of the last objects of its colour
 
 
-def group_entries(entries, grouping: str = GROUPING_GRID):
+def group_entries(entries, grouping: str = GROUPING_GRID, linked: dict[int, int] | None = None):
     """Join consecutive sprite list entries into objects. `entries`: (Cps1Sprite, sprite_tiles) in list order.
 
     "grid" (default, Final Fight): a character is a run of 16x16 entries with the same colour and flip on a common
     16-pixel grid; an entry joins the object of the entry before it when it has the same colour and flip bits, its
     tiles lie on the object's grid and touch one of its tiles.
-    "contact" (Cadillacs and Dinosaurs): a character is a run of blocks of any size, 8 pixels off each other and with
-    a colour group per body part; an entry joins one of the last CONTACT_LOOKBACK objects (the most recent first)
-    with the same flip bits whose blocks overlap or touch it."""
+    "contact" (Cadillacs and Dinosaurs): a character is a run of blocks of any size, 8 pixels off each other, in one
+    colour group (or in groups `linked` by the profile: colour -> first colour of its set). An entry joins the last
+    CONTACT_LOOKBACK objects of its colour with the same flip bits whose blocks overlap or touch it: touching two,
+    it makes them one (the head and the tail of a raptor, joined by the body drawn after them)."""
     groups = []
+    if grouping == GROUPING_CONTACT:
+        linked = linked or {}
+        by_color: dict[int, list] = {}
+        for sprite, tiles in entries:
+            color = sprite.attr & 0x1F
+            same = by_color.setdefault(linked.get(color, color), [])
+            touched = [group for group in same[-CONTACT_LOOKBACK:] if _touches(group, sprite, tiles)]
+            if touched:
+                group = touched[0]
+                for other in touched[1:]:
+                    group.extend(other)
+                    same[:] = [item for item in same if item is not other]
+                    groups[:] = [item for item in groups if item is not other]
+                group.append((sprite, tiles))
+                group.sort(key=lambda entry: entry[0].index)        # list order: the first entry is on top
+            else:
+                group = [(sprite, tiles)]
+                same.append(group)
+                groups.append(group)
+        return groups
     for sprite, tiles in entries:
-        target = None
-        if grouping == GROUPING_CONTACT:
-            for group in reversed(groups[-CONTACT_LOOKBACK:]):
-                if _touches(group, sprite, tiles):
-                    target = group
-                    break
-        elif groups and _joins(groups[-1], sprite, tiles):
-            target = groups[-1]
-        if target is not None:
-            target.append((sprite, tiles))
+        if groups and _joins(groups[-1], sprite, tiles):
+            groups[-1].append((sprite, tiles))
         else:
             groups.append([(sprite, tiles)])
     return groups
+
+
+def placed_tiles(sprite: cps2.Cps2Sprite, codes, nonempty) -> list[tuple[int, int, int]]:
+    """(tile, x, y) in pixels of the non-empty tiles of an object."""
+    places = [part[:2] for part in sprite.parts] or [(n % sprite.width * 16, n // sprite.width * 16)
+                                                     for n in range(len(codes))]
+    return [(code, x, y) for code, (x, y) in zip(codes, places) if nonempty[code]]
+
+
+def whole_on_screen(sprite: cps2.Cps2Sprite, placed, width: int, height: int) -> bool:
+    """Every tile of the object inside the screen: the games do not list the blocks beyond its edges."""
+    x, y = sprite.x - SCREEN_ORIGIN_X, sprite.y - SCREEN_ORIGIN_Y
+    return (x + min(place[1] for place in placed) >= 0 and x + max(place[1] for place in placed) + 16 <= width
+            and y + min(place[2] for place in placed) >= 0 and y + max(place[2] for place in placed) + 16 <= height)
+
+
+def cut_patterns(placed: dict, whole: set) -> set:
+    """The patterns to leave out: never seen whole on the screen and part of a larger pattern (a character cut by
+    the edge of the screen, seen complete elsewhere). `placed`: pattern -> placed_tiles; a pattern is (width,
+    height, codes, flip x, flip y, parts)."""
+    tiles = {pattern: set(places) for pattern, places in placed.items()}
+    where: dict[tuple, list] = {}
+    for pattern, places in tiles.items():
+        for code, x, y in places:
+            where.setdefault((code, pattern[3], pattern[4]), []).append((pattern, x, y))
+    cut = set()
+    for pattern, places in tiles.items():
+        if pattern in whole or not places:
+            continue
+        flips = pattern[3], pattern[4]
+        code, x0, y0 = min(places, key=lambda place: (len(where[(place[0], *flips)]), place))
+        for other, x, y in where[(code, *flips)]:
+            if len(tiles[other]) > len(places) and all(
+                    (tile, tx + x - x0, ty + y - y0) in tiles[other] for tile, tx, ty in places):
+                cut.add(pattern)
+                break
+    return cut
 
 
 def _tiles_box(tiles) -> tuple[int, int, int, int]:
@@ -585,22 +636,34 @@ def _touches(group, sprite, tiles) -> bool:
     return False
 
 
-def profile_grouping(setname: str, parent: str | None = None) -> str:
-    """The object grouping of a game: graphics_options.object_grouping of its profile (local, then community; the
-    parent's for a clone without its own) or "grid"."""
+def _graphics_options(setname: str, parent: str | None) -> dict:
+    """graphics_options of the game's profile (local, then community; the parent's for a clone without its own)."""
     from ..game_data import load_game_profiles
-    from ..i18n import tr
 
     try:
         profiles = load_game_profiles()
     except (OSError, ValueError):
         profiles = {}
     profile = profiles.get(setname) or (profiles.get(parent) if parent else None) or {}
-    value = (profile.get("graphics_options") or {}).get("object_grouping") or GROUPING_GRID
+    return profile.get("graphics_options") or {}
+
+
+def profile_grouping(setname: str, parent: str | None = None) -> str:
+    """The object grouping of a game: graphics_options.object_grouping of its profile or "grid"."""
+    from ..i18n import tr
+
+    value = _graphics_options(setname, parent).get("object_grouping") or GROUPING_GRID
     if value not in GROUPINGS:
         raise ValueError(tr("Unknown object grouping {value!r} in the profile of {setname}: use {choices}").format(
             value=value, setname=setname, choices=", ".join(GROUPINGS)))
     return value
+
+
+def profile_linked_colors(setname: str, parent: str | None = None) -> dict[int, int]:
+    """graphics_options.linked_colors of the game's profile ([[30, 31], ...]: colour groups of one character drawn
+    with two palettes) as colour group -> first group of its set."""
+    sets = _graphics_options(setname, parent).get("linked_colors") or []
+    return {int(color): int(colors[0]) for colors in sets for color in colors}
 
 
 def _joins(group, sprite, tiles) -> bool:
@@ -620,4 +683,5 @@ def _joins(group, sprite, tiles) -> bool:
 def board_for_session(session) -> Cps1Board:
     manifest = session.manifest
     return Cps1Board(game_config(manifest["setname"], manifest.get("parent")),
-                     profile_grouping(manifest["setname"], manifest.get("parent")))
+                     profile_grouping(manifest["setname"], manifest.get("parent")),
+                     profile_linked_colors(manifest["setname"], manifest.get("parent")))
