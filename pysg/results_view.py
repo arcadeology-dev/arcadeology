@@ -926,7 +926,7 @@ class SpritePanel(QWidget):
             return None
         menu = FixMenu(self)
         if self.index is None:
-            menu.addAction(tr("Corrections work on CPS-1 sheets: if this is one, generate it again")).setEnabled(False)
+            menu.addAction(tr("Corrections work on CPS-1 and CPS-2 sheets: if this is one, generate it again")).setEnabled(False)
             return menu
         if self._sheet() is None:
             if self.grid.isChecked():

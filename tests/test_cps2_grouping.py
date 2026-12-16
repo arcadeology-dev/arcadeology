@@ -79,6 +79,24 @@ class Cps2GroupingTests(unittest.TestCase):
         (entry, tiles), = board().entries(ram((-20, 60, BODY, 1, 2, 1)), REGISTERS)
         self.assertEqual([(x, y) for _, x, y in tiles], [(-20, 60), (-4, 60)])
 
+    def test_corrections_are_applied_after_the_grouping(self):
+        from pysg import sprite_fixes
+
+        frame = ram(*knight(100, 60))
+        result = learned()
+        drawn = lambda tile: bool(result.nonempty[tile])        # noqa: E731
+        group = max((group for _, group in result.sprite_objects(frame, REGISTERS)), key=len)
+        tiles = sprite_fixes.group_tiles(group, drawn)
+        pose = sprite_fixes.normalized(tiles)
+        shield = [sprite_fixes.REMOVED if SHIELD <= tile[0] < SHIELD + 32 else 0 for tile in pose]
+        result.fixer = sprite_fixes.SpriteFixer([sprite_fixes.split_fix(pose, shield)], drawn)
+        self.assertEqual(sorted(len(group) for _, group in result.sprite_objects(frame, REGISTERS)), [1, 2])
+        shadow = min((group for _, group in result.sprite_objects(frame, REGISTERS)), key=len)
+        result.fixer = sprite_fixes.SpriteFixer(
+            [sprite_fixes.discard_fix(pose),
+             sprite_fixes.discard_fix(sprite_fixes.normalized(sprite_fixes.group_tiles(shadow, drawn)))], drawn)
+        self.assertEqual(result.sprite_objects(frame, REGISTERS), [])
+
     def test_automatic_choice(self):
         walking = [(ram(*knight(40 + n, 60)[1:3]), REGISTERS) for n in range(8)]
         self.assertEqual(board(grouping.GROUPING_AUTO).choose_grouping(walking), grouping.GROUPING_CONTACT)

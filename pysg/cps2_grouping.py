@@ -165,6 +165,7 @@ class Cps2Board:
         self.one_color = colors <= 1
         self.poses: cps1.PoseSplitter | None = None
         self.equipment: Equipment | None = None
+        self.fixer = None                   # sprite_fixes.SpriteFixer: the corrections made by the user
 
     def __getattr__(self, name):
         return getattr(cps2, name)
@@ -219,6 +220,8 @@ class Cps2Board:
             groups = self._contact(entries)
             if self.poses is not None:
                 groups = self.equipment.join(self.poses.split(groups))
+        if self.fixer is not None:
+            groups = self.fixer.apply(groups)
         return [(group[0][0].sprite if len(group) == 1 else cps1.object_descriptor(group, self.empty_code, WRAP - 1),
                  group) for group in groups]
 
