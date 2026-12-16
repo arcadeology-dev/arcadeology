@@ -313,6 +313,9 @@ def merge_session_palettes(
     return palettes, maps, origins
 
 
+PNG_LEVEL = 6       # three times faster than the highest level, files about 1% larger
+
+
 def save_sheet_pages(sheet, output: Path, name: str, index: dict | None = None) -> list[str]:
     """Render and save a sheet; if it is taller than layout.MAX_SHEET_HEIGHT, save pages <stem>_001.png, ...
 
@@ -335,7 +338,7 @@ def save_sheet_pages(sheet, output: Path, name: str, index: dict | None = None) 
     for page, page_name in zip(pages, names):
         places: list = []
         image = render_sheet(page, places)
-        image.save(output / page_name, optimize=True)
+        image.save(output / page_name, compress_level=PNG_LEVEL)
         if index is not None:
             index[page_name] = {"size": list(image.size), "cells": places}
     return names
@@ -368,10 +371,11 @@ CPS2_VARIANT_SHEET ="sheet_sprites_grouped_variants.png"
 CPS2_VARIANT_COLUMNS = 16
 
 
-def remove_cps2_published_sheets(directory: Path) -> None:
+def remove_cps2_published_sheets(directory: Path, sprites_only: bool = False) -> None:
     """Delete variant and scroll-layer sheets written by earlier runs (including the old paginated
-    sheet_sprites_grouped_variants_NNN.png files), so stale sheets are never published next to new ones."""
-    for pattern in (
+    sheet_sprites_grouped_variants_NNN.png files), so stale sheets are never published next to new ones.
+    `sprites_only`: the background sheets and the ROM pages stay."""
+    for pattern in ("sheet_sprites_grouped*.png", INDEX_FILE) if sprites_only else (
         "sheet_sprites_grouped*.png",
         "sheet_sprites_level*.png",
         "sheet_scroll*.png",
@@ -386,7 +390,7 @@ def remove_cps2_published_sheets(directory: Path) -> None:
     for folder in directory.iterdir():
         if not folder.is_dir() or folder.name == "work":
             continue
-        for pattern in ("sheet_sprites*.png", "sheet_scroll*.png"):
+        for pattern in ("sheet_sprites*.png",) if sprites_only else ("sheet_sprites*.png", "sheet_scroll*.png"):
             for path in folder.glob(pattern):
                 path.unlink()
         if not any(folder.iterdir()):
@@ -495,13 +499,33 @@ def cps2_variant_sheet(
     )
 
 
-def publish_cps2_sheets(output: Path, session: Session, filenames: list[str], published: Path | None = None) -> Path:
+def previous_cps2_report(args, sessions: list[Session], report_name: str) -> dict | None:
+    """For --sprites-only: the report of the published sheets if they were made from the same sessions with the same
+    settings, and the background sheets are still there; None = everything has to be made again."""
+    published = cps2_publish_dir(args, sessions[0])
+    try:
+        report = json.loads((published / report_name).read_text(encoding="utf-8"))
+        same = ([record["session"] for record in report["sessions"]] == [current.path.name for current in sessions]
+                and report["sheet_settings"] == cps2_sheet_settings(args)
+                and all((published / name).is_file() for name in report["tilemap_sheets"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return report if same else None
+
+
+def cps2_sheet_settings(args) -> dict:
+    return {"scale": args.scale, "sample_every": args.sample_every, "min_palette_frames": args.min_palette_frames,
+            "level_read": args.level_read, "level_names": list(args.level_name or [])}
+
+
+def publish_cps2_sheets(output: Path, session: Session, filenames: list[str], published: Path | None = None,
+                        sprites_only: bool = False) -> Path:
     if published is None:
         setname = str(session.manifest.get("setname") or session.path.name.split("_")[0])
         published = ROOT / "output" / setname / "sprites"
     published.mkdir(parents=True, exist_ok=True)
     if published.resolve() != output.resolve():
-        remove_cps2_published_sheets(published)
+        remove_cps2_published_sheets(published, sprites_only)
     for filename in filenames:
         source = output / filename
         destination = published / filename
@@ -1640,6 +1664,7 @@ def cmd_cps2(args) -> None:
                                 "yet").format(set=session.manifest.get("setname")))
     family_label = "CPS-1" if cps1 else "CPS-2"
     report_name = "cps1_report.json" if cps1 else "cps2_report.json"
+    previous = previous_cps2_report(args, sessions, report_name) if args.sprites_only else None
     graphics = session.region(board.GFX_REGION)
     decoded = gfx.decode(graphics, board.SPRITE_LAYOUT)
     nonempty = np.any(decoded != board.TRANSPARENT, axis=(1, 2))
@@ -1832,16 +1857,17 @@ def cmd_cps2(args) -> None:
         del sprite_patterns[pattern]
 
     output = cps2_out_dir(args, sessions)
-    remove_cps2_published_sheets(output)
+    remove_cps2_published_sheets(output, previous is not None)
     gray = gray_pens(16)
     page_size = 4096
     cols = 64
     sheet_files = []
-    rom_sheets = []
+    rom_sheets = list(previous["rom_sheets"]) if previous else []
+    sheet_files.extend(rom_sheets)
     total_nonempty = int(nonempty.sum())
     total_observed = sum(1 for code in observed_groups if nonempty[code])
     total_frames = sum(record["frames"] for record in session_records)
-    for page_start in range(0, len(decoded), page_size):
+    for page_start in range(0, 0 if previous else len(decoded), page_size):
         page_end = min(page_start + page_size, len(decoded))
         page_nonempty = nonempty[page_start:page_end]
         if not page_nonempty.any():
@@ -1892,7 +1918,7 @@ def cmd_cps2(args) -> None:
                 ],
                 scale=args.scale,
             )
-        ).save(output / filename, optimize=True)
+        ).save(output / filename, compress_level=PNG_LEVEL)
         sheet_files.append(filename)
         rom_sheets.append(filename)
 
@@ -2044,7 +2070,10 @@ def cmd_cps2(args) -> None:
 
     tilemap_sheets = []
     tilemap_report = {"status": "no_gfxram_samples", "samples": 0, "layers": {}}
-    if any(cps2_tilemaps.session_has_tilemap_samples(current) for current in sessions):
+    if previous:        # corrections change the objects only: the published backgrounds stay as they are
+        tilemap_sheets, tilemap_report = list(previous["tilemap_sheets"]), previous["tilemaps"]
+        sheet_files.extend(tilemap_sheets)
+    elif any(cps2_tilemaps.session_has_tilemap_samples(current) for current in sessions):
         tile_graphics = board.Cps2TileGraphics(
             scroll1=gfx.decode(graphics, board.SCROLL1_LAYOUT),
             scroll1_right=gfx.decode(graphics, board.SCROLL1_RIGHT_LAYOUT),
@@ -2110,8 +2139,8 @@ def cmd_cps2(args) -> None:
                 **({"levels": layer_report} if by_level_enabled else {}),
             }
 
-    scene_validation = None
-    if args.validate:
+    scene_validation = previous["scene_validation"] if previous else None
+    if args.validate and not previous:
         scene_validation = {}
         for current in sessions:
             if not cps2_tilemaps.session_has_tilemap_samples(current):
@@ -2163,6 +2192,7 @@ def cmd_cps2(args) -> None:
         "sessions": session_records,
         "frames": sum(record["frames"] for record in session_records),
         "sample_every": args.sample_every,
+        "sheet_settings": cps2_sheet_settings(args),
         "sampled_frames": sum(record["sampled_frames"] for record in session_records),
         "palette_versions": len(palettes),
         "min_palette_frames": args.min_palette_frames,
@@ -2224,8 +2254,10 @@ def cmd_cps2(args) -> None:
         output,
         session,
         # ROM pages are diagnostic (raw ROM, shared with the scroll layers): they stay in the work folder only
-        grouped_sheets + variant_sheets + tilemap_sheets + [report_name] + ([INDEX_FILE] if cps1 else []),
+        grouped_sheets + variant_sheets + ([] if previous else tilemap_sheets) + [report_name]
+        + ([INDEX_FILE] if cps1 else []),
         cps2_publish_dir(args, session),
+        sprites_only=previous is not None,
     )
     print(tr("{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated").format(
         family=family_label, tiles=report['observed_nonempty_elements'], patterns=report['observed_object_patterns'], sheets=len(sheet_files)))
@@ -2828,6 +2860,12 @@ def main(argv: list[str] | None = None) -> None:
         "--validate",
         action="store_true",
         help="also validate the composed scene against the screenshots of every session with GFX RAM samples",
+    )
+    cps2.add_argument(
+        "--sprites-only",
+        action="store_true",
+        help="make only the object sheets again (after a sprite correction) and keep the published background sheets "
+        "and validation, if they come from the same sessions and settings",
     )
     cps2.set_defaults(func=cmd_cps2)
     cps2_audio = sub.add_parser(

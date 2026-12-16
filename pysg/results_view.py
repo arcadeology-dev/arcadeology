@@ -7,7 +7,7 @@ import unicodedata
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QPoint, Qt, QUrl, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, QUrl, Signal
 
 from .i18n import N_, tr
 from PySide6.QtGui import (
@@ -521,7 +521,8 @@ class SpritePanel(QWidget):
         self.fixes_button.clicked.connect(self.show_fixes)
         self.apply_button = QPushButton(tr("Apply the corrections"))
         self.apply_button.setToolTip(tr("Generates the sheets again from the same sessions, with your corrections"))
-        self.apply_button.clicked.connect(self.regenerate_requested)
+        self.apply_button.clicked.connect(self._apply_fixes)
+        self._reveal_corrected = False      # after "Apply the corrections": go to the last corrected sprite
         tools.addWidget(self.fixes_button)
         tools.addWidget(self.apply_button)
         self.open_button = QPushButton(tr("Open in the Windows viewer"))
@@ -586,6 +587,38 @@ class SpritePanel(QWidget):
             first = first or item
         if first is not None:
             self.sheets.setCurrentItem(first)
+        if self._reveal_corrected and self.index is not None and self.apply_button.isHidden():
+            self._reveal_corrected = False
+            if any(self.reveal(fix) for fix in reversed(self.fixes)):
+                self.info.setText(text + " · " + tr("green frame = corrected sprites (they may have moved: the sheet is "
+                                                    "sorted by size)"))
+
+    def _apply_fixes(self) -> None:
+        self._reveal_corrected = True
+        self.regenerate_requested.emit()
+
+    def reveal(self, fix: dict) -> bool:
+        """Show the sprite made by a correction in its sheet; False if it is not in the published sheets."""
+        from .sprite_fixes import fix_results
+
+        places = self.index.find(fix_results(fix)) if self.index is not None else []
+        if not places:
+            return False
+        name, cell = places[0]
+        target = str(self.sprites_dir / name)
+        item = next((item for item in self.sheets.findItems("", Qt.MatchFlag.MatchContains
+                                                            | Qt.MatchFlag.MatchRecursive)
+                     if item.data(0, Qt.ItemDataRole.UserRole) == target), None)
+        if item is None:
+            return False
+        self.grid.setChecked(True)          # without the grid the cells are not in their place
+        self.sheets.setCurrentItem(item)
+        self.selected_cell = cell
+        self._show_selected_cell()
+        frame = self.image.frame.geometry()
+        QTimer.singleShot(0, lambda: self.scroll.ensureVisible(
+            frame.center().x(), frame.center().y(), frame.width() // 2 + 60, frame.height() // 2 + 60))
+        return True
 
     def _load_pixmap(self, path: Path) -> QPixmap:
         if self.grid.isChecked():
@@ -705,18 +738,22 @@ class SpritePanel(QWidget):
         return name if size == [self.pixmap.width(), self.pixmap.height()] else None
 
     def _mark_corrected(self) -> None:
-        """Orange frame and bar on the sprites corrected after the sheet was made."""
-        from .sprite_fixes import fix_key
+        """Orange frame and bar on the sprites corrected after the sheet was made, green frame on the results of the
+        corrections already in it."""
+        from .sprite_fixes import fix_key, fix_results
 
         name = self._sheet()
         keys = {fix_key(fix) for fix in self.fixes}
+        made = set().union(*(fix_results(fix) for fix in self.fixes))
         if name is None or not keys:
             return
         painter = QPainter(self.pixmap)
-        painter.setPen(QPen(QColor("#ff5a1f"), 3))
         for x, y, width, height, number in self.index.sheets[name]["cells"]:
-            if self.index.key(number) in keys:
+            key = self.index.key(number)
+            if key in keys or key in made:
+                painter.setPen(QPen(QColor("#ff5a1f" if key in keys else "#35c46a"), 3))
                 painter.drawRect(x + 1, y + 1, width - 3, height - 3)
+            if key in keys:
                 painter.drawLine(x, y + height, x + width, y)
         painter.end()
 
@@ -820,11 +857,17 @@ class SpritePanel(QWidget):
         self.show_selected(keep_position=True)
 
     def show_fixes(self) -> None:
+        from . import sprite_fixes
         from .sprite_fix_view import FixesDialog
 
-        dialog = FixesDialog(self.fixes, self.art(self.index.sessions[0]), self)
-        if dialog.exec() and dialog.remaining != self.fixes:
-            self.set_fixes(dialog.remaining)
+        session = self.index.sessions[0]
+        dialog = FixesDialog(self.fixes, self.art(session) if self.art.exists(session) else None, self,
+                             lambda fix: bool(self.index.find(sprite_fixes.fix_results(fix))))
+        if dialog.exec():
+            if dialog.remaining != self.fixes:
+                self.set_fixes(dialog.remaining)
+            if dialog.to_show is not None:
+                self.reveal(dialog.to_show)
         dialog.deleteLater()
 
     def open_external(self) -> None:

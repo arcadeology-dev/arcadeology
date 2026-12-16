@@ -422,8 +422,11 @@ def fix_text(fix: dict) -> str:
 class FixesDialog(FixDialog):
     """The corrections of a game, to remove the wrong ones."""
 
-    def __init__(self, fixes: list[dict], art: SpriteArt | None, parent: QWidget | None = None):
+    def __init__(self, fixes: list[dict], art: SpriteArt | None, parent: QWidget | None = None, can_show=None):
+        """`can_show`: whether the result of a correction is in the published sheets."""
         super().__init__(tr("Sprite corrections"), parent)
+        self.can_show = can_show or (lambda fix: False)
+        self.to_show: dict | None = None        # the correction whose result the user wants to see
         self.resize(460, 480)
         self.remaining = list(fixes)
         self.art = art
@@ -440,8 +443,12 @@ class FixesDialog(FixDialog):
         self.remove_button = QPushButton(tr("Remove"))
         self.remove_button.setEnabled(False)
         self.remove_button.clicked.connect(self.remove_selected)
-        self.list.itemSelectionChanged.connect(
-            lambda: self.remove_button.setEnabled(bool(self.list.selectedItems())))
+        self.show_button = QPushButton(tr("Show in the sheet"))
+        self.show_button.setToolTip(tr("Goes to the corrected sprite (the sheet is sorted by size, so it moved)"))
+        self.show_button.setEnabled(False)
+        self.show_button.clicked.connect(self.show_selected)
+        self.list.itemSelectionChanged.connect(self._selection_changed)
+        self.buttons.addButton(self.show_button, QDialogButtonBox.ButtonRole.ActionRole)
         self.buttons.addButton(self.remove_button, QDialogButtonBox.ButtonRole.ActionRole)
         layout.addWidget(self.buttons)
 
@@ -452,6 +459,15 @@ class FixesDialog(FixDialog):
         box = tiles_rect(pose)
         return QIcon(QPixmap.fromImage(to_image(
             self.art.draw(list(pose), [0] * len(pose), None, box.width(), box.height()))))
+
+    def _selection_changed(self) -> None:
+        rows = [self.list.row(item) for item in self.list.selectedItems()]
+        self.remove_button.setEnabled(bool(rows))
+        self.show_button.setEnabled(len(rows) == 1 and self.can_show(self.remaining[rows[0]]))
+
+    def show_selected(self) -> None:
+        self.to_show = self.remaining[self.list.row(self.list.selectedItems()[0])]
+        self.accept()
 
     def remove_selected(self) -> None:
         for row in sorted((self.list.row(item) for item in self.list.selectedItems()), reverse=True):

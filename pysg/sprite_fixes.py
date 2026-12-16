@@ -91,6 +91,23 @@ def fix_key(fix: dict) -> Pose:
     return min(pose, mirrored(pose))
 
 
+def fix_results(fix: dict) -> set[Pose]:
+    """What a correction makes, comparable with `SheetIndex.key`."""
+    pose = fix_pose(fix)
+    if fix["type"] == JOIN:
+        dx, dy = int(fix["dx"]), int(fix["dy"])
+        groups = [[*pose, *((code, x + dx, y + dy, flips) for code, x, y, flips in fix_pose(fix, "other"))]]
+    elif fix["type"] == SPLIT:
+        pieces: dict[int, list] = {}
+        for tile, piece in zip(pose, fix["pieces"]):
+            pieces.setdefault(piece, []).append(tile)
+        groups = list(pieces.values())
+    else:
+        groups = []
+    poses = [normalized(group) for group in groups]
+    return {min(made, mirrored(made)) for made in poses}
+
+
 def check_fix(fix) -> None:
     """Raise ValueError unless `fix` is a well-formed correction."""
     try:
@@ -330,6 +347,11 @@ class SheetIndex:
             if cell[0] <= x < cell[0] + cell[2] and cell[1] <= y < cell[1] + cell[3]:
                 return cell
         return None
+
+    def find(self, keys: set[Pose]) -> list[tuple[str, list]]:
+        """(sheet, cell) of the sprites with these keys, in sheet order."""
+        numbers = {number for number in range(len(self.objects)) if self.objects[number] and self.key(number) in keys}
+        return [(name, cell) for name, sheet in self.sheets.items() for cell in sheet["cells"] if cell[4] in numbers]
 
     def tiles(self, number: int) -> list[tuple]:
         """Tiles (code, x, y, flips) of an object in drawing order, block after block (the first is on top)."""

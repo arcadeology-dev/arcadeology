@@ -67,6 +67,15 @@ def session_has_tilemap_samples(session) -> bool:
     return {":gfxram", ":cps_a_regs"} <= shares and session.has_share(":cps_b_regs")
 
 
+def visible_tiles(view) -> list[tuple[int, int, int]]:
+    """Distinct (code, gfx set, colour group) of the pixels of a layer, sorted. One number per pixel, and only where it
+    differs from the pixel on its left: sorting rows of three values for every pixel took half of the whole run."""
+    keys = (view.code.astype(np.int64) << 8) | (view.gfx_set.astype(np.int64) << 5) | (view.attr & 0x1f)
+    changes = np.ones(keys.shape, dtype=bool)
+    changes[:, 1:] = keys[:, 1:] != keys[:, :-1]
+    return [(key >> 8, (key >> 5) & 7, key & 0x1f) for key in np.unique(keys[changes]).tolist()]
+
+
 def collect_tilemap_usage(
     sessions, palette_maps, graphics: cps2_board.Cps2TileGraphics, level_maps=None, board=cps2_board
 ) -> TilemapUsage:
@@ -109,11 +118,7 @@ def collect_tilemap_usage(
                 if not enabled:
                     continue
                 view = board.tilemap_view(gfx_samples[sample], regs, layer, width, height)
-                keys = np.unique(
-                    np.stack([view.code.ravel(), view.gfx_set.ravel(), (view.attr & 0x1f).ravel()], axis=1),
-                    axis=0,
-                )
-                for code, gfx_set, group in keys.tolist():
+                for code, gfx_set, group in visible_tiles(view):
                     flags = nonempty[layer][gfx_set]
                     if code >= len(flags) or not flags[code]:
                         continue

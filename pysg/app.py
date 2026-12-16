@@ -422,7 +422,8 @@ def check_captured_session(manifest: dict, profile: dict | None) -> None:
                                .format(family=GRAPHICS_LABELS[graphics]))
 
 
-def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
+def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path,
+                         sprites_only: bool = False) -> list[str]:
     """pysg arguments for a supported CPS-2 profile: sheets published under <output_root>\\<set>\\sprites."""
     options = profile.get("graphics_options") or {}
     arguments = ["cps2", *[str(path) for path in sessions], "--output-root", str(output_root)]
@@ -436,6 +437,8 @@ def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path)
         arguments += ["--level-name", f"{number}={name}"]
     if options.get("validate"):
         arguments.append("--validate")
+    if sprites_only:
+        arguments.append("--sprites-only")
     return arguments
 
 
@@ -3007,7 +3010,8 @@ class MainWindow(QMainWindow):
                 elif profile["graphics"] in ("cps2", "cps1"):
                     # output = <root>\<set>\sprites: cps2 (also for CPS-1) works in sprites\work\<batch> and
                     # publishes there
-                    self._run_pysg(cps2_extraction_args(profile, sessions, output.parent.parent), log, progress,
+                    self._run_pysg(cps2_extraction_args(profile, sessions, output.parent.parent,
+                                                        sprites_only=regenerate is not None), log, progress,
                                    process_tree_changed)
                 elif profile["graphics"] in ("neogeo", "megadrive"):
                     self._run_pysg(neogeo_extraction_args(profile, sessions, output.parent.parent), log, progress,

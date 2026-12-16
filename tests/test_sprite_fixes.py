@@ -180,6 +180,32 @@ class CorrectionPanelTest(unittest.TestCase):
             self.assertEqual(opened.call_count, 1)
             self.assertTrue(panel.image.frame.isHidden())
 
+    def test_after_applying_the_panel_goes_to_the_corrected_sprite(self):
+        """The sheet is sorted by size: the corrected sprite is somewhere else."""
+        x, y, width, height, number = self.places[0]
+        joined = fixes.join_fixes([(1, 0, 0, 0)], [[(2, 16, 0, 0)]])       # makes the pose of the first cell
+        fixes.save_fixes(self._local("dino") / "sprite_fixes.json", joined)
+        panel = SpritePanel()
+        requests = []
+        panel.regenerate_requested.connect(lambda: requests.append(1))
+        panel.load(self.sprites, "dino", self.root / "sessions")
+        panel.apply_button.click()
+        self.assertEqual(requests, [1])
+        self.assertIsNone(panel.selected_cell)
+        builder_index = fixes.SheetIndex.load(self.sprites)
+        with patch.object(fixes.SheetIndex, "load", return_value=builder_index):
+            builder_index.fixes = fixes.fixes_digest(joined)                # as made again with the correction
+            panel.load(self.sprites, "dino", self.root / "sessions")
+        self.assertEqual(panel.selected_cell, [x, y, width, height, number])
+        self.assertIn("cornice verde", panel.info.text())
+        self.assertEqual(panel.pixmap.toImage().pixelColor(x + 1, y + height // 2).name(), "#35c46a")
+
+    def test_results_of_the_corrections(self):
+        pose = ((1, 0, 0, 0), (2, 40, 0, 0))
+        self.assertEqual(fixes.fix_results(fixes.split_fix(pose, [0, 1])),
+                         {min(one, fixes.mirrored(one)) for one in (((1, 0, 0, 0),), ((2, 0, 0, 0),))})
+        self.assertEqual(fixes.fix_results(fixes.discard_fix(pose)), set())
+
     def test_sheets_without_index_say_so(self):
         (self.sprites / fixes.INDEX_FILE).unlink()
         panel = SpritePanel()
