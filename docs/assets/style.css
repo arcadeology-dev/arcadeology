@@ -348,6 +348,12 @@ pre {
 .v-tree li.sel { background: #fff3ec; }
 .v-tree .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.v-maps { width: 100%; max-width: 900px; }
+.v-maps-body { display: grid; grid-template-columns: minmax(0, .42fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.v-maps-body > * { min-width: 0; }
+@media (max-width: 760px) { .v-maps-body { grid-template-columns: minmax(0, 1fr); } }
+.v-layers { flex-wrap: wrap; margin: 8px 0 10px; }
+
 /* Real output: pictures extracted by Arcadeology from its own demo cartridge (CC0 art, never commercial games) */
 .demo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 24px; align-items: start; }
 .demo .wide { grid-column: 1 / -1; }

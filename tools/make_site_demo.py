@@ -9,6 +9,10 @@ site (and hero-still.png, its first frame, used by tools/make_social_preview.py 
     .venv\Scripts\python.exe tools\make_site_demo.py --sprites output\arcadeology_demo\sprites
         --animations output\arcadeology_demo\animations\<stretch session>\proposals
 
+The maps come from "Rebuild the maps" on the Demo capture, also on their own:
+
+    .venv\Scripts\python.exe tools\make_site_demo.py --maps output\arcadeology_demo\maps\attract
+
 The animations come from "Extract animations" on a stretch of the demo; the sprite sheets from "Generate sprite
 sheets" on the Demo capture.
 """
@@ -133,19 +137,39 @@ def make_tab_sheet(sheet_path: Path, out: Path) -> None:
     print(f"tab-sheet.png: {picture.width}x{picture.height}")
 
 
+# layers of the map: end of the source name -> name on the site
+MAPS = {"main": "map-ground.png", "background": "map-mountains.png", "background2": "map-sky.png"}
+TAB_MAP = (625, 998)   # stretch of the overview shown in the Maps tab vignette
+
+
+def copy_maps(maps: Path, out: Path) -> None:
+    """The map of every layer, and a stretch of the overview for the Maps tab of tools/make_site_vignettes.py."""
+    for layer, target in MAPS.items():
+        optimised_copy(maps / f"arcadeology_demo_attract_zone1_{layer}.png", out / target)
+    with Image.open(maps / "arcadeology_demo_attract_zone1_all.png") as image:
+        image.crop((TAB_MAP[0], 0, TAB_MAP[1], image.height)).save(out / "tab-map.png", optimize=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--sprites", type=Path, required=True, help="output\\arcadeology_demo\\sprites")
-    parser.add_argument("--animations", type=Path, required=True,
+    parser.add_argument("--sprites", type=Path, help="output\\arcadeology_demo\\sprites")
+    parser.add_argument("--animations", type=Path,
                         help="the proposals folder of the demo stretch (with report.json)")
+    parser.add_argument("--maps", type=Path, help="output\\arcadeology_demo\\maps\\attract")
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
+    if bool(args.sprites) != bool(args.animations) or not (args.sprites or args.maps):
+        parser.error("give --sprites and --animations together, --maps, or all three")
+    args.out.mkdir(parents=True, exist_ok=True)
+    if args.maps:
+        copy_maps(args.maps, args.out)
+    if not args.sprites:
+        return
 
     report = json.loads((args.animations / "report.json").read_text(encoding="utf-8"))
     cycles = [entry for entry in report.get("cycles", []) if entry.get("reliable")]
     if len(cycles) < len(CYCLE_NAMES):
         sys.exit(f"expected {len(CYCLE_NAMES)} reliable cycles, found {len(cycles)}")
-    args.out.mkdir(parents=True, exist_ok=True)
     for source, target in SHEETS.items():
         optimised_copy(args.sprites / source, args.out / target)
     optimised_copy(args.animations / "sheet_cycles.png", args.out / "cycles-sheet.png")

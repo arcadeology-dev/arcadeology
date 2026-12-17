@@ -5,7 +5,7 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Estrai sprite, fondali, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.</b><br>
+  <b>Estrai sprite, mappe dei livelli, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.</b><br>
   Uno strumento per lo studio e la conservazione della grafica e dell'audio dei giochi arcade.
 </p>
 
@@ -22,8 +22,8 @@
 
 <p align="center">🇬🇧 <i>English version: <a href="README.md">README.md</a></i></p>
 
-Arcadeology è un programma per Windows che trasforma ciò che MAME mostra in materiale da studiare: **sheet di sprite e
-fondali**, **animazioni dei personaggi** e **tracce audio** dei giochi arcade. Non legge le ROM da solo: MAME esegue il gioco, un plugin di cattura
+Arcadeology è un programma per Windows che trasforma ciò che MAME mostra in materiale da studiare: **sheet degli
+sprite**, **mappe dei livelli**, **animazioni dei personaggi** e **tracce audio** dei giochi arcade. Non legge le ROM da solo: MAME esegue il gioco, un plugin di cattura
 registra la memoria video frame per frame e l'app ricostruisce ogni sprite esattamente come lo disegna l'hardware
 (verificato pixel per pixel con le schermate di MAME).
 
@@ -33,7 +33,7 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
 
 ## ✨ Cosa fa
 
-- 🕹️ **Famiglie di macchine**: Capcom CPS-1 (novità della 0.4.0), Capcom CPS-2 e SNK Neo Geo (MVS). Qualsiasi gioco di queste famiglie si può catturare
+- 🕹️ **Famiglie di macchine**: Capcom CPS-1, Capcom CPS-2 e SNK Neo Geo (MVS). Qualsiasi gioco di queste famiglie si può catturare
   ed elaborare con i parametri di famiglia; un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli
   sheet divisi per livello e il giro automatico.
 - 📼 **Cartucce Sega Mega Drive**: le cartucce vengono riconosciute dal checksum grazie
@@ -46,9 +46,14 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
   completa il gioco da solo con vite infinite.
 - 🧩 **Sheet degli sprite**: ogni pattern osservato con colori e varianti, una cartella per livello; i livelli di
   fondale; la validazione al pixel della scena ricostruita.
-- ✂️ **Correzione degli sprite** (novità della 0.4.0): fai clic su uno sprite sbagliato per separare personaggi
-  uniti, aggiungere parti mancanti, togliere un pezzo di troppo o scartarlo; le correzioni vengono ricordate e
-  applicate a ogni generazione degli sheet.
+- 🗺️ **Mappe dei livelli** (novità della 0.5.0): i fondali visti mentre i livelli scorrono vengono riuniti in
+  un'immagine per ogni zona e strato, più una d'insieme con gli strati da accendere e spegnere. Punteggi e titoli
+  restano fuori, introduzione e demo stanno a parte.
+- 🔄 **Immagini dritte** (novità della 0.5.0): i giochi con il monitor girato hanno sprite, animazioni e mappe
+  come sul cabinato.
+- ✂️ **Correzione degli sprite**: fai clic su uno sprite sbagliato per separare personaggi uniti, aggiungere parti
+  mancanti, togliere un pezzo di troppo o scartarlo; le correzioni vengono ricordate e applicate agli sheet e alle
+  animazioni.
 - 🏃 **Animazioni**: scegli un tratto di una partita registrata o di un giro; cicli di
   camminata, azioni e animazioni singole vengono trovati da soli con i tempi del gioco e segnati come *affidabili* o
   *da verificare*. Fai clic su un oggetto per identificarne l'animazione; esportala come GIF.
@@ -58,6 +63,8 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
   Heroes) e registra la musica del gioco mentre gira (i brani che suona solo con il gioco in funzione).
 - 💾 **Sessioni compatte**: le catture sono salvate compresse (un giro automatico completo occupa decine di
   megabyte).
+- 🔔 **Notifiche di Windows** (novità della 0.5.0) alla fine di un lavoro lungo, con l'avanzamento sull'icona nella
+  barra delle applicazioni.
 - 🌍 **Interfaccia in italiano e inglese** (Impostazioni → Lingua); si possono aggiungere altre lingue
   (`locale/README.md`).
 
@@ -93,8 +100,9 @@ di output e, se ce l'hai, quella di BridgeM1.
 2. Per un gioco senza profilo: **Crea profilo bozza**, poi **Analizza hardware**. Se la famiglia viene
    riconosciuta, cattura ed estrazione diventano disponibili.
 3. **Cattura → Demo** per una prima prova, oppure **Giro automatico** / **Partita** per la copertura completa.
-4. Spunta le sessioni e premi **Genera sprite sheet**; **Estrai audio** per il suono.
-5. I risultati sono nelle schede **Audio** e **Sprite** e nella cartella di output.
+4. Spunta le sessioni e premi **Genera sprite sheet**; **Ricostruisci le mappe** per i livelli, **Estrai audio** per
+   il suono.
+5. I risultati sono nelle schede **Sprite**, **Mappe** e **Audio** e nella cartella di output.
 6. Per le animazioni: seleziona una partita registrata o un giro automatico e premi **Estrai animazioni…**; i
    risultati sono nella scheda **Animazioni**.
 

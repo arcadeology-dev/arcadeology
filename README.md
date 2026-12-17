@@ -5,7 +5,7 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Extract (rip) sprites, backgrounds, animations and music from arcade games running in MAME — Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.</b><br>
+  <b>Extract (rip) sprites, level maps, animations and music from arcade games running in MAME — Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.</b><br>
   A tool for studying and preserving arcade game graphics and audio.
 </p>
 
@@ -22,8 +22,8 @@
 
 <p align="center">🇮🇹 <i>Versione italiana: <a href="LEGGIMI.md">LEGGIMI.md</a></i></p>
 
-Arcadeology is a Windows desktop tool that turns what MAME shows into material you can study: **sprite and background
-sheets**, **character animations** and **audio tracks** of arcade games. It does not read the ROMs by itself: MAME runs the game, a capture
+Arcadeology is a Windows desktop tool that turns what MAME shows into material you can study: **sprite sheets**,
+**maps of the levels**, **character animations** and **audio tracks** of arcade games. It does not read the ROMs by itself: MAME runs the game, a capture
 plugin records the video memory frame by frame, and the app rebuilds every sprite exactly as the hardware draws it
 (checked pixel by pixel against MAME's own screenshots).
 
@@ -33,7 +33,7 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
 
 ## ✨ What it can do
 
-- 🕹️ **Machine families**: Capcom CPS-1 (new in 0.4.0), Capcom CPS-2 and SNK Neo Geo (MVS). Any game of these families can be captured and
+- 🕹️ **Machine families**: Capcom CPS-1, Capcom CPS-2 and SNK Neo Geo (MVS). Any game of these families can be captured and
   processed with the family settings; a small game profile (level address, cheats) adds sheets split by level and
   the automatic tour.
 - 📼 **Sega Mega Drive cartridges**: cartridges are recognised by their checksum through MAME's
@@ -46,9 +46,13 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
   game by itself with infinite lives.
 - 🧩 **Sprite sheets**: every observed sprite pattern with its colours and variants, one folder per level; background
   layers; a pixel-exact validation of the rebuilt scene.
-- ✂️ **Sprite corrections** (new in 0.4.0): click a wrong sprite to divide merged characters, add missing parts,
-  remove an extra piece or discard it; the corrections are remembered and applied every time the sheets are
-  generated.
+- 🗺️ **Maps of the levels** (new in 0.5.0): the backgrounds seen while the levels scroll are put together into one
+  picture per zone and scroll layer, plus an overview whose layers can be switched on and off. Scores and titles are
+  left out, the intro and the demo are kept apart.
+- 🔄 **Upright pictures** (new in 0.5.0): games with a turned monitor have sprites, animations and maps as on
+  the cabinet.
+- ✂️ **Sprite corrections**: click a wrong sprite to divide merged characters, add missing parts, remove an extra
+  piece or discard it; the corrections are remembered and applied to the sheets and to the animations.
 - 🏃 **Animations**: pick a stretch of a recorded game or of a tour; walk cycles, actions and
   one-shot animations are found by themselves with the game's own timing and marked *reliable* or *to check*.
   Click an object to identify its animation; export it as a GIF.
@@ -57,6 +61,7 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
   test also drives music drivers run by the main processor (Gunstar Heroes) and records the game's own music while
   it runs (tracks it plays only with the whole game running).
 - 💾 **Compact sessions**: captures are stored compressed (a complete automatic tour takes tens of megabytes).
+- 🔔 **Windows notifications** (new in 0.5.0) when a long job ends, and its progress on the taskbar button.
 - 🌍 **Interface in English and Italian** (Settings → Language); more languages can be added (see `locale/README.md`).
 
 ## 📋 Requirements
@@ -91,8 +96,9 @@ and, if you have it, the BridgeM1 folder.
 2. For a game without a profile: **Create draft profile**, then **Analyse hardware**. If the family is recognised,
    capture and extraction become available.
 3. **Capture → Demo** for a first test, or **Automatic tour** / **Game** for full coverage.
-4. Tick the sessions and press **Generate sprite sheets**; **Extract audio** for the sound.
-5. Results are in the **Audio** and **Sprites** tabs and in the output folder.
+4. Tick the sessions and press **Generate sprite sheets**; **Rebuild the maps** for the levels, **Extract audio** for the
+   sound.
+5. Results are in the **Sprites**, **Maps** and **Audio** tabs and in the output folder.
 6. For animations: select a recorded game or an automatic tour and press **Extract animations…**; the results are
    in the **Animations** tab.
 

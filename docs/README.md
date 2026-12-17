@@ -22,21 +22,21 @@ Keep both languages in step: every change to one page goes to the other.
 
 ## "The app" section: vignettes
 
-The pages do not show screenshots: the section "The app" / "L'app" has nine **vignettes**, the real windows of the
+The pages do not show screenshots: the section "The app" / "L'app" has ten **vignettes**, the real windows of the
 app redrawn in HTML and CSS only (`.vignettes`, `.scene`, `.v-*` in `assets/style.css`), white cards on a soft
 landscape (`sky`, `sunset`, `lagoon`, `dusk`, `rose`, `meadow`): main window (activity bar, game list, game card,
-sessions table, log panel, status bar), progress of a job, Settings, Sprites tab, draft profile, Audio tab, Extract animations dialog, session rows, Animations tab (with an original pixel-art robot drawn by the tool). Labels are the app's own texts
+sessions table, log panel, status bar), progress of a job, Settings, Sprites tab, draft profile, Audio tab, Extract animations dialog, session rows, Animations tab (with an original pixel-art robot drawn by the tool), Maps tab. Labels are the app's own texts
 (English source / Italian translation) and the activity bar uses the app's icons (`pysg/icons`). Both pages are
 written by `tools/make_site_vignettes.py` (texts of both languages in one place): after visible changes to the
 interface, edit it and run `.venv\Scripts\python.exe tools\make_site_vignettes.py`. Numbers come from real runs or are
-marked "sample"; the sheet in the Sprites tab is `img/demo/tab-sheet.png`, a crop of the real sheet of the demo
-cartridge (see below, CC0 art): apart from it they **never show sprites, sheets,
+marked "sample"; the sheet in the Sprites tab and the map in the Maps tab (`img/demo/tab-sheet.png`,
+`tab-map.png`) are crops of the real ones of the demo cartridge (see below, CC0 art): apart from them they **never show sprites, sheets,
 backgrounds or other material extracted from games**. Do not edit the pages by hand: run the tool.
 
 ## "Real output" section: the demo cartridge
 
 The section "Real output" / "Risultati veri" (`#demo`, `.demo` in `assets/style.css`) shows real Arcadeology output:
-animated cycles (APNG, the game's own timing), the cycles sheet, the sprite sheet and a scenery layer of
+animated cycles (APNG, the game's own timing), the cycles sheet, the sprite sheet, a scenery layer and the map of
 `arcadeology_demo`, our own Neo Geo homebrew built with ngdevkit (CC0 art by the Open Pixel Project and ansimuz;
 sources outside this repository, the ROM is not distributed). It is the only place where the site shows extracted
 material, and only because the demo contains no material from commercial games: never put sheets of real games here.
@@ -46,6 +46,7 @@ vignette), copied by
     .venv\Scripts\python.exe tools\make_site_demo.py --sprites output\arcadeology_demo\sprites
         --animations output\arcadeology_demo\animations\<stretch session>\proposals
 
+(and `--maps output\arcadeology_demo\maps\attract` for the maps of "Rebuild the maps", also on its own)
 from a Demo capture of the cartridge ("Generate sprite sheets") and a stretch of it ("Extract animations"). The
 section text is written by hand in both pages: if the numbers change (objects, tiles, times the walk was seen), update
 both captions. Then run `tools\make_social_preview.py` (link preview, `assets/social-preview.png`) and

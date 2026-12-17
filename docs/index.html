@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcadeology: extract sprites and music from arcade games in MAME</title>
-<meta name="description" content="Arcadeology is a free Windows tool for studying arcade games: it rebuilds sprite sheets, background layers, character animations and audio tracks of Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive games running in MAME, checked pixel by pixel.">
+<meta name="description" content="Arcadeology is a free Windows tool for studying arcade games: it rebuilds sprite sheets, level maps, character animations and audio tracks of Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive games running in MAME, checked pixel by pixel.">
 <link rel="canonical" href="https://arcadeology.dev/">
 <link rel="alternate" hreflang="en" href="https://arcadeology.dev/">
 <link rel="alternate" hreflang="it" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="x-default" href="https://arcadeology.dev/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Arcadeology">
-<meta property="og:description" content="Sprite sheets, backgrounds, animations and music from arcade games running in MAME. Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.">
+<meta property="og:description" content="Sprite sheets, level maps, animations and music from arcade games running in MAME. Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.">
 <meta property="og:image" content="https://arcadeology.dev/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -45,7 +45,7 @@
       <p class="eyebrow">Arcade archaeology for MAME</p>
       <h1>Sprites, backgrounds and music, <em>exactly as the hardware draws them</em>.</h1>
       <p class="lead">Arcadeology is a Windows tool that turns what MAME shows into material you can study: sprite
-        sheets split by level, background layers and audio tracks of Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive
+        sheets split by level, maps of the levels, animations and audio tracks of Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive
         games.</p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/arcadeology-dev/arcadeology/releases/latest">Download for Windows</a>
@@ -84,17 +84,17 @@
     <p class="section-intro">Any game of a supported family can be captured with the family settings. A small game
       profile (level address, cheats) adds sheets split by level and the automatic tour.</p>
     <div class="features">
-      <div class="feature"><h3>Machine families</h3><p>Capcom CPS-1 (new in 0.4.0) and CPS-2, SNK Neo Geo (MVS) and Sega Mega
+      <div class="feature"><h3>Machine families</h3><p>Capcom CPS-1 and CPS-2, SNK Neo Geo (MVS) and Sega Mega
         Drive cartridges. The hardware is recognised from MAME's own driver information; cartridges from their
         checksum, whatever the file name.</p></div>
       <div class="feature"><h3>Three ways to capture</h3><p>The attract mode, a game you play and record (replayed
         headless for capture), or an automatic tour that completes the game by itself.</p></div>
       <div class="feature"><h3>Sprite sheets by level</h3><p>Every observed sprite pattern with its colours and
         variants, one folder per level, plus the attract mode on its own.</p></div>
-      <div class="feature"><h3>Correct a sprite</h3><p>New in 0.4.0: click a wrong sprite to divide merged
-        characters, add missing parts, remove an extra piece or discard it. Corrections are remembered.</p></div>
-      <div class="feature"><h3>Background layers</h3><p>Tilemaps and scenery columns, laid out so that a level can be
-        read from left to right.</p></div>
+      <div class="feature"><h3>Correct a sprite</h3><p>Click a wrong sprite to divide merged characters, add missing parts, remove
+        an extra piece or discard it. Corrections are remembered, in the animations too.</p></div>
+      <div class="feature"><h3>Maps of the levels</h3><p>New in 0.5.0: the backgrounds seen while a level scrolls are put
+        together into one picture per layer, plus an overview with layers you can switch off.</p></div>
       <div class="feature"><h3>Audio</h3><p>A sound test drives the game's own sound program: music is cut to intro +
         two loops, sound effects are scanned, de-duplicated and grouped. On the Mega Drive it also drives
         music played by the main processor.</p></div>
@@ -147,6 +147,12 @@
         <figcaption>Background layers rebuilt as columns: read from left to right they follow the scroll. Here the
           mountains and the ground; the sky is <a href="img/demo/scenery-sky.png">another layer</a>.</figcaption>
       </figure>
+      <figure class="wide">
+        <a href="img/demo/map-ground.png"><img src="img/demo/map-ground.png" alt="Map of the level, nearest layer: grass, ground and trees over about seven screens" width="2288" height="224" loading="lazy"></a>
+        <figcaption>Map of the level (new in 0.5.0): the nearest layer over about seven screens, put together from 400
+          moments of the capture. The <a href="img/demo/map-mountains.png">mountains</a> and the
+          <a href="img/demo/map-sky.png">sky</a> scroll more slowly, so each has a map of its own.</figcaption>
+      </figure>
     </div>
     <p class="credits">Demo art, public domain (CC0): traveller by the <a href="http://www.openpixelproject.com/">Open
       Pixel Project</a>, countryside background by <a href="https://opengameart.org/content/country-side-platform-tiles">ansimuz</a>.
@@ -164,7 +170,7 @@
         <div class="scene sky">
           <div class="v-app">
             <div class="v-win">
-              <div class="v-activity"><span class="v-act lit" title="Games (Ctrl+B)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="14" r="1"/></svg></span><span class="v-act on" title="Sessions"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M7 5v14M17 5v14"/></svg></span><span class="v-act" title="Sprites"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM16 10h4v4h-4zM10 16h4v4h-4z"/><path d="M10 10h4v4h-4z" fill="currentColor"/></svg></span><span class="v-act" title="Audio"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span class="v-act" title="Animations"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg></span><span class="v-act lit" title="Log (Ctrl+J)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></span><i class="v-gap"></i><span class="v-act" title="Settings"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></span></div>
+              <div class="v-activity"><span class="v-act lit" title="Games (Ctrl+B)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="14" r="1"/></svg></span><span class="v-act on" title="Sessions"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M7 5v14M17 5v14"/></svg></span><span class="v-act" title="Sprites"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM16 10h4v4h-4zM10 16h4v4h-4z"/><path d="M10 10h4v4h-4z" fill="currentColor"/></svg></span><span class="v-act" title="Audio"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span class="v-act" title="Animations"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg></span><span class="v-act" title="Maps"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span class="v-act lit" title="Log (Ctrl+J)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></span><i class="v-gap"></i><span class="v-act" title="Settings"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></span></div>
               <div class="v-side">
                 <div class="v-side-head"><small>GAMES</small><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div>
                 <div class="v-search"><svg viewBox="0 0 16 16" fill="none" stroke="#6b655e" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>Search by name or set…</div>
@@ -176,9 +182,9 @@
                 <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">Supported</span><span class="v-chip sand">Automatic tour</span><span class="v-chip teal">Audio: 21 tracks</span></div>
                 <div class="v-groups">
                   <div class="v-group"><span>Capture</span><span class="v-btn">Demo</span><span class="v-btn v-spin">12000 frames</span><span class="v-btn">Game</span><span class="v-btn">Automatic tour</span></div>
-                  <div class="v-group"><span>Extract</span><span class="v-btn dark">Generate sprite sheets</span><span class="v-btn">Extract audio</span></div>
+                  <div class="v-group"><span>Extract</span><span class="v-btn dark">Generate sprite sheets</span><span class="v-btn">Extract audio</span><span class="v-btn">Rebuild the maps</span></div>
                 </div>
-                <div class="v-tabs"><span class="on">Sessions</span><span>Sprites</span><span>Audio</span></div>
+                <div class="v-tabs"><span class="on">Sessions</span><span>Sprites</span><span>Audio</span><span>Animations</span><span>Maps</span></div>
                 <div class="v-scroll">
                   <table class="v-table">
                     <thead><tr><th>Session</th><th class="opt">Type</th><th class="num">Frames</th><th class="num opt">Levels</th><th>Graphics</th></tr></thead>
@@ -192,7 +198,7 @@
                 </div>
               </div>
             </div>
-            <div class="v-statusbar"><span>17 ROM sets found</span><b>Arcadeology 0.4.0</b></div>
+            <div class="v-statusbar"><span>17 ROM sets found</span><b>Arcadeology 0.5.0</b></div>
           </div>
         </div>
         <figcaption>The main window, laid out like VS Code: activity bar, your ROM sets with their status, the game card with capture and extraction, the sessions to process and the log panel.</figcaption>
@@ -309,7 +315,7 @@
               </div>
             </div>
             <div class="right">
-              <div class="v-tabs"><span>Sessions</span><span>Sprites</span><span>Audio</span><span class="on">Animations</span></div>
+              <div class="v-tabs"><span>Sessions</span><span>Sprites</span><span>Audio</span><span class="on">Animations</span><span>Maps</span></div>
               <div class="v-tools"><span class="v-mini-toggle">Only reliable</span></div>
               <ul class="v-tree"><li class="root">▾ mslug_play_stretch_5000-8600</li><li class="kind">▾ Cycles</li><li class="leaf sel"><span class="grow">cycle_001 · 4 poses</span><span class="v-pill">Reliable</span></li><li class="leaf"><span class="grow">cycle_002 · 6 poses</span><span class="v-pill">Reliable</span></li><li class="leaf"><span class="grow">cycle_003 · 3 poses</span><span class="v-pill amber">To check</span></li><li class="kind">▾ Actions</li><li class="leaf"><span class="grow">jump · 5 poses</span><span class="v-pill">Reliable</span></li><li class="kind">▸ Part cycles</li><li class="kind">▸ One-shot animations</li><li class="kind">▸ My animations</li></ul>
               <div class="v-actions"><span class="v-btn sm">Identify animation…</span><span class="v-btn sm">Export GIF…</span><span class="v-btn sm">Rename…</span><span class="v-btn sm">Delete</span></div>
@@ -317,6 +323,22 @@
           </div>
         </div>
         <figcaption>The Animations tab: cycles, actions and one-shot animations found in the stretch, each marked reliable or to check, played with the game's own timing. Identify animation follows an object you click; GIF export, rename and delete. The robot is original art.</figcaption>
+      </figure>
+      <figure class="wide">
+        <div class="scene meadow">
+          <div class="v-card v-maps">
+            <div class="v-tabs"><span>Sessions</span><span>Sprites</span><span>Audio</span><span>Animations</span><span class="on">Maps</span></div>
+            <div class="v-maps-body">
+              <ul class="v-tree"><li class="root"><span class="grow">▾ attract</span></li><li class="kind"><span class="grow">▾ Zone 1 · 2288x224</span></li><li class="leaf sel"><span class="grow">All layers (mosaic)</span></li><li class="leaf"><span class="grow">Main layer (scroll 3)</span></li><li class="leaf"><span class="grow">Background (scroll 2)</span></li><li class="leaf"><span class="grow">Background (scroll 1)</span></li></ul>
+              <div>
+                <div class="v-tools"><span>Zoom</span><span class="v-seg"><span>100%</span><span class="on">200%</span><span>400%</span></span></div>
+                <div class="v-tools v-layers"><span>Layers</span><span><span class="v-check on"></span>Main layer (scroll 3)</span><span><span class="v-check on"></span>Background (scroll 2)</span><span><span class="v-check on"></span>Background (scroll 1)</span></div>
+                <div class="v-sheet"><img src="img/demo/tab-map.png" alt="Part of the real map of the demo cartridge: sky with clouds, mountains, grass and a tree" width="373" height="208"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>The Maps tab: one zone for every stretch that scrolls, an overview whose layers can be switched on and off, and one picture per layer. The map is the real one of our demo cartridge (CC0 art).</figcaption>
       </figure>
     </div>
   </div>

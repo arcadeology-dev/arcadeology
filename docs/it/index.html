@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcadeology: estrarre sprite e musiche dai giochi arcade in MAME</title>
-<meta name="description" content="Arcadeology è uno strumento gratuito per Windows per studiare i giochi arcade: ricostruisce sprite sheet, fondali, animazioni dei personaggi e tracce audio dei giochi Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive in MAME, verificati pixel per pixel.">
+<meta name="description" content="Arcadeology è uno strumento gratuito per Windows per studiare i giochi arcade: ricostruisce sprite sheet, mappe dei livelli, animazioni dei personaggi e tracce audio dei giochi Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive in MAME, verificati pixel per pixel.">
 <link rel="canonical" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="en" href="https://arcadeology.dev/">
 <link rel="alternate" hreflang="it" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="x-default" href="https://arcadeology.dev/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Arcadeology">
-<meta property="og:description" content="Sprite sheet, fondali, animazioni e musiche dai giochi arcade in MAME. Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.">
+<meta property="og:description" content="Sprite sheet, mappe dei livelli, animazioni e musiche dai giochi arcade in MAME. Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.">
 <meta property="og:image" content="https://arcadeology.dev/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -46,7 +46,7 @@
       <p class="eyebrow">Archeologia arcade per MAME</p>
       <h1>Sprite, fondali e musiche, <em>esattamente come li disegna l'hardware</em>.</h1>
       <p class="lead">Arcadeology è uno strumento per Windows che trasforma ciò che MAME mostra in materiale di
-        studio: sprite sheet divisi per livello, strati di fondale e tracce audio dei giochi Capcom CPS-1 e CPS-2, SNK
+        studio: sprite sheet divisi per livello, mappe dei livelli, animazioni e tracce audio dei giochi Capcom CPS-1 e CPS-2, SNK
         Neo Geo e Sega Mega Drive.</p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/arcadeology-dev/arcadeology/releases/latest">Scarica per Windows</a>
@@ -86,18 +86,18 @@
       famiglia. Un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli sheet divisi per livello e il
       giro automatico.</p>
     <div class="features">
-      <div class="feature"><h3>Famiglie di macchine</h3><p>Capcom CPS-1 (novità della 0.4.0) e CPS-2, SNK Neo Geo (MVS) e le
+      <div class="feature"><h3>Famiglie di macchine</h3><p>Capcom CPS-1 e CPS-2, SNK Neo Geo (MVS) e le
         cartucce Sega Mega Drive. L'hardware viene riconosciuto dalle informazioni del driver di MAME; le cartucce dal
         loro checksum, con qualsiasi nome di file.</p></div>
       <div class="feature"><h3>Tre modi di catturare</h3><p>La demo (attract mode), una partita giocata e registrata
         (rigiocata senza finestra per la cattura) o un giro automatico che completa il gioco da solo.</p></div>
       <div class="feature"><h3>Sprite sheet per livello</h3><p>Ogni sprite osservato con i suoi colori e le sue
         varianti, una cartella per livello, più la demo a parte.</p></div>
-      <div class="feature"><h3>Correggi uno sprite</h3><p>Novità della 0.4.0: fai clic su uno sprite sbagliato per
-        separare personaggi uniti, aggiungere parti mancanti, togliere un pezzo di troppo o scartarlo. Le correzioni
-        vengono ricordate.</p></div>
-      <div class="feature"><h3>Strati di fondale</h3><p>Tilemap e colonne di scenario, disposte in modo che un
-        livello si legga da sinistra a destra.</p></div>
+      <div class="feature"><h3>Correggi uno sprite</h3><p>Fai clic su uno sprite sbagliato per separare personaggi uniti, aggiungere
+        parti mancanti, togliere un pezzo di troppo o scartarlo. Le correzioni vengono ricordate, anche nelle
+        animazioni.</p></div>
+      <div class="feature"><h3>Mappe dei livelli</h3><p>Novità della 0.5.0: i fondali visti mentre un livello scorre
+        vengono riuniti in un'immagine per ogni strato, più una d'insieme con gli strati da spegnere.</p></div>
       <div class="feature"><h3>Audio</h3><p>Un sound test comanda il programma sonoro del gioco: le musiche vengono
         tagliate a intro + due giri, gli effetti scansionati, senza duplicati e raggruppati. Sul Mega Drive pilota anche la musica suonata dal
         processore principale.</p></div>
@@ -150,6 +150,12 @@
         <figcaption>Strati di fondale ricostruiti in colonne: letti da sinistra a destra seguono lo scorrimento. Qui
           le montagne e il terreno; il cielo è <a href="../img/demo/scenery-sky.png">un altro strato</a>.</figcaption>
       </figure>
+      <figure class="wide">
+        <a href="../img/demo/map-ground.png"><img src="../img/demo/map-ground.png" alt="Mappa del livello, strato più vicino: erba, terreno e alberi per circa sette schermi" width="2288" height="224" loading="lazy"></a>
+        <figcaption>Mappa del livello (novità della 0.5.0): lo strato più vicino per circa sette schermi, riunito da
+          400 momenti della cattura. Le <a href="../img/demo/map-mountains.png">montagne</a> e il
+          <a href="../img/demo/map-sky.png">cielo</a> scorrono più lentamente: ognuno ha la sua mappa.</figcaption>
+      </figure>
     </div>
     <p class="credits">Grafica della demo, di pubblico dominio (CC0): viaggiatore dell'<a href="http://www.openpixelproject.com/">Open
       Pixel Project</a>, fondale di campagna di <a href="https://opengameart.org/content/country-side-platform-tiles">ansimuz</a>.
@@ -167,7 +173,7 @@
         <div class="scene sky">
           <div class="v-app">
             <div class="v-win">
-              <div class="v-activity"><span class="v-act lit" title="Giochi (Ctrl+B)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="14" r="1"/></svg></span><span class="v-act on" title="Sessioni"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M7 5v14M17 5v14"/></svg></span><span class="v-act" title="Sprite"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM16 10h4v4h-4zM10 16h4v4h-4z"/><path d="M10 10h4v4h-4z" fill="currentColor"/></svg></span><span class="v-act" title="Audio"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span class="v-act" title="Animazioni"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg></span><span class="v-act lit" title="Registro (Ctrl+J)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></span><i class="v-gap"></i><span class="v-act" title="Impostazioni"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></span></div>
+              <div class="v-activity"><span class="v-act lit" title="Giochi (Ctrl+B)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="14" r="1"/></svg></span><span class="v-act on" title="Sessioni"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M7 5v14M17 5v14"/></svg></span><span class="v-act" title="Sprite"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM16 10h4v4h-4zM10 16h4v4h-4z"/><path d="M10 10h4v4h-4z" fill="currentColor"/></svg></span><span class="v-act" title="Audio"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span class="v-act" title="Animazioni"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg></span><span class="v-act" title="Mappe"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><span class="v-act lit" title="Registro (Ctrl+J)"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></span><i class="v-gap"></i><span class="v-act" title="Impostazioni"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></span></div>
               <div class="v-side">
                 <div class="v-side-head"><small>GIOCHI</small><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div>
                 <div class="v-search"><svg viewBox="0 0 16 16" fill="none" stroke="#6b655e" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>Cerca per nome o set…</div>
@@ -179,9 +185,9 @@
                 <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">Supportato</span><span class="v-chip sand">Giro automatico</span><span class="v-chip teal">Audio: 21 brani</span></div>
                 <div class="v-groups">
                   <div class="v-group"><span>Cattura</span><span class="v-btn">Demo</span><span class="v-btn v-spin">12000 frame</span><span class="v-btn">Partita</span><span class="v-btn">Giro automatico</span></div>
-                  <div class="v-group"><span>Estrai</span><span class="v-btn dark">Genera sprite sheet</span><span class="v-btn">Estrai audio</span></div>
+                  <div class="v-group"><span>Estrai</span><span class="v-btn dark">Genera sprite sheet</span><span class="v-btn">Estrai audio</span><span class="v-btn">Ricostruisci le mappe</span></div>
                 </div>
-                <div class="v-tabs"><span class="on">Sessioni</span><span>Sprite</span><span>Audio</span></div>
+                <div class="v-tabs"><span class="on">Sessioni</span><span>Sprite</span><span>Audio</span><span>Animazioni</span><span>Mappe</span></div>
                 <div class="v-scroll">
                   <table class="v-table">
                     <thead><tr><th>Sessione</th><th class="opt">Tipo</th><th class="num">Frame</th><th class="num opt">Livelli</th><th>Grafica</th></tr></thead>
@@ -195,7 +201,7 @@
                 </div>
               </div>
             </div>
-            <div class="v-statusbar"><span>17 set ROM trovati</span><b>Arcadeology 0.4.0</b></div>
+            <div class="v-statusbar"><span>17 set ROM trovati</span><b>Arcadeology 0.5.0</b></div>
           </div>
         </div>
         <figcaption>La finestra principale, disposta come VS Code: barra delle attività, i tuoi set ROM con il loro stato, la scheda del gioco con cattura ed estrazione, le sessioni da elaborare e il pannello del registro.</figcaption>
@@ -312,7 +318,7 @@
               </div>
             </div>
             <div class="right">
-              <div class="v-tabs"><span>Sessioni</span><span>Sprite</span><span>Audio</span><span class="on">Animazioni</span></div>
+              <div class="v-tabs"><span>Sessioni</span><span>Sprite</span><span>Audio</span><span class="on">Animazioni</span><span>Mappe</span></div>
               <div class="v-tools"><span class="v-mini-toggle">Solo affidabili</span></div>
               <ul class="v-tree"><li class="root">▾ mslug_play_stretch_5000-8600</li><li class="kind">▾ Cicli</li><li class="leaf sel"><span class="grow">cycle_001 · 4 fotogrammi</span><span class="v-pill">Affidabile</span></li><li class="leaf"><span class="grow">cycle_002 · 6 fotogrammi</span><span class="v-pill">Affidabile</span></li><li class="leaf"><span class="grow">cycle_003 · 3 fotogrammi</span><span class="v-pill amber">Da verificare</span></li><li class="kind">▾ Azioni</li><li class="leaf"><span class="grow">jump · 5 fotogrammi</span><span class="v-pill">Affidabile</span></li><li class="kind">▸ Cicli delle parti</li><li class="kind">▸ Animazioni singole</li><li class="kind">▸ Le mie animazioni</li></ul>
               <div class="v-actions"><span class="v-btn sm">Identifica animazione…</span><span class="v-btn sm">Esporta GIF…</span><span class="v-btn sm">Rinomina…</span><span class="v-btn sm">Elimina</span></div>
@@ -320,6 +326,22 @@
           </div>
         </div>
         <figcaption>La scheda Animazioni: cicli, azioni e animazioni singole trovati nel tratto, ognuno segnato come affidabile o da verificare, riprodotti con i tempi del gioco. Identifica animazione segue un oggetto su cui fai clic; esportazione GIF, rinomina ed eliminazione. Il robot è un disegno originale.</figcaption>
+      </figure>
+      <figure class="wide">
+        <div class="scene meadow">
+          <div class="v-card v-maps">
+            <div class="v-tabs"><span>Sessioni</span><span>Sprite</span><span>Audio</span><span>Animazioni</span><span class="on">Mappe</span></div>
+            <div class="v-maps-body">
+              <ul class="v-tree"><li class="root"><span class="grow">▾ attract</span></li><li class="kind"><span class="grow">▾ Zona 1 · 2288x224</span></li><li class="leaf sel"><span class="grow">Tutti gli strati (mosaico)</span></li><li class="leaf"><span class="grow">Strato principale (scroll 3)</span></li><li class="leaf"><span class="grow">Sfondo (scroll 2)</span></li><li class="leaf"><span class="grow">Sfondo (scroll 1)</span></li></ul>
+              <div>
+                <div class="v-tools"><span>Zoom</span><span class="v-seg"><span>100%</span><span class="on">200%</span><span>400%</span></span></div>
+                <div class="v-tools v-layers"><span>Strati</span><span><span class="v-check on"></span>Strato principale (scroll 3)</span><span><span class="v-check on"></span>Sfondo (scroll 2)</span><span><span class="v-check on"></span>Sfondo (scroll 1)</span></div>
+                <div class="v-sheet"><img src="../img/demo/tab-map.png" alt="Parte della vera mappa della cartuccia dimostrativa: cielo con nuvole, montagne, erba e un albero" width="373" height="208"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>La scheda Mappe: una zona per ogni tratto che scorre, un'immagine d'insieme con gli strati da accendere e spegnere e una per ogni strato. La mappa è quella vera della nostra cartuccia dimostrativa (grafica CC0).</figcaption>
       </figure>
     </div>
   </div>

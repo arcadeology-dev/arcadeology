@@ -9,22 +9,28 @@ after it.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+Maps of the levels, and upright pictures for the games with a turned monitor.
+
 ### Added
 
-- **Upright sprites and animations** for CPS-1 and CPS-2 games with a turned monitor (19XX): sprite sheets, animations,
+- **Upright sprites and animations** for CPS-1 and CPS-2 games with a turned monitor: sprite sheets, animations,
   the windows that correct a sprite or pick an object, and the live preview of a capture show the game as on the
   cabinet. The corrections already made stay valid. The sheets of the background tiles keep the order of the ROM, where
   the pictures go on from one cell to the next: the maps show the backgrounds upright.
-- **Maps of the levels** for CPS-1, CPS-2, Neo Geo and Mega Drive games (button "Rebuild the maps", tab Maps; `pysg maps`): one transparent
-  picture per zone and scroll layer, plus an overview of all the layers. Scores, titles and other short fixed screens
+- **Maps of the levels** for CPS-1, CPS-2, Neo Geo and Mega Drive games (button "Rebuild the maps", tab Maps;
+  `pysg maps`): one transparent picture per zone and scroll layer, plus an overview of all the layers. Scores, titles and other short fixed screens
   are left out; what comes before the Start press (title, intro, demo) goes to its own folder `attract`. The Start
   press is recorded by the new captures.
   The Neo Geo has no scroll planes: the rows of sprites that make the backgrounds are found by the way they go round
-  while the level scrolls, with no data of the game; the demo is told from the game by the BIOS.
+  while the level scrolls, with no data of the game; scenery drawn with sprites of its own is added where it stands,
+  and a background whose colours change while it is in view (a sunset) keeps one set of colours. The demo is told
+  from the game by the BIOS.
   On the Mega Drive the tiles are known by their pixels, the window plane (scores) is left out and the overview shows
-  the backdrop colour (the sky of Gunstar Heroes) where no plane draws.
+  the backdrop colour (often the sky) where no plane draws.
   In the overview a thing in a slower background is drawn as whole as possible, stretches that repeat are shortened
-  and empty borders removed; the pictures of the single layers keep the exact geometry. Games with a turned monitor (19XX)
+  and empty borders removed; the pictures of the single layers keep the exact geometry. Games with a turned monitor
   have upright maps, as on the cabinet.
   The Maps tab zooms up to 400%, also with Ctrl and the mouse wheel; in the Maps, Sprites and Animations tabs a click
   on a branch of the list opens it.
@@ -34,7 +40,7 @@ after it.
   apart, missing parts are attached, removed pieces disappear. A discarded sprite is left out of the animations only
   when it is on its own, not when it is a piece of a character. Extract the animations again to see a new correction.
 - **Reflections in the water are left out** of the sprites and animations of Neo Geo games: a character that stands in
-  the water (Metal Slug) is no longer joined to its upside-down copy. The rule holds for every Neo Geo game that draws
+  the water is no longer joined to its upside-down copy. The rule holds for every Neo Geo game that draws
   reflections as squashed copies; symmetric objects stay whole.
 - **Windows notifications**: when a job longer than 30 seconds ends or fails, or the laptop goes on battery while it
   runs, and the app is not in the foreground. A click opens the app. They can be turned off in Settings.
@@ -44,7 +50,7 @@ after it.
 
 ### Fixed
 
-- CPS-1 games drawn tile by tile (Final Fight): characters divided by a correction were joined again in the
+- CPS-1 games drawn tile by tile: characters divided by a correction were joined again in the
   animations.
 - `pysg check-game` reported a missing `profile.json` for a game whose local folder holds only additions, such as the
   sprite corrections.

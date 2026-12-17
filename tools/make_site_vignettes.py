@@ -28,8 +28,10 @@ T = {
         audio_chip="Audio: 21 tracks", supported="Supported", tour_ready="Automatic tour",
         capture="Capture", demo="Demo", game="Game", tour="Automatic tour", extract="Extract",
         gen="Generate sprite sheets", audio_btn="Extract audio",
+        maps_btn="Rebuild the maps",
         tabs=["Sessions", "Sprites", "Audio"], log="Log", frames="12000 frames", side_title="GAMES",
-        activity=["Games (Ctrl+B)", "Sessions", "Sprites", "Audio", "Animations", "Log (Ctrl+J)", "Settings"],
+        activity=["Games (Ctrl+B)", "Sessions", "Sprites", "Audio", "Animations", "Maps", "Log (Ctrl+J)",
+                  "Settings"],
         log_lines=[r"Scan completed: 17 ROM sets in C:\Games\MAME\roms", "Task completed.", "Duration: 23:14"],
         cols=["Session", "Type", "Frames", "Levels", "Graphics"],
         kind_tour="Automatic tour", kind_demo="Demo", done="Done · 99.94%", notdone="Not processed",
@@ -78,7 +80,7 @@ T = {
                   "is played again up to the end of the stretch), animations 35 s",
         cap_stretch="Extract animations: pick a stretch of a recorded game or of an automatic tour on its timeline. "
                     "The app tells the expected wait and how long a stretch the free memory allows.",
-        an_tabs=["Sessions", "Sprites", "Audio", "Animations"], an_only="Only reliable",
+        an_tabs=["Sessions", "Sprites", "Audio", "Animations", "Maps"], an_only="Only reliable",
         an_session="mslug_play_stretch_5000-8600",
         an_kinds=[("Cycles", [("cycle_001 · 4 poses", True), ("cycle_002 · 6 poses", True),
                               ("cycle_003 · 3 poses", False)]),
@@ -92,6 +94,13 @@ T = {
         cap_animations="The Animations tab: cycles, actions and one-shot animations found in the stretch, each marked "
                        "reliable or to check, played with the game's own timing. Identify animation follows an object "
                        "you click; GIF export, rename and delete. The robot is original art.",
+        m_layers="Layers", m_boxes=["Main layer (scroll 3)", "Background (scroll 2)", "Background (scroll 1)"],
+        m_tree=[("root", "▾ attract"), ("kind", "▾ Zone 1 · 2288x224"), ("leaf sel", "All layers (mosaic)"),
+                ("leaf", "Main layer (scroll 3)"), ("leaf", "Background (scroll 2)"),
+                ("leaf", "Background (scroll 1)")],
+        m_alt="Part of the real map of the demo cartridge: sky with clouds, mountains, grass and a tree",
+        cap_maps="The Maps tab: one zone for every stretch that scrolls, an overview whose layers can be switched on "
+                 "and off, and one picture per layer. The map is the real one of our demo cartridge (CC0 art).",
     ),
     "it": dict(
         tag="In breve", h2="L'applicazione",
@@ -104,8 +113,10 @@ T = {
         audio_chip="Audio: 21 brani", supported="Supportato", tour_ready="Giro automatico",
         capture="Cattura", demo="Demo", game="Partita", tour="Giro automatico", extract="Estrai",
         gen="Genera sprite sheet", audio_btn="Estrai audio",
+        maps_btn="Ricostruisci le mappe",
         tabs=["Sessioni", "Sprite", "Audio"], log="Registro", frames="12000 frame", side_title="GIOCHI",
-        activity=["Giochi (Ctrl+B)", "Sessioni", "Sprite", "Audio", "Animazioni", "Registro (Ctrl+J)", "Impostazioni"],
+        activity=["Giochi (Ctrl+B)", "Sessioni", "Sprite", "Audio", "Animazioni", "Mappe", "Registro (Ctrl+J)",
+                  "Impostazioni"],
         log_lines=[r"Scansione completata: 17 set ROM in C:\Games\MAME\roms", "Attività completata.", "Durata: 23:14"],
         cols=["Sessione", "Tipo", "Frame", "Livelli", "Grafica"],
         kind_tour="Giro automatico", kind_demo="Demo", done="Fatto · 99,94%", notdone="Non elaborata",
@@ -158,7 +169,7 @@ T = {
         cap_stretch="Estrai animazioni: scegli un tratto di una partita registrata o di un giro automatico sulla sua "
                     "linea del tempo. L'app indica l'attesa prevista e quanto può essere lungo il tratto con la "
                     "memoria libera.",
-        an_tabs=["Sessioni", "Sprite", "Audio", "Animazioni"], an_only="Solo affidabili",
+        an_tabs=["Sessioni", "Sprite", "Audio", "Animazioni", "Mappe"], an_only="Solo affidabili",
         an_session="mslug_play_stretch_5000-8600",
         an_kinds=[("Cicli", [("cycle_001 · 4 fotogrammi", True), ("cycle_002 · 6 fotogrammi", True),
                              ("cycle_003 · 3 fotogrammi", False)]),
@@ -173,6 +184,14 @@ T = {
                        "come affidabile o da verificare, riprodotti con i tempi del gioco. Identifica animazione segue "
                        "un oggetto su cui fai clic; esportazione GIF, rinomina ed eliminazione. Il robot è un disegno "
                        "originale.",
+        m_layers="Strati", m_boxes=["Strato principale (scroll 3)", "Sfondo (scroll 2)", "Sfondo (scroll 1)"],
+        m_tree=[("root", "▾ attract"), ("kind", "▾ Zona 1 · 2288x224"), ("leaf sel", "Tutti gli strati (mosaico)"),
+                ("leaf", "Strato principale (scroll 3)"), ("leaf", "Sfondo (scroll 2)"),
+                ("leaf", "Sfondo (scroll 1)")],
+        m_alt="Parte della vera mappa della cartuccia dimostrativa: cielo con nuvole, montagne, erba e un albero",
+        cap_maps="La scheda Mappe: una zona per ogni tratto che scorre, un'immagine d'insieme con gli strati da "
+                 "accendere e spegnere e una per ogni strato. La mappa è quella vera della nostra cartuccia "
+                 "dimostrativa (grafica CC0).",
     ),
 }
 
@@ -214,7 +233,7 @@ def icon(name):
 
 
 def activity_bar(t, on, toggles):
-    keys = ["games", "sessions", "sprites", "audio", "animations", "log", "settings"]
+    keys = ["games", "sessions", "sprites", "audio", "animations", "maps", "log", "settings"]
     items = []
     for key, label in zip(keys, t["activity"]):
         cls = " on" if key == on else (" lit" if key in toggles else "")
@@ -241,7 +260,7 @@ def section(lang, prefix):
     rows += (f'<tr><td><span class="v-check"></span>gigawing_capture_20261130</td><td class="opt">{t["kind_demo"]}</td>'
              f'<td class="num">{num(12000, lang)}</td><td class="num opt">–</td>'
              f'<td><span class="v-pill grey">{t["notdone"]}</span></td></tr>')
-    tabs = "".join(f'<span{" class=\"on\"" if i == 0 else ""}>{tab}</span>' for i, tab in enumerate(t["tabs"]))
+    tabs = "".join(f'<span{" class=\"on\"" if i == 0 else ""}>{tab}</span>' for i, tab in enumerate(t["an_tabs"]))
     cols = t["cols"]
     progress_sessions = "".join(
         f'<li><span class="grow"><b>{name}</b></span><span class="v-pill {pill}">{label}</span></li>'
@@ -269,6 +288,9 @@ def section(lang, prefix):
         f'<li><span class="grow"><b>{name}</b><small>{kind} · {size}</small></span>'
         f'<span class="v-pill {pill}">{status}</span></li>' for name, kind, size, pill, status in t["r_rows"])
     an_buttons = "".join(f'<span class="v-btn sm">{label}</span>' for label in t["an_buttons"])
+    map_tabs = "".join(f'<span{" class=\"on\"" if i == 4 else ""}>{tab}</span>' for i, tab in enumerate(t["an_tabs"]))
+    map_tree = "".join(f'<li class="{kind}"><span class="grow">{name}</span></li>' for kind, name in t["m_tree"])
+    map_boxes = "".join(f'<span><span class="v-check on"></span>{name}</span>' for name in t["m_boxes"])
     path = lambda folder: f"C:\\Games\\{folder}"
     form = "".join(
         f'<span>{label}</span><span class="v-field">{value}</span><span class="v-btn sm">{t["s_browse"]}</span>'
@@ -295,7 +317,7 @@ def section(lang, prefix):
                 <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">{t["supported"]}</span><span class="v-chip sand">{t["tour_ready"]}</span><span class="v-chip teal">{t["audio_chip"]}</span></div>
                 <div class="v-groups">
                   <div class="v-group"><span>{t["capture"]}</span><span class="v-btn">{t["demo"]}</span><span class="v-btn v-spin">{t["frames"]}</span><span class="v-btn">{t["game"]}</span><span class="v-btn">{t["tour"]}</span></div>
-                  <div class="v-group"><span>{t["extract"]}</span><span class="v-btn dark">{t["gen"]}</span><span class="v-btn">{t["audio_btn"]}</span></div>
+                  <div class="v-group"><span>{t["extract"]}</span><span class="v-btn dark">{t["gen"]}</span><span class="v-btn">{t["audio_btn"]}</span><span class="v-btn">{t["maps_btn"]}</span></div>
                 </div>
                 <div class="v-tabs">{tabs}</div>
                 <div class="v-scroll">
@@ -436,6 +458,22 @@ def section(lang, prefix):
           </div>
         </div>
         <figcaption>{t["cap_animations"]}</figcaption>
+      </figure>
+      <figure class="wide">
+        <div class="scene meadow">
+          <div class="v-card v-maps">
+            <div class="v-tabs">{map_tabs}</div>
+            <div class="v-maps-body">
+              <ul class="v-tree">{map_tree}</ul>
+              <div>
+                <div class="v-tools"><span>{t["sp_zoom"]}</span><span class="v-seg"><span>100%</span><span class="on">200%</span><span>400%</span></span></div>
+                <div class="v-tools v-layers"><span>{t["m_layers"]}</span>{map_boxes}</div>
+                <div class="v-sheet"><img src="{prefix}img/demo/tab-map.png" alt="{t["m_alt"]}" width="373" height="208"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>{t["cap_maps"]}</figcaption>
       </figure>
     </div>
   </div>
