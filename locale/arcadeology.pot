@@ -12,307 +12,307 @@ msgstr ""
 msgid "common gain {gain}; output in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:1755
-#: pysg/__main__.py:2612
-#: pysg/__main__.py:2798
+#: pysg/__main__.py:1761
+#: pysg/__main__.py:2622
+#: pysg/__main__.py:2808
 #, python-brace-format
 msgid "invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)"
 msgstr ""
 
-#: pysg/__main__.py:1764
-#: pysg/__main__.py:2607
-#: pysg/__main__.py:2793
+#: pysg/__main__.py:1770
+#: pysg/__main__.py:2617
+#: pysg/__main__.py:2803
 #, python-brace-format
 msgid "Sessions of different games: {names}"
 msgstr ""
 
-#: pysg/__main__.py:1778
-msgid "maps are available for CPS-1, CPS-2 and Mega Drive games only"
+#: pysg/__main__.py:1788
+msgid "maps are available for CPS-1, CPS-2, Neo Geo and Mega Drive games only"
 msgstr ""
 
-#: pysg/__main__.py:1784
-#: pysg/__main__.py:1908
+#: pysg/__main__.py:1794
+#: pysg/__main__.py:1918
 #, python-brace-format
 msgid "{set}: CPS-1 bootleg or hack that MAME draws with special corrections; not supported yet"
 msgstr ""
 
-#: pysg/__main__.py:1787
+#: pysg/__main__.py:1797
 msgid "these sessions have no samples of the backgrounds: capture them again"
 msgstr ""
 
-#: pysg/__main__.py:1805
+#: pysg/__main__.py:1815
 msgid "The orientation of the monitor is not known (mame.exe not found): the maps are not turned"
 msgstr ""
 
-#: pysg/__main__.py:1810
+#: pysg/__main__.py:1820
 msgid "Backgrounds: screens"
 msgstr ""
 
-#: pysg/__main__.py:1818
+#: pysg/__main__.py:1828
 msgid "Maps: zones"
 msgstr ""
 
-#: pysg/__main__.py:1887
+#: pysg/__main__.py:1897
 #, python-brace-format
 msgid "Maps: {zones} zones, {files} files in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:1896
+#: pysg/__main__.py:1906
 msgid "--sample-every must be greater than zero"
 msgstr ""
 
-#: pysg/__main__.py:1937
+#: pysg/__main__.py:1947
 msgid "--min-palette-frames cannot be negative"
 msgstr ""
 
-#: pysg/__main__.py:1992
+#: pysg/__main__.py:2002
 #, python-brace-format
 msgid "{session}: the session contains no object RAM frames"
 msgstr ""
 
-#: pysg/__main__.py:2005
+#: pysg/__main__.py:2015
 #, python-brace-format
 msgid "Analysis {session}: frames"
 msgstr ""
 
-#: pysg/__main__.py:2517
+#: pysg/__main__.py:2527
 #, python-brace-format
 msgid "{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated"
 msgstr ""
 
-#: pysg/__main__.py:2520
-#: pysg/__main__.py:2720
-#: pysg/__main__.py:2884
+#: pysg/__main__.py:2530
+#: pysg/__main__.py:2730
+#: pysg/__main__.py:2894
 #, python-brace-format
 msgid "sprite corrections: {used} of {total} found in these sessions"
 msgstr ""
 
-#: pysg/__main__.py:2522
+#: pysg/__main__.py:2532
 #, python-brace-format
 msgid "output in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2524
+#: pysg/__main__.py:2534
 #, python-brace-format
 msgid "grouped and variant sheets copied to {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2602
+#: pysg/__main__.py:2612
 #: pysg/animation_studio.py:113
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2617
-#: pysg/__main__.py:2802
+#: pysg/__main__.py:2627
+#: pysg/__main__.py:2812
 #, python-brace-format
 msgid "No session contains the read {read!r}"
 msgstr ""
 
-#: pysg/__main__.py:2641
+#: pysg/__main__.py:2651
 #, python-brace-format
 msgid "Neo Geo: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2659
-#: pysg/__main__.py:2830
+#: pysg/__main__.py:2669
+#: pysg/__main__.py:2840
 msgid "Sheets: levels"
 msgstr ""
 
-#: pysg/__main__.py:2697
+#: pysg/__main__.py:2707
 #, python-brace-format
 msgid "{session}: Neo Geo scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2716
+#: pysg/__main__.py:2726
 #, python-brace-format
 msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2736
+#: pysg/__main__.py:2746
 #, python-brace-format
 msgid "Compressing {name}: files"
 msgstr ""
 
-#: pysg/__main__.py:2743
+#: pysg/__main__.py:2753
 #, python-brace-format
 msgid "{name}: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2746
+#: pysg/__main__.py:2756
 #, python-brace-format
 msgid "{name}: already compressed"
 msgstr ""
 
-#: pysg/__main__.py:2748
+#: pysg/__main__.py:2758
 #, python-brace-format
 msgid "Total: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2788
+#: pysg/__main__.py:2798
 #: pysg/animation_studio.py:87
 #, python-brace-format
 msgid "{session}: Mega Drive data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2819
+#: pysg/__main__.py:2829
 #, python-brace-format
 msgid "Mega Drive: {count} values of running numbers left out (one is kept)"
 msgstr ""
 
-#: pysg/__main__.py:2821
+#: pysg/__main__.py:2831
 #, python-brace-format
 msgid "Mega Drive: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2856
+#: pysg/__main__.py:2866
 #, python-brace-format
 msgid "{session}: Mega Drive scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2881
+#: pysg/__main__.py:2891
 #, python-brace-format
 msgid "Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2895
+#: pysg/__main__.py:2905
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)"
 msgstr ""
 
-#: pysg/__main__.py:2910
+#: pysg/__main__.py:2920
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without the captured state)"
 msgstr ""
 
-#: pysg/__main__.py:2930
+#: pysg/__main__.py:2940
 #, python-brace-format
 msgid "{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2934
+#: pysg/__main__.py:2944
 #, python-brace-format
 msgid "Duration: {seconds:.0f} s"
 msgstr ""
 
-#: pysg/__main__.py:2944
+#: pysg/__main__.py:2954
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
 msgstr ""
 
-#: pysg/__main__.py:2970
+#: pysg/__main__.py:2980
 #: pysg/app.py:2603
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2976
+#: pysg/__main__.py:2986
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr ""
 
-#: pysg/__main__.py:2986
+#: pysg/__main__.py:2996
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr ""
 
-#: pysg/__main__.py:2999
+#: pysg/__main__.py:3009
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr ""
 
-#: pysg/__main__.py:3000
+#: pysg/__main__.py:3010
 msgid "MAME probes"
 msgstr ""
 
-#: pysg/__main__.py:3013
+#: pysg/__main__.py:3023
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr ""
 
-#: pysg/__main__.py:3016
+#: pysg/__main__.py:3026
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr ""
 
-#: pysg/__main__.py:3028
-#: pysg/__main__.py:3048
-#: pysg/__main__.py:3068
+#: pysg/__main__.py:3038
+#: pysg/__main__.py:3058
+#: pysg/__main__.py:3078
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr ""
 
-#: pysg/__main__.py:3031
-#: pysg/__main__.py:3051
-#: pysg/__main__.py:3071
+#: pysg/__main__.py:3041
+#: pysg/__main__.py:3061
+#: pysg/__main__.py:3081
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr ""
 
-#: pysg/__main__.py:3035
+#: pysg/__main__.py:3045
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr ""
 
-#: pysg/__main__.py:3054
+#: pysg/__main__.py:3064
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:3074
+#: pysg/__main__.py:3084
 #, python-brace-format
 msgid "{setname}: CPS-1 QSound audio configured (stop {stop}); {tracks} tracks from the M1 list"
 msgstr ""
 
-#: pysg/__main__.py:3077
+#: pysg/__main__.py:3087
 #, python-brace-format
 msgid "{setname}: CPS-1 audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:3090
+#: pysg/__main__.py:3100
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr ""
 
-#: pysg/__main__.py:3098
+#: pysg/__main__.py:3108
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr ""
 
-#: pysg/__main__.py:3100
+#: pysg/__main__.py:3110
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:3101
+#: pysg/__main__.py:3111
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:3111
+#: pysg/__main__.py:3121
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:3112
+#: pysg/__main__.py:3122
 #, python-brace-format
 msgid "included: {files}"
 msgstr ""
 
-#: pysg/__main__.py:3114
+#: pysg/__main__.py:3124
 #, python-brace-format
 msgid "left out: {files}"
 msgstr ""
 
-#: pysg/__main__.py:3119
+#: pysg/__main__.py:3129
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr ""
 
-#: pysg/__main__.py:3121
+#: pysg/__main__.py:3131
 msgid "check: valid and shareable profile"
 msgstr ""
 
-#: pysg/__main__.py:3129
+#: pysg/__main__.py:3139
 msgid "no scanned effect to group"
 msgstr ""
 
@@ -2561,7 +2561,7 @@ msgid "No map for this game (use \"{button}\")."
 msgstr ""
 
 #: pysg/map_view.py:247
-msgid "For now the maps are available for CPS-1, CPS-2 and Mega Drive games only."
+msgid "For now the maps are available for CPS-1, CPS-2, Neo Geo and Mega Drive games only."
 msgstr ""
 
 #: pysg/map_view.py:250

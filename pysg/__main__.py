@@ -1700,6 +1700,12 @@ INTERLUDES = "interludes"
 def play_spans(session: Session, levels: np.ndarray | None) -> list[tuple[int, int]] | None:
     """[(first, after the last)] frame indexes of the games played in a session, None if the Start is not known. A game
     is over when the level number goes back: the title and the demo follow, until the next Start."""
+    if any(read.get("tag") == "user_mode" for read in session.manifest.get("frame_reads", [])):
+        from .neogeo_sheets import BIOS_MODE_GAME               # Neo Geo: the BIOS knows when somebody plays
+
+        playing = np.concatenate([[False], session.read_frames("user_mode")[:, 0] == BIOS_MODE_GAME, [False]])
+        edges = np.flatnonzero(np.diff(playing.astype(np.int8)))
+        return list(zip(edges[::2].tolist(), edges[1::2].tolist()))
     start = play_start_index(session)
     if start is None:
         return None
@@ -1766,6 +1772,10 @@ def map_source(paths_given):
         from .md_maps import MegaDriveLayers
 
         return MegaDriveLayers(sessions)
+    if all(session.manifest.get("family") == "neogeo" for session in sessions):
+        from .neogeo_maps import NeoGeoLayers
+
+        return NeoGeoLayers(sessions)
     return cps_map_source(sessions)
 
 
@@ -1775,7 +1785,7 @@ def cps_map_source(sessions: list):
 
     if any(session.manifest.get("family") not in ("cps1", "cps2") and not session.has_share(":objram1")
            for session in sessions):
-        raise SystemExit(tr("maps are available for CPS-1, CPS-2 and Mega Drive games only"))
+        raise SystemExit(tr("maps are available for CPS-1, CPS-2, Neo Geo and Mega Drive games only"))
     sessions = load_cps2_sessions([current.path for current in sessions])
     session = sessions[0]
     if session.manifest.get("family") == "cps1":

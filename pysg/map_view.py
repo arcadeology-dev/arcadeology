@@ -244,7 +244,7 @@ class MapPanel(QWidget):
         self._rotation = int((report or {}).get("rotation") or 0)
         if report is None:
             self.info.setText(tr("No map for this game (use \"{button}\").").format(button=tr("Rebuild the maps"))
-                              if available else tr("For now the maps are available for CPS-1, CPS-2 and Mega Drive games only."))
+                              if available else tr("For now the maps are available for CPS-1, CPS-2, Neo Geo and Mega Drive games only."))
             return
         zones = report["zones"]
         text = ntr("{n} zone in {folder}", "{n} zones in {folder}", len(zones)).format(n=len(zones), folder=maps_dir)
