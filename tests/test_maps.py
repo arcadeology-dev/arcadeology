@@ -9,7 +9,7 @@ import environment  # noqa: F401  (Italian interface and the profiles of tests/f
 import numpy as np
 from PIL import Image
 
-from pysg import maps
+from pysg import map_overview, maps
 from pysg.__main__ import play_start_index
 from pysg.maps import LayerSample
 
@@ -98,6 +98,56 @@ class MapsTest(unittest.TestCase):
         self.assertEqual(play_start_index(session([0, 0, 1, 0])), 2)
         self.assertEqual(play_start_index(session([0, 0, 2, 0])), 4)        # a demo: all of it
 
+
+
+class OverviewTest(unittest.TestCase):
+    @staticmethod
+    def zone(main_xs, back_xs):
+        front, = pieces_of(screens(lambda c, r: ("street", c, r) if r > 8 else None, main_xs, depth=2))
+        back, = pieces_of(screens(lambda c, r: ("sky", c, r), back_xs, depth=1), layer=3)
+        return maps.Zone(front, [back], [back])
+
+    @staticmethod
+    def draw(tower):
+        """The street is plain; the background has one tower, 32 pixels wide, at `tower`."""
+        def picture(piece):
+            left, top, right, bottom = piece.bounds
+            out = np.zeros((bottom - top, right - left), np.uint32)
+            if piece.layer == 2:
+                out[9 * SIZE:] = 0xFF808080
+            else:
+                out[:] = 0xFF0000FF
+                noise = np.random.default_rng(1).integers(0, 1 << 24, (100, 32)).astype(np.uint32) | 0xFF000000
+                out[20:120, tower - left:tower - left + 32] = noise
+            return out
+        return picture
+
+    def test_a_thing_in_the_background_is_drawn_once_and_whole(self):
+        zone = self.zone(range(0, 961, 32), range(0, 481, 16))      # the background at half the speed
+        picture, _ = map_overview.overview(zone, 320, 224, self.draw(400))
+        tower = (picture[20:120] != 0xFF0000FF).any(axis=0)
+        self.assertEqual(int(tower.sum()) % 32, 0)                  # never cut...
+        self.assertLessEqual(int(tower.sum()), 64)                  # ...nor repeated at every screen (15 of them)
+
+    def test_a_map_that_scrolls_both_ways_is_not_a_strip(self):
+        zone = self.zone(range(0, 481, 32), range(0, 241, 16))
+        zone.main.places[0, 99] = 0, 400
+        self.assertIsNone(map_overview.overview(zone, 320, 224, self.draw(300)))
+
+    def test_repeated_stretches_are_shortened(self):
+        rows = np.random.default_rng(2).integers(1, 1 << 32, (900, 50), dtype=np.uint32)
+        loop = rows[304:404]
+        long = np.concatenate([rows[:304], *[loop] * 12, rows[404:]])
+        picture, removed = map_overview.shorten(long, 224)
+        self.assertEqual(removed, 900)
+        np.testing.assert_array_equal(picture, np.concatenate([rows[:304], *[loop] * 3, rows[404:]]))
+        self.assertEqual(map_overview.shorten(rows, 224)[1], 0)
+
+    def test_borders_with_only_a_fragment_are_removed(self):
+        picture = np.zeros((400, 300), np.uint32)
+        picture[50:350, 40:280] = 1
+        picture[390:, :20] = 2
+        self.assertEqual(map_overview.trim(picture).shape, (300, 240))
 
 
 class MapPanelTest(unittest.TestCase):

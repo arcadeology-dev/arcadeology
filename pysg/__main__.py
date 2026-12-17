@@ -1694,7 +1694,7 @@ def read_level_names(items) -> None:
 
 def cmd_maps(args) -> None:
     """Maps of the levels in <root>\\<set>\\maps: one picture per zone and layer, and one of all the layers."""
-    from . import cps_maps, cps2_tilemaps, maps
+    from . import cps_maps, cps2_tilemaps, map_overview, maps
     from .boards import capcom_cps1, capcom_cps2 as board
     from .progress import ProgressReporter
 
@@ -1753,8 +1753,9 @@ def cmd_maps(args) -> None:
         if where != folder:
             record["folder"] = where.name
         parts = Counter()
+        pictures = {}
         for piece in zone.pieces:
-            picture = source.draw(piece)
+            picture = pictures[id(piece)] = source.draw(piece)
             role = ("main" if piece is zone.main else
                     "foreground" if piece.depth > zone.main.depth else "background")
             parts[role] += 1
@@ -1770,8 +1771,14 @@ def cmd_maps(args) -> None:
         if zone.seen:
             parallax = zone.parallax()
             file = where / f"{name}_all.png"
-            render.save_png(maps.mosaic(zone, source.width, source.height, source.screen), file)
-            record["overview"] = {"file": file.relative_to(folder).as_posix(), "parallax": parallax}
+            composed = map_overview.overview(
+                zone, source.width, source.height,
+                lambda piece: pictures[id(piece)] if id(piece) in pictures else source.draw(piece))
+            picture, shortened = composed or (maps.mosaic(zone, source.width, source.height, source.screen), 0)
+            render.save_png(picture, file)
+            record["overview"] = {"file": file.relative_to(folder).as_posix(), "parallax": parallax,
+                                  "width": picture.shape[1], "height": picture.shape[0],
+                                  "repeated_pixels_left_out": shortened}
         records.append(record)
         progress.advance()
     report = {"setname": session.manifest.get("setname"), "sessions": [current.path.name for current in sessions],
