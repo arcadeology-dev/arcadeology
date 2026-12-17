@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -146,6 +147,38 @@ class PlaneTests(unittest.TestCase):
         frame.regs[7] = 0x21
         frame.regs[1] = 0x04
         self.assertTrue((md.render_pens(frame) == 0x21).all())   # display off: backdrop only
+
+
+class MapLayerTests(unittest.TestCase):
+    def source(self, frame):
+        from types import SimpleNamespace
+        from pysg.md_maps import MegaDriveLayers
+
+        session = SimpleNamespace(nframes=1, manifest={"screen": {"width": 320, "height": 224}})
+        state = SimpleNamespace(frame=lambda index: frame, has=lambda index: True)
+        with mock.patch.object(md, "MegaDriveSessionFrames", return_value=state):
+            return MegaDriveLayers([session])
+
+    def test_blocks_are_known_by_their_pixels_and_the_window_is_not_scenery(self):
+        frame = blank_frame()
+        half = solid(3)
+        half[:, 4:] = 5
+        put_tile(frame.vram, 1, half)
+        put_tile(frame.vram, 9, half[:, ::-1])                  # the same picture elsewhere, mirrored
+        base = (frame.reg(2) & 0x38) << 10
+        for column, entry in ((4, 1), (8, 0x0800 | 9), (12, 0x2000 | 1)):
+            put_entry(frame, base, column, 4, entry)
+        frame.regs[18] = 0x80 | 24                              # scores from line 192
+        source = self.source(frame)
+        sample = source.samples((0, 0))[2]
+        self.assertEqual(sample.period, tuple(8 * cells for cells in frame.plane_cells))
+        self.assertIsNotNone(sample.cells[2, 2])
+        self.assertEqual(sample.cells[2, 2], sample.cells[4, 2])
+        self.assertNotEqual(sample.cells[2, 2], sample.cells[6, 2])     # another line of colours
+        self.assertIsNone(sample.cells[0, 0])
+        self.assertEqual(max(row for _, row in sample.cells), 11)
+        self.assertTrue(source.hidden((0, 0))[192:].all())
+        self.assertFalse(source.hidden((0, 0))[:192].any())
 
 
 class SpriteTests(unittest.TestCase):

@@ -45,6 +45,7 @@ class LayerSample:
     cells: dict
     palette: bytes
     depth: int = 0              # drawing order: 0 = the farthest
+    period: tuple | None = None # (width, height) in pixels of the window's map, where its size is not fixed
 
 
 @dataclass
@@ -178,8 +179,9 @@ def build_pieces(samples, layer: int, tile_size: int, period: int) -> list[MapPi
         if before is None:
             x, y = sample.x, sample.y
         else:
-            x += wrapped_step(before.x, sample.x, period)
-            y += wrapped_step(before.y, sample.y, period)
+            wide, high = sample.period or (period, period)
+            x += wrapped_step(before.x, sample.x, wide)
+            y += wrapped_step(before.y, sample.y, high)
         before = sample
         dx, dy = (x - sample.x) // tile_size, (y - sample.y) // tile_size
         cells = {(column + dx, row + dy): tile for (column, row), tile in sample.cells.items()}
@@ -328,9 +330,19 @@ def build_zones(pieces: list[MapPiece], interval: int = 1) -> tuple[list[Zone], 
     return sorted(moving, key=lambda zone: min(zone.main.places)), len(zones) - len(moving)
 
 
-def mosaic(zone: Zone, width: int, height: int, screen) -> np.ndarray:
+def on_map(x: int, y: int, width: int, height: int, shape: tuple) -> tuple[tuple, tuple]:
+    """(area of the map, area of the screen) where a screen at (x, y) lies on a map of `shape`: the tiles cut by the
+    edge of the screen may not be on it."""
+    left, top = max(0, x), max(0, y)
+    right, bottom = max(left, min(x + width, shape[1])), max(top, min(y + height, shape[0]))
+    return np.s_[top:bottom, left:right], np.s_[top - y:bottom - y, left - x:right - x]
+
+
+def mosaic(zone: Zone, width: int, height: int, screen, hidden=lambda frame: None, backdrop: int = 0) -> np.ndarray:
     """What the player saw, on the map of the main layer: each point from the screen where it was nearest to the
-    centre. `screen(frame, {layer: {palette: palette to use}})`: (h, w) ARGB of some layers, 0 where nothing is drawn."""
+    centre. `screen(frame, {layer: {palette: palette to use}})`: (h, w) ARGB of some layers, 0 where nothing is drawn.
+    `hidden(frame)`: mask of the screen where the layers cannot be seen, or None. `backdrop`: ARGB shown where no layer
+    draws, 0 = leave it empty."""
     main = zone.main
     left, top, right, bottom = main.bounds
     colours = {main.layer: main.colours()}
@@ -344,17 +356,23 @@ def mosaic(zone: Zone, width: int, height: int, screen) -> np.ndarray:
     for frame, place in sorted(main.places.items()):    # the first time at each place
         chosen.setdefault(place, frame)
     for (x, y), frame in chosen.items():
-        area = np.s_[y - top:y - top + height, x - left:x - left + width]
-        better = distance < nearest[area]
+        area, seen = on_map(x - left, y - top, width, height, result.shape)
+        better = distance[seen] < nearest[area]
+        covered = hidden(frame)
+        if covered is not None:
+            better &= ~covered[seen]
         if better.any():
-            nearest[area][better] = distance[better]
-            result[area][better] = screen(frame, colours)[better]
+            nearest[area][better] = distance[seen][better]
+            result[area][better] = screen(frame, colours)[seen][better]
+    if backdrop:
+        result[(result == 0) & np.isfinite(nearest)] = backdrop
     return result
 
 
-def match(piece: MapPiece, picture: np.ndarray, real, frames: int = 40) -> float | None:
+def match(piece: MapPiece, picture: np.ndarray, real, hidden=lambda frame: None, frames: int = 40) -> float | None:
     """Part of the drawn pixels of the real layer that the map reproduces exactly, over some of its screens spread in
-    time, fades in full colour. `real(frame, {layer: {palette: palette to use}})`: (h, w) ARGB, 0 = nothing drawn."""
+    time, fades in full colour. `real(frame, {layer: {palette: palette to use}})`: (h, w) ARGB, 0 = nothing drawn.
+    `hidden`: as for `mosaic`."""
     left, top, _, _ = piece.bounds
     places = sorted(piece.places.items())
     colours = {piece.layer: piece.colours()}
@@ -362,8 +380,12 @@ def match(piece: MapPiece, picture: np.ndarray, real, frames: int = 40) -> float
     for number in np.unique(np.linspace(0, len(places) - 1, frames).round().astype(int)):
         frame, (x, y) = places[number]
         layer = real(frame, colours)
-        part = picture[y - top:y - top + layer.shape[0], x - left:x - left + layer.shape[1]]
+        area, seen = on_map(x - left, y - top, layer.shape[1], layer.shape[0], picture.shape)
+        part, layer = picture[area], layer[seen]
         drawn = (layer != 0) | (part != 0)
+        covered = hidden(frame)
+        if covered is not None:
+            drawn &= ~covered[seen]
         same += int((layer == part)[drawn].sum())
         total += int(drawn.sum())
     return same / total if total else None

@@ -180,7 +180,7 @@ def _periods(ids: np.ndarray, start: int, screen: int, blank: int) -> list[int]:
 
 def compose(recipe: dict, pictures: list, shown=None) -> np.ndarray:
     """(h, w) ARGB of a recipe of `overview`, 0 where nothing is drawn. `pictures`: one per piece of the recipe, None
-    if it is not in `shown` (numbers of the pieces to draw, None = all)."""
+    if it is not in `shown` (numbers of the pieces to draw, None = all, over the backdrop if the recipe has one)."""
     axis, pieces = recipe["axis"], recipe["pieces"]
     layers = {number: _seen_only(pictures[number].T if axis == 0 else pictures[number], piece["crop"])
               for number, piece in enumerate(pieces) if shown is None or number in shown}
@@ -194,12 +194,15 @@ def compose(recipe: dict, pictures: list, shown=None) -> np.ndarray:
         top, bottom, left, right = recipe["box"]
         out = out[top:bottom, left:right]
         out = np.concatenate([out[first:last] for first, last in recipe["keep"]])
+    if shown is None and recipe.get("backdrop"):
+        out[out == 0] = recipe["backdrop"]
     return out.T if axis == 0 else out
 
 
-def overview(zone: Zone, width: int, height: int, draw) -> tuple[np.ndarray, dict, list] | None:
+def overview(zone: Zone, width: int, height: int, draw, backdrop: int = 0) -> tuple[np.ndarray, dict, list] | None:
     """(picture: (h, w) ARGB, 0 where nothing is drawn; recipe to make it again with some layers only, plain lists; the
-    pieces of the recipe); None if the zone scrolls both ways. `draw(piece)`: its picture."""
+    pieces of the recipe); None if the zone scrolls both ways. `draw(piece)`: its picture. `backdrop`: ARGB shown
+    where no layer draws, 0 = leave it empty."""
     axis = _is_strip(zone, width, height)
     if axis is None:
         return None
@@ -250,4 +253,6 @@ def overview(zone: Zone, width: int, height: int, draw) -> tuple[np.ndarray, dic
     box = trim(whole)
     recipe["box"] = box
     recipe["keep"] = shorten(whole[box[0]:box[1], box[2]:box[3]], length)
+    if backdrop:
+        recipe["backdrop"] = backdrop
     return compose(recipe, parts), recipe, ordered

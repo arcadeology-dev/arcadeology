@@ -446,8 +446,8 @@ def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path,
 
 
 def maps_available(profile: dict | None) -> bool:
-    """The scroll layers of the family can be put together into maps (cps_maps)."""
-    return bool(profile) and profile.get("graphics") in ("cps1", "cps2")
+    """The scroll layers of the family can be put together into maps (cps_maps, md_maps)."""
+    return bool(profile) and profile.get("graphics") in ("cps1", "cps2", "megadrive")
 
 
 def maps_args(profile: dict, sessions: list[Path], output_root: Path, mame: Path) -> list[str]:

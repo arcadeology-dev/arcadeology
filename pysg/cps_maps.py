@@ -28,6 +28,8 @@ class CpsLayers:
         self.sets = {layer: board.tilemap_decoded_sets(graphics, layer) for layer in board.TILEMAP_LAYERS}
         self.drawn = {layer: [np.any(tiles != board.TRANSPARENT, axis=(1, 2)) for tiles in sets]
                       for layer, sets in self.sets.items()}
+        self.tile_sizes = board.TILEMAP_TILE_SIZE
+        self.periods = {layer: size * MAP_TILES for layer, size in self.tile_sizes.items()}
         self.state: dict[tuple, tuple] = {}         # frame -> (graphics RAM, CPS-A, palette, layer order)
         self._colours: dict[bytes, np.ndarray] = {}
         for number, session in enumerate(sessions):
@@ -105,6 +107,14 @@ class CpsLayers:
                     cells[column, row] = (code, part, attrs[r][c]) if shown else None
             result[layer] = LayerSample(frame, x, y, cells, self._layer_palette(palette, layer), depth)
         return result
+
+    def hidden(self, frame: tuple) -> np.ndarray | None:
+        """Mask of the screen where something that is not scenery replaces the layers."""
+        return None
+
+    def backdrop(self, frames) -> int:
+        """ARGB shown where no layer draws, in most of the frames; 0 = not used."""
+        return 0
 
     def draw(self, piece) -> np.ndarray:
         """(h, w) ARGB of a piece of map, 0 where nothing is drawn."""

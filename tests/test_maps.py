@@ -104,7 +104,36 @@ class MapsTest(unittest.TestCase):
         self.assertEqual(play_start_index(session([0, 1, 0, 2, 0, 1, 1])), 5)
         self.assertEqual(play_start_index(session([0, 0, 1, 0])), 2)
         self.assertEqual(play_start_index(session([0, 0, 2, 0])), 4)        # a demo: all of it
+        # a console: Start goes through the title and the menus, later it pauses the game
+        console = [0] * 50 + [1] * 3 + [0] * 300 + [1] * 3 + [0] * 900 + [1] + [0] * 40
+        self.assertEqual(play_start_index(session(console)), 353)
 
+
+
+    def test_planes_of_another_shape_and_tiles_cut_by_the_edge(self):
+        # a plane 512 x 256 pixels that scrolls down past its end; the last rows of the screen are not whole tiles
+        samples = []
+        for number, y in enumerate(range(0, 900, 20)):
+            rows = range(-(-y // SIZE), (y + 224) // SIZE)
+            samples.append(LayerSample((0, number), 0, y % 256, {(c, r - y // 256 * 16): ("rock", c, r % 32, r // 32)
+                                                                for c in range(20) for r in rows}, DAY, 1, (512, 256)))
+        piece, = pieces_of(samples)
+        self.assertEqual(piece.places[0, 44], (0, 880))
+        area, seen = maps.on_map(-4, 10, 320, 224, (200, 320))
+        self.assertEqual((area, seen), (np.s_[10:200, 0:316], np.s_[0:190, 4:320]))
+
+    def test_what_hides_the_layers_is_neither_map_nor_error(self):
+        piece, = pieces_of(screens(lambda c, r: ("street", c, r), range(0, 320, 16)))
+        picture = np.full((224, 640), 0xFF204060, np.uint32)
+        scores = np.zeros((224, 320), bool)
+        scores[:32] = True
+        real = np.where(scores, 0, 0xFF204060).astype(np.uint32)
+        self.assertLess(maps.match(piece, picture, lambda frame, colours: real), 1)
+        self.assertEqual(maps.match(piece, picture, lambda frame, colours: real, lambda frame: scores), 1)
+        whole = maps.mosaic(maps.Zone(piece, [], []), 320, 224, lambda frame, colours: real * 0, lambda frame: scores,
+                            0xFF5790FF)
+        self.assertFalse(whole[:32].any())
+        self.assertTrue((whole[32:, :600] == 0xFF5790FF).all())
 
 
 class OverviewTest(unittest.TestCase):

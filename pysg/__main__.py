@@ -1667,9 +1667,12 @@ def cps2_object_frames(sessions, sample_every: int, limit: int | None = None):
                     yield ram[index], output[index] if output is not None else None
 
 
+MENU_FRAMES = 500               # without coins (consoles) Start goes through title and menus: presses closer than this
+
+
 def play_start_index(session: Session) -> int | None:
-    """Index of the first frame of the game: the first Start press after a coin (the first one if no coin is ever seen,
-    with the free credits of a cheat). The number of frames if nobody plays (a demo), None if it is not known."""
+    """Index of the first frame of the game: the first Start press after a coin; if no coin is ever seen, the first one
+    that no other press follows soon. The number of frames if nobody plays (a demo), None if it is not known."""
     start = tour_start_frame(session)
     if start is not None:
         return max(0, start - 1)
@@ -1678,8 +1681,15 @@ def play_start_index(session: Session) -> int | None:
     buttons = session.read_frames("buttons")[:, 0]
     coins = np.flatnonzero(buttons & 2)
     starts = np.flatnonzero(buttons & 1)
-    after = starts[starts >= coins[0]] if coins.size else starts
-    return int((after if after.size else starts)[0]) if starts.size else len(buttons)
+    if not starts.size:
+        return len(buttons)
+    if coins.size and starts[-1] >= coins[0]:
+        return int(starts[starts >= coins[0]][0])
+    pauses = np.diff(starts, append=len(buttons) + MENU_FRAMES)
+    last = int(np.flatnonzero(pauses > MENU_FRAMES)[0])
+    while last and starts[last - 1] == starts[last] - 1:        # the press, not its last frame
+        last -= 1
+    return int(starts[last])
 
 
 GAME_LEVEL_FRAMES = 600         # a level lasts at least this long: the number may jump about between two of them
@@ -1746,18 +1756,27 @@ def read_level_names(items) -> None:
         LEVEL_NAMES[int(number)] = name.strip()
 
 
-def cmd_maps(args) -> None:
-    """Maps of the levels in <root>\\<set>\\maps: one picture per zone and layer, and one of all the layers."""
-    from . import cps_maps, cps2_tilemaps, map_overview, maps
-    from .boards import capcom_cps1, capcom_cps2 as board
-    from .progress import ProgressReporter
+def map_source(paths_given):
+    """The scroll layers of the sessions, for `maps`."""
+    sessions = [Session.load(path) for path in paths_given]
+    setnames = {str(session.manifest.get("setname")) for session in sessions}
+    if len(setnames) > 1:
+        raise SystemExit(tr("Sessions of different games: {names}").format(names=", ".join(sorted(setnames))))
+    if all(session.manifest.get("family") == "megadrive" for session in sessions):
+        from .md_maps import MegaDriveLayers
 
-    read_level_names(args.level_name)
-    sessions = [Session.load(path) for path in args.sessions]
+        return MegaDriveLayers(sessions)
+    return cps_map_source(sessions)
+
+
+def cps_map_source(sessions: list):
+    from . import cps_maps, cps2_tilemaps
+    from .boards import capcom_cps1, capcom_cps2 as board
+
     if any(session.manifest.get("family") not in ("cps1", "cps2") and not session.has_share(":objram1")
            for session in sessions):
-        raise SystemExit(tr("maps are available for CPS-1 and CPS-2 games only"))
-    sessions = load_cps2_sessions(args.sessions)
+        raise SystemExit(tr("maps are available for CPS-1, CPS-2 and Mega Drive games only"))
+    sessions = load_cps2_sessions([current.path for current in sessions])
     session = sessions[0]
     if session.manifest.get("family") == "cps1":
         board = capcom_cps1.board_for_session(session)
@@ -1770,7 +1789,17 @@ def cmd_maps(args) -> None:
     graphics = board.Cps2TileGraphics(
         scroll1=gfx.decode(rom, board.SCROLL1_LAYOUT), scroll1_right=gfx.decode(rom, board.SCROLL1_RIGHT_LAYOUT),
         scroll2=gfx.decode(rom, board.SPRITE_LAYOUT), scroll3=gfx.decode(rom, board.SCROLL3_LAYOUT))
-    source = cps_maps.CpsLayers(sessions, graphics, board)
+    return cps_maps.CpsLayers(sessions, graphics, board)
+
+
+def cmd_maps(args) -> None:
+    """Maps of the levels in <root>\\<set>\\maps: one picture per zone and layer, and one of all the layers."""
+    from . import map_overview, maps
+    from .progress import ProgressReporter
+
+    read_level_names(args.level_name)
+    source = map_source(args.sessions)
+    sessions, session = source.sessions, source.sessions[0]
     rotation = orientation.session_rotation(session.manifest, Path(args.mame))
     if rotation is None:
         print(tr("The orientation of the monitor is not known (mame.exe not found): the maps are not turned"))
@@ -1779,8 +1808,7 @@ def cmd_maps(args) -> None:
     LEVEL_NAMES.setdefault(ATTRACT_LEVEL_NUMBER, "attract")
     frames = source.frames()
     samples = maps.collect(source, frames, ProgressReporter(len(frames), tr("Backgrounds: screens")).advance)
-    sizes = board.TILEMAP_TILE_SIZE
-    zones, fixed = maps.find_zones(samples, sizes, {layer: size * cps_maps.MAP_TILES for layer, size in sizes.items()})
+    zones, fixed = maps.find_zones(samples, source.tile_sizes, source.periods)
 
     folder = cps2_publish_dir(args, session).parent / "maps"
     setname = folder.parent.name
@@ -1819,21 +1847,21 @@ def cmd_maps(args) -> None:
             upright = orientation.turn(picture, rotation or 0)
             render.save_png(upright, file)
             files[id(piece)] = file.relative_to(folder).as_posix()
-            exact = maps.match(piece, picture, source.screen)
+            exact = maps.match(piece, picture, source.screen, source.hidden)
             record["layers"].append({
                 "file": file.relative_to(folder).as_posix(), "layer": piece.layer, "role": role, "main": piece is zone.main,
                 "width": upright.shape[1], "height": upright.shape[0], "screens": len(piece.places),
                 "tiles_match_percent": round(100 * piece.steadiness, 2),
                 "pixels_match_percent": None if exact is None else round(100 * exact, 2)})
         if zone.seen:
-            parallax = zone.parallax()
+            parallax, backdrop = zone.parallax(), source.backdrop(zone.main.places)
             file = where / f"{name}_all.png"
             composed = map_overview.overview(
                 zone, source.width, source.height,
-                lambda piece: pictures[id(piece)] if id(piece) in pictures else source.draw(piece))
+                lambda piece: pictures[id(piece)] if id(piece) in pictures else source.draw(piece), backdrop)
             shortened = 0
             if composed is None:
-                picture = maps.mosaic(zone, source.width, source.height, source.screen)
+                picture = maps.mosaic(zone, source.width, source.height, source.screen, source.hidden, backdrop)
             else:
                 picture, recipe, shown = composed
                 recipes[file.relative_to(folder).as_posix()] = recipe, shown

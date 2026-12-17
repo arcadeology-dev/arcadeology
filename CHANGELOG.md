@@ -15,10 +15,12 @@ after it.
   the windows that correct a sprite or pick an object, and the live preview of a capture show the game as on the
   cabinet. The corrections already made stay valid. The sheets of the background tiles keep the order of the ROM, where
   the pictures go on from one cell to the next: the maps show the backgrounds upright.
-- **Maps of the levels** for CPS-1 and CPS-2 games (button "Rebuild the maps", tab Maps; `pysg maps`): one transparent
+- **Maps of the levels** for CPS-1, CPS-2 and Mega Drive games (button "Rebuild the maps", tab Maps; `pysg maps`): one transparent
   picture per zone and scroll layer, plus an overview of all the layers. Scores, titles and other short fixed screens
   are left out; what comes before the Start press (title, intro, demo) goes to its own folder `attract`. The Start
   press is recorded by the new captures.
+  On the Mega Drive the tiles are known by their pixels, the window plane (scores) is left out and the overview shows
+  the backdrop colour (the sky of Gunstar Heroes) where no plane draws.
   In the overview a thing in a slower background is drawn as whole as possible, stretches that repeat are shortened
   and empty borders removed; the pictures of the single layers keep the exact geometry. Games with a turned monitor (19XX)
   have upright maps, as on the cabinet.
