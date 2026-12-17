@@ -62,11 +62,11 @@ Capcom CPS-1 support, and wrong sprites can be corrected in the app.
 ### Added
 
 - **Capcom CPS-1 family**: the settings of each game's board (layer control, priority masks, graphics ROM mapper)
-  come from MAME 0.282. Sprite sheets, the three background layers, the star fields (Forgotten Worlds, Strider),
+  come from MAME 0.282. Sprite sheets, the three background layers, the star fields,
   animations and **Identify animation**, and automatic audio extraction for the boards with the usual sound latch
-  and for those with QSound. The rebuilt scene matches MAME at 100% on the attract modes of Final Fight, Forgotten
-  Worlds, Strider and Cadillacs and Dinosaurs. The flipped screen (Flip Screen DIP switch) is not reproduced: the app
-  warns about it. A profile of **Cadillacs and Dinosaurs** is included.
+  and for those with QSound. The rebuilt scene matches MAME at 100% on the attract modes of the four
+  games tried. The flipped screen (Flip Screen DIP switch) is not reproduced: the app
+  warns about it. A game profile is included.
 - **Sprite corrections**, for all the families: in the **Sprites** tab click a wrong sprite to divide characters
   merged into one, add its missing parts by picking them on a moment of the capture, remove an extra piece, or
   discard it. Ctrl + click and Shift + click choose several sprites to discard or restore. Corrections are kept per
@@ -77,8 +77,7 @@ Capcom CPS-1 support, and wrong sprites can be corrected in the app.
 
 ### Changed
 
-- **CPS-2 sprites are whole characters** in the games that draw them in several blocks (for example Dungeons &
-  Dragons: Tower of Doom), with their shields and weapons. The app chooses the grouping by itself for each game; a
+- **CPS-2 sprites are whole characters** in the games that draw them in several blocks, with their shields and weapons. The app chooses the grouping by itself for each game; a
   profile can set it (`object_grouping`: `auto`, `blocks`, `contact`).
 - CPS-1 and CPS-2 sprites are in graphics ROM order, so the poses of a character stay together.
 - Mega Drive sheets keep one value of a number that runs on the screen (score counters, bonus totals) instead of a
@@ -107,7 +106,7 @@ Sega Mega Drive support, from the sprites to the music.
   object, as for the arcade families.
 - **Mega Drive audio**, for the games with a profile: the sound test drives sound drivers run by the Z80 (protocol
   `mailbox`) or by the 68000 itself (protocol `call`), and can record **live tracks**, the game's own sound while it
-  runs freely (music it plays only with the whole game running). Profiles of **Gods** and **Gunstar Heroes** are
+  runs freely (music it plays only with the whole game running). Two game profiles are
   included, with their audio configuration.
 - **System** menu next to the game search: shows only the games of one system, with how many there are.
 - **Battery warning**: on a laptop running on battery Windows slows the processor down and jobs can take up to ten
@@ -189,9 +188,9 @@ Character animations.
 - **Identify animation…**: click an object on a screenshot of the stretch, keep the steps you want and name the
   animation (APNG, strip and JSON). **Export GIF…**, **Rename…** and **Delete** (to the Recycle Bin).
 - Sessions table: Animations column; the session animations are being taken from shows "In progress · NN%".
-- Automatic tour for two players (Metal Slug), so the second character is captured too.
+- Automatic tour for two players, so the second character is captured too.
 - Disk space check before and during captures: a capture stops cleanly when less than 2 GB would be left.
-- Metal Slug 2 as a Neo Geo draft: the palette is read from the bus when the driver does not expose it.
+- Neo Geo games whose MAME driver does not expose the palette: it is read from the bus.
 
 ### Changed
 
@@ -238,11 +237,13 @@ First public edition.
   once more when its text changes. Texts in `pysg/texts/notice.<language>.md`.
 - Check for new versions, at most once a day and only when allowed: one anonymous request to the GitHub API; a newer
   version appears as a link in the status bar. Nothing is downloaded or installed by itself.
-- Profiles of **Metal Slug**, **19XX** and **Giga Wing** included: automatic tour, sheets by level, cheats.
+- Three ready-made game profiles included: automatic tour, sheets by level, cheats.
 - Three-level profiles (families, community `games/`, user `local/`), `pysg check-game` and `pysg export-game`.
 - Interface in English and Italian (gettext).
 - Website [arcadeology.dev](https://arcadeology.dev).
 
+[0.5.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.5.0
+[0.4.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.4.0
 [0.3.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.3.0
 [0.2.2]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.2
 [0.2.1]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.2.1
