@@ -1,0 +1,363 @@
+"""Maps of the levels: the background layers of the sessions put together along the scroll positions of the game.
+
+A layer is a window on a tile map in video memory: the registers say where the window is, the game rewrites the tiles
+outside it while the level scrolls. Every sample gives the tiles on screen and their place; samples whose common tiles
+agree belong to the same piece of map, anything else (another room, a title) starts a new one. Pieces that show the
+same place in two moments or two sessions are joined.
+
+Layers scroll at different speeds (parallax): each one has its own picture, exact. What the player saw is one picture
+only where the layers move together; elsewhere it can only be a mosaic, where a distant background repeats.
+
+Nothing here knows the hardware: see `cps_maps` for the samples of a family."""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+
+import numpy as np
+
+SAME_PLACE = 0.6            # part of the drawn tiles common to a sample and the map that must agree
+MIN_COMMON = 8              # drawn tiles in common needed to tell
+MIN_SAMPLES = 3             # a piece seen in fewer samples is a change of scene caught in the middle
+MIN_TRAVEL = 96             # pixels a zone must scroll: titles, menus and other fixed screens are not maps
+JOIN_AGREEMENT = 0.85       # two pieces are the same place: part of the common tiles that agree...
+JOIN_COMMON = 60            # ...how many of them...
+JOIN_DISTINCT = 20          # ...and how many different ones (a plain sky or a repeated wall says nothing)
+JOIN_CLEAR = 1.2            # ...and how much better than the next best place
+OVERLAY_COVER = 0.4         # a still layer in front that draws less than this part of the screen: scores, not scenery
+MAIN_COVER = 0.25           # the main layer draws at least this part of its map
+FADE = 0.97                 # part of the colours that must all be darker, or all lighter, in a fade or a flash
+
+
+@dataclass(frozen=True)
+class LayerSample:
+    """What a layer shows in a frame. `frame`: (session number, frame index). `x`, `y`: position of the top left corner
+    of the screen on the window's map, pixels. `cells`: {(column, row) on that map: tile}; a tile is any hashable
+    value that identifies its picture, None if nothing is drawn. `palette`: the layer's colours, bytes of uint32 ARGB."""
+    frame: tuple
+    x: int
+    y: int
+    cells: dict
+    palette: bytes
+    depth: int = 0              # drawing order: 0 = the farthest
+
+
+@dataclass
+class MapPiece:
+    """A piece of map of a layer."""
+    layer: int
+    tile_size: int
+    cells: dict = field(default_factory=dict)       # (column, row) -> Counter of tiles
+    palettes: dict = field(default_factory=dict)    # (column, row) -> Counter of palettes
+    places: dict = field(default_factory=dict)      # frame -> (x, y) of the screen on the map
+    palette_counts: Counter = field(default_factory=Counter)
+    depths: Counter = field(default_factory=Counter)
+
+    def agreement(self, cells: dict) -> tuple[int, int, int]:
+        """(drawn tiles that agree, drawn tiles in common, places in common)."""
+        same = drawn = common = 0
+        for place, tile in cells.items():
+            seen = self.cells.get(place)
+            if seen is None:
+                continue
+            common += 1
+            if tile is not None or None not in seen:
+                drawn += 1
+                same += tile in seen
+        return same, drawn, common
+
+    def add(self, frame: tuple, x: int, y: int, cells: dict, palette: bytes, depth: int = 0) -> None:
+        self.places[frame] = (x, y)
+        self.depths[depth] += 1
+        self.palette_counts[palette] += 1
+        for place, tile in cells.items():
+            self.cells.setdefault(place, Counter())[tile] += 1
+            self.palettes.setdefault(place, Counter())[palette] += 1
+
+    def join(self, other: "MapPiece", dx: int, dy: int) -> None:
+        """Takes in `other`, whose map is moved by (dx, dy) tiles."""
+        for (column, row), tiles in other.cells.items():
+            self.cells.setdefault((column + dx, row + dy), Counter()).update(tiles)
+            self.palettes.setdefault((column + dx, row + dy), Counter()).update(other.palettes[column, row])
+        for frame, (x, y) in other.places.items():
+            self.places[frame] = (x + dx * self.tile_size, y + dy * self.tile_size)
+        self.palette_counts.update(other.palette_counts)
+        self.depths.update(other.depths)
+
+    def main_tiles(self) -> dict:
+        return {place: tiles.most_common(1)[0][0] for place, tiles in self.cells.items()}
+
+    @property
+    def drawn_area(self) -> int:
+        return sum(tile is not None for tile in self.main_tiles().values()) * self.tile_size ** 2
+
+    @property
+    def steadiness(self) -> float:
+        """Part of the tiles seen, over all the screens, that are the ones of the map: 1 = every screen fits."""
+        return (sum(tiles.most_common(1)[0][1] for tiles in self.cells.values())
+                / sum(tiles.total() for tiles in self.cells.values()))
+
+    @property
+    def cover(self) -> float:
+        """Part of the map seen that is drawn."""
+        return self.drawn_area / (len(self.cells) * self.tile_size ** 2)
+
+    @property
+    def depth(self) -> int:
+        return self.depths.most_common(1)[0][0]
+
+    @property
+    def travel(self) -> int:
+        """The longer side of the range of the scroll positions."""
+        xs, ys = zip(*self.places.values())
+        return max(max(xs) - min(xs), max(ys) - min(ys))
+
+    @property
+    def bounds(self) -> tuple[int, int, int, int]:
+        """Pixels (left, top, right, bottom) of the tiles seen."""
+        columns, rows = zip(*self.cells)
+        size = self.tile_size
+        return min(columns) * size, min(rows) * size, (max(columns) + 1) * size, (max(rows) + 1) * size
+
+    @property
+    def main_palette(self):
+        return self.palette_counts.most_common(1)[0][0]
+
+    def colours(self) -> dict:
+        """{palette: palette to draw with}: the main one for its fades and flashes."""
+        main = self.main_palette
+        return {palette: main if is_fade(palette, main) else palette for palette in self.palette_counts}
+
+    def picture(self) -> dict:
+        """{place: (tile, palette)} to draw: the most seen tile, in the piece's main colours if the place was ever seen
+        with them (or with a fade of them), so that colour cycles do not make a patchwork."""
+        main, colours, result = self.main_palette, self.colours(), {}
+        for place, tile in self.main_tiles().items():
+            if tile is not None:
+                seen: Counter = Counter()
+                for palette, count in self.palettes[place].items():
+                    seen[colours[palette]] += count
+                result[place] = tile, main if main in seen else seen.most_common(1)[0][0]
+        return result
+
+
+def is_fade(palette: bytes, main: bytes) -> bool:
+    """`palette` is `main` on its way to or from black, white or a colour: each of red, green and blue is lower (or
+    higher) everywhere. New colours loaded for another place go both ways."""
+    if palette == main:
+        return True
+    a, b = (np.frombuffer(one, np.uint32) for one in (palette, main))
+    changed = a != b
+    if not changed.any():
+        return True
+    for shift in (16, 8, 0):
+        x, y = (one[changed] >> shift & 0xFF for one in (a, b))
+        if max(np.mean(x <= y), np.mean(x >= y)) < FADE:
+            return False
+    return True
+
+
+def wrapped_step(before: int, after: int, period: int) -> int:
+    """Shortest way from a scroll position to the next on a map that repeats every `period` pixels."""
+    return (after - before + period // 2) % period - period // 2
+
+
+def build_pieces(samples, layer: int, tile_size: int, period: int) -> list[MapPiece]:
+    """The pieces of map of a layer in one session. `period`: side in pixels of the tile map in video memory, where the
+    window wraps."""
+    pieces: list[MapPiece] = []
+    piece: MapPiece | None = None
+    before: LayerSample | None = None
+    x = y = 0
+    for sample in samples:
+        if before is None:
+            x, y = sample.x, sample.y
+        else:
+            x += wrapped_step(before.x, sample.x, period)
+            y += wrapped_step(before.y, sample.y, period)
+        before = sample
+        dx, dy = (x - sample.x) // tile_size, (y - sample.y) // tile_size
+        cells = {(column + dx, row + dy): tile for (column, row), tile in sample.cells.items()}
+        if piece is not None:
+            same, drawn, common = piece.agreement(cells)
+            if not common or drawn >= MIN_COMMON and same < SAME_PLACE * drawn:
+                piece = None
+        if piece is None:
+            piece = MapPiece(layer, tile_size)
+            pieces.append(piece)
+        piece.add(sample.frame, x, y, cells, sample.palette, sample.depth)
+    return [piece for piece in pieces if len(piece.places) >= MIN_SAMPLES]
+
+
+def find_place(piece: MapPiece, other: MapPiece) -> tuple[int, int] | None:
+    """Where `other` lies on the map of `piece` (tiles), None if it is another place or it is not certain."""
+    tiles, others = piece.main_tiles(), other.main_tiles()
+    where: dict = {}
+    for place, tile in tiles.items():
+        if tile is not None:
+            where.setdefault(tile, []).append(place)
+    votes: Counter = Counter()
+    for (column, row), tile in others.items():
+        found = where.get(tile, ()) if tile is not None else ()
+        if 0 < len(found) <= 16:                        # a tile used everywhere does not tell the place
+            for c, r in found:
+                votes[c - column, r - row] += 1
+    scores = []
+    for (dx, dy), _ in votes.most_common(8):
+        pairs = [(tiles[column + dx, row + dy], tile) for (column, row), tile in others.items()
+                 if (column + dx, row + dy) in tiles]
+        drawn = [(a, b) for a, b in pairs if a is not None or b is not None]
+        same = [a for a, b in drawn if a == b]
+        scores.append((len(same), len(drawn), len(set(same)), dx, dy))
+    if not scores:
+        return None
+    scores.sort(reverse=True)
+    same, drawn, distinct, dx, dy = scores[0]
+    if same < JOIN_COMMON or distinct < JOIN_DISTINCT or same < JOIN_AGREEMENT * drawn:
+        return None
+    if len(scores) > 1 and scores[1][0] * JOIN_CLEAR > same:
+        return None
+    return dx, dy
+
+
+def join_pieces(pieces: list[MapPiece]) -> list[MapPiece]:
+    """Pieces of the same layer that show the same place become one (a level played twice, two sessions)."""
+    kept: list[MapPiece] = []
+    for piece in pieces:
+        while True:
+            for other in kept:
+                place = find_place(other, piece) if other.layer == piece.layer else None
+                if place is not None:
+                    kept.remove(other)
+                    other.join(piece, *place)
+                    piece = other                       # larger now: it may touch another one
+                    break
+            else:
+                kept.append(piece)
+                break
+    return sorted(kept, key=lambda one: min(one.places))
+
+
+def overlays(pieces: list[MapPiece]) -> set[int]:
+    """ids of the pieces that are scores, lives and messages: a layer in front that draws on a small part of the screen
+    and never moves while another one scrolls behind it. A message may last too little to tell: what holds for one
+    piece of a layer holds for its other still pieces."""
+    still = [piece for piece in pieces if piece.cover < OVERLAY_COVER and piece.travel == 0]
+    layers = set()
+    for piece in still:
+        for other in pieces:
+            if other.layer != piece.layer and other.depth < piece.depth:
+                seen = {other.places[frame] for frame in piece.places if frame in other.places}
+                if len(seen) > 1:
+                    layers.add(piece.layer)
+    return {id(piece) for piece in still if piece.layer in layers}
+
+
+@dataclass
+class Zone:
+    """A stretch of a level: the main layer, where the player walks, and the pieces of the others seen with it."""
+    main: MapPiece
+    others: list = field(default_factory=list)
+    seen: list = field(default_factory=list)    # every piece on screen with the main one, also those of other zones
+
+    @property
+    def pieces(self) -> list[MapPiece]:
+        return [self.main, *self.others]
+
+    def parallax(self) -> bool:
+        """The layers do not move together: no single picture can show them all."""
+        for piece in self.seen:
+            shifts = {(x - self.main.places[frame][0], y - self.main.places[frame][1])
+                      for frame, (x, y) in piece.places.items() if frame in self.main.places}
+            if len(shifts) > 1:
+                return True
+        return False
+
+
+def _together(a: MapPiece, b: MapPiece) -> int:
+    return len(a.places.keys() & b.places.keys())
+
+
+def build_zones(pieces: list[MapPiece]) -> tuple[list[Zone], int]:
+    """(zones in order of appearance, how many fixed screens were left out). The main layer is the one in front, as long
+    as it draws enough; the pieces behind go to the zone they were seen with for the longest time."""
+    drawn = [piece for piece in pieces if piece.drawn_area]
+    scores = overlays(drawn)
+    drawn = [piece for piece in drawn if id(piece) not in scores]
+    zones: list[Zone] = []
+    for piece in sorted(drawn, key=lambda one: (one.cover < MAIN_COVER, -one.depth, -one.drawn_area)):
+        zone = max((zone for zone in zones if zone.main.layer != piece.layer),
+                   key=lambda zone: _together(piece, zone.main), default=None)
+        if zone is not None and _together(piece, zone.main):
+            zone.others.append(piece)
+        else:
+            zones.append(Zone(piece))
+    for zone in zones:
+        zone.seen = [piece for piece in drawn
+                     if piece.layer != zone.main.layer and _together(piece, zone.main)]
+    moving = [zone for zone in zones if max(piece.travel for piece in zone.pieces) >= MIN_TRAVEL]
+    return sorted(moving, key=lambda zone: min(zone.main.places)), len(zones) - len(moving)
+
+
+def mosaic(zone: Zone, width: int, height: int, screen) -> np.ndarray:
+    """What the player saw, on the map of the main layer: each point from the screen where it was nearest to the
+    centre. `screen(frame, {layer: {palette: palette to use}})`: (h, w) ARGB of some layers, 0 where nothing is drawn."""
+    main = zone.main
+    left, top, right, bottom = main.bounds
+    colours = {main.layer: main.colours()}
+    for piece in zone.seen:
+        colours.setdefault(piece.layer, {}).update(piece.colours())
+    result = np.zeros((bottom - top, right - left), np.uint32)
+    nearest = np.full(result.shape, np.inf, np.float32)
+    ys, xs = np.mgrid[0:height, 0:width].astype(np.float32)
+    distance = abs(xs - (width - 1) / 2) / width + abs(ys - (height - 1) / 2) / height
+    chosen: dict = {}
+    for frame, place in sorted(main.places.items()):    # the first time at each place
+        chosen.setdefault(place, frame)
+    for (x, y), frame in chosen.items():
+        area = np.s_[y - top:y - top + height, x - left:x - left + width]
+        better = distance < nearest[area]
+        if better.any():
+            nearest[area][better] = distance[better]
+            result[area][better] = screen(frame, colours)[better]
+    return result
+
+
+def match(piece: MapPiece, picture: np.ndarray, real, frames: int = 40) -> float | None:
+    """Part of the drawn pixels of the real layer that the map reproduces exactly, over some of its screens spread in
+    time, fades in full colour. `real(frame, {layer: {palette: palette to use}})`: (h, w) ARGB, 0 = nothing drawn."""
+    left, top, _, _ = piece.bounds
+    places = sorted(piece.places.items())
+    colours = {piece.layer: piece.colours()}
+    same = total = 0
+    for number in np.unique(np.linspace(0, len(places) - 1, frames).round().astype(int)):
+        frame, (x, y) = places[number]
+        layer = real(frame, colours)
+        part = picture[y - top:y - top + layer.shape[0], x - left:x - left + layer.shape[1]]
+        drawn = (layer != 0) | (part != 0)
+        same += int((layer == part)[drawn].sum())
+        total += int(drawn.sum())
+    return same / total if total else None
+
+
+def collect(source, frames: list, progress=lambda: None) -> dict:
+    """{layer: samples} of every frame of a family's source (`cps_maps.CpsLayers`)."""
+    samples: dict = {}
+    for frame in frames:
+        for layer, sample in source.samples(frame).items():
+            samples.setdefault(layer, []).append(sample)
+        progress()
+    return samples
+
+
+def find_zones(samples: dict, tile_sizes: dict, periods: dict) -> tuple[list[Zone], int]:
+    """(zones, fixed screens left out) of all the sessions."""
+    pieces = []
+    for layer, own in sorted(samples.items()):
+        by_session: dict = {}
+        for sample in own:
+            by_session.setdefault(sample.frame[0], []).append(sample)
+        found = [piece for part in by_session.values()
+                 for piece in build_pieces(part, layer, tile_sizes[layer], periods[layer])]
+        pieces += join_pieces([piece for piece in found if piece.drawn_area])
+    return build_zones(pieces)

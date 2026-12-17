@@ -364,6 +364,34 @@ local function start()
       emu.print_error("spritegrab: VDP non trovato per " .. tap.tag)
     end
   end
+  -- Frame read "buttons": bit 0 = a Start button held, bit 1 = a coin inserted. Tells the intro and the demo of a
+  -- recorded game from the game itself.
+  local starts, coins = {}, {}
+  for _, port in pairs(m.ioport.ports) do
+    for name, field in pairs(port.fields) do
+      local class = field.type_class
+      if class ~= "dipswitch" and class ~= "config" then
+        if name:match("^%d Players? Start$") or name:match("^P%d Start$") then
+          starts[#starts + 1] = { port = port, field = field }
+        elseif name:match("^Coin %d+$") then
+          coins[#coins + 1] = { port = port, field = field }
+        end
+      end
+    end
+  end
+  if #starts > 0 then
+    local function held(list)
+      for _, one in ipairs(list) do
+        if ((one.port:read() ~ one.field.defvalue) & one.field.mask) ~= 0 then return true end
+      end
+      return false
+    end
+    st.read_files[#st.read_files + 1] = {
+      tag = "buttons", cpu = ":maincpu", start = 0, size = 1, file = "read_buttons.bin",
+      handle = assert(io.open(out .. "/read_buttons.bin", "wb")),
+      value = function() return (held(starts) and 1 or 0) + (held(coins) and 2 or 0) end,
+    }
+  end
   local owner_cpu, owner_table, owner_entries, owner_stride, owner_register =
     string.match(os.getenv("SG_SPRITE_OWNER") or "", "^(.-):(%w+):(%d+):(%d+):(%w+)$")
   if owner_cpu then

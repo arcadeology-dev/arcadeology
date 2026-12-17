@@ -1667,6 +1667,117 @@ def cps2_object_frames(sessions, sample_every: int, limit: int | None = None):
                     yield ram[index], output[index] if output is not None else None
 
 
+def play_start_index(session: Session) -> int | None:
+    """Index of the first frame of the game: the first Start press after a coin (the first one if no coin is ever seen,
+    with the free credits of a cheat). The number of frames if nobody plays (a demo), None if it is not known."""
+    start = tour_start_frame(session)
+    if start is not None:
+        return max(0, start - 1)
+    if not any(read.get("tag") == "buttons" for read in session.manifest.get("frame_reads", [])):
+        return None
+    buttons = session.read_frames("buttons")[:, 0]
+    coins = np.flatnonzero(buttons & 2)
+    starts = np.flatnonzero(buttons & 1)
+    after = starts[starts >= coins[0]] if coins.size else starts
+    return int((after if after.size else starts)[0]) if starts.size else len(buttons)
+
+
+def read_level_names(items) -> None:
+    """Sets LEVEL_NAMES from the --level-name options."""
+    LEVEL_NAMES.clear()
+    for item in items or []:
+        number, _, name = item.partition("=")
+        if not number.strip().isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]+", name.strip()):
+            raise SystemExit(tr("invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)").format(value=item))
+        LEVEL_NAMES[int(number)] = name.strip()
+
+
+def cmd_maps(args) -> None:
+    """Maps of the levels in <root>\\<set>\\maps: one picture per zone and layer, and one of all the layers."""
+    from . import cps_maps, cps2_tilemaps, maps
+    from .boards import capcom_cps1, capcom_cps2 as board
+    from .progress import ProgressReporter
+
+    read_level_names(args.level_name)
+    sessions = [Session.load(path) for path in args.sessions]
+    if any(session.manifest.get("family") not in ("cps1", "cps2") and not session.has_share(":objram1")
+           for session in sessions):
+        raise SystemExit(tr("maps are available for CPS-1 and CPS-2 games only"))
+    sessions = load_cps2_sessions(args.sessions)
+    session = sessions[0]
+    if session.manifest.get("family") == "cps1":
+        board = capcom_cps1.board_for_session(session)
+        if not board.config.supported:
+            raise SystemExit(tr("{set}: CPS-1 bootleg or hack that MAME draws with special corrections; not supported "
+                                "yet").format(set=session.manifest.get("setname")))
+    if not any(cps2_tilemaps.session_has_tilemap_samples(current) for current in sessions):
+        raise SystemExit(tr("these sessions have no samples of the backgrounds: capture them again"))
+    rom = session.region(board.GFX_REGION)
+    graphics = board.Cps2TileGraphics(
+        scroll1=gfx.decode(rom, board.SCROLL1_LAYOUT), scroll1_right=gfx.decode(rom, board.SCROLL1_RIGHT_LAYOUT),
+        scroll2=gfx.decode(rom, board.SPRITE_LAYOUT), scroll3=gfx.decode(rom, board.SCROLL3_LAYOUT))
+    source = cps_maps.CpsLayers(sessions, graphics, board)
+    level_maps = [session_levels(current, args.level_read) for current in sessions]
+    play_starts = [play_start_index(current) for current in sessions]
+    LEVEL_NAMES.setdefault(ATTRACT_LEVEL_NUMBER, "attract")
+    frames = source.frames()
+    samples = maps.collect(source, frames, ProgressReporter(len(frames), tr("Backgrounds: screens")).advance)
+    sizes = board.TILEMAP_TILE_SIZE
+    zones, fixed = maps.find_zones(samples, sizes, {layer: size * cps_maps.MAP_TILES for layer, size in sizes.items()})
+
+    folder = cps2_publish_dir(args, session).parent / "maps"
+    for old in folder.rglob("map_*.png") if folder.is_dir() else ():
+        old.unlink()
+    folder.mkdir(parents=True, exist_ok=True)
+    progress = ProgressReporter(len(zones), tr("Maps: zones"))
+    records, numbers = [], Counter()
+    for zone in zones:
+        # a place seen while playing belongs to its level, even if the demo shows it too
+        level = None
+        played = [(number, index) for number, index in zone.main.places
+                  if play_starts[number] is None or index >= play_starts[number]]
+        if not played:
+            level = ATTRACT_LEVEL_NUMBER
+        elif args.level_read:
+            seen = [int(level_maps[number][index]) for number, index in played
+                    if level_maps[number] is not None and index < len(level_maps[number])]
+            level = Counter(seen).most_common(1)[0][0] if seen else None
+        where = folder / level_label(level) if args.level_read or not played else folder
+        where.mkdir(parents=True, exist_ok=True)
+        numbers[level] += 1
+        name = f"map_{numbers[level]:02d}"
+        record = {"zone": numbers[level], "layers": [], "first_frame": min(zone.main.places)[1] + 1,
+                  "session": sessions[min(zone.main.places)[0]].path.name}
+        if where != folder:
+            record["folder"] = where.name
+        parts = Counter()
+        for piece in zone.pieces:
+            picture = source.draw(piece)
+            parts[piece.layer] += 1
+            suffix = f"_{parts[piece.layer]}" if parts[piece.layer] > 1 else ""
+            file = where / f"{name}_scroll{piece.layer}{suffix}.png"
+            render.save_png(picture, file)
+            exact = maps.match(piece, picture, source.screen)
+            record["layers"].append({
+                "file": file.relative_to(folder).as_posix(), "layer": piece.layer, "main": piece is zone.main,
+                "width": picture.shape[1], "height": picture.shape[0], "screens": len(piece.places),
+                "tiles_match_percent": round(100 * piece.steadiness, 2),
+                "pixels_match_percent": None if exact is None else round(100 * exact, 2)})
+        if zone.seen:
+            parallax = zone.parallax()
+            file = where / f"{name}_{'mosaic' if parallax else 'view'}.png"
+            render.save_png(maps.mosaic(zone, source.width, source.height, source.screen), file)
+            record["overview"] = {"file": file.relative_to(folder).as_posix(), "parallax": parallax}
+        records.append(record)
+        progress.advance()
+    report = {"setname": session.manifest.get("setname"), "sessions": [current.path.name for current in sessions],
+              "screens": len(frames), "fixed_screens_left_out": fixed,
+              "zones": records}
+    (folder / "maps_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(tr("Maps: {zones} zones, {files} files in {folder}").format(
+        zones=len(records), files=sum(len(one["layers"]) + ("overview" in one) for one in records), folder=folder))
+
+
 def cmd_cps2(args) -> None:
     from .boards import capcom_cps2 as board
     from .layout import Cell, HIGHLIGHT, Panel, Sheet, gray_pens, render_sheet, tile_image
@@ -1674,12 +1785,7 @@ def cmd_cps2(args) -> None:
     if args.sample_every < 1:
         raise SystemExit(tr("--sample-every must be greater than zero"))
 
-    LEVEL_NAMES.clear()
-    for item in args.level_name or []:
-        number, _, name = item.partition("=")
-        if not number.strip().isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]+", name.strip()):
-            raise SystemExit(tr("invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)").format(value=item))
-        LEVEL_NAMES[int(number)] = name.strip()
+    read_level_names(args.level_name)
     sessions = load_cps2_sessions(args.sessions)
     session = sessions[0]
     cps1 = session.manifest.get("family") == "cps1"
@@ -3110,6 +3216,12 @@ def main(argv: list[str] | None = None) -> None:
     ae.add_argument("--scale", type=int, default=2)
     ae.add_argument("--fps", type=float, default=None, help="default: the frame rate saved in the track")
     ae.set_defaults(func=cmd_animation_export)
+    mps = sub.add_parser("maps", help="CPS-1, CPS-2: maps of the levels from the scroll layers")
+    mps.add_argument("sessions", nargs="+")
+    mps.add_argument("--output-root", help="output folder (maps in <root>\\<set>\\maps)")
+    mps.add_argument("--level-read", help="per-frame CPU read with the level number - 1 (plugin 'reads')")
+    mps.add_argument("--level-name", action="append", help="folder name of a level, e.g. 8=tutorial")
+    mps.set_defaults(func=cmd_maps)
     ngs = sub.add_parser("neogeo", help="Neo Geo: sheets of observed objects and scenery columns")
     ngs.add_argument("sessions", nargs="+")
     ngs.add_argument("--output-root", help="output folder (sheets in <root>\\<set>\\sprites)")

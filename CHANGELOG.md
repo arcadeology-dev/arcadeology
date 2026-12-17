@@ -11,6 +11,9 @@ after it.
 
 ### Added
 
+- Maps of the levels for CPS-1 and CPS-2 games (`pysg maps`): one transparent picture per zone and scroll layer, plus
+  an overview of all the layers. Scores and fixed screens are left out; what comes before the Start press (title,
+  intro, demo) goes to its own folder `attract`. The Start press is recorded by the new captures.
 - **Sprite corrections in the animations** of CPS-2, Neo Geo and Mega Drive games too: divided characters stay
   apart, missing parts are attached, removed pieces disappear. A discarded sprite is left out of the animations only
   when it is on its own, not when it is a piece of a character. Extract the animations again to see a new correction.
