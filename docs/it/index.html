@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcadeology: estrarre sprite e musiche dai giochi arcade in MAME</title>
-<meta name="description" content="Arcadeology è uno strumento gratuito per Windows per studiare i giochi arcade: ricostruisce sprite sheet, fondali, animazioni dei personaggi e tracce audio dei giochi Capcom CPS-2, SNK Neo Geo e Sega Mega Drive in MAME, verificati pixel per pixel.">
+<meta name="description" content="Arcadeology è uno strumento gratuito per Windows per studiare i giochi arcade: ricostruisce sprite sheet, fondali, animazioni dei personaggi e tracce audio dei giochi Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive in MAME, verificati pixel per pixel.">
 <link rel="canonical" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="en" href="https://arcadeology.dev/">
 <link rel="alternate" hreflang="it" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="x-default" href="https://arcadeology.dev/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Arcadeology">
-<meta property="og:description" content="Sprite sheet, fondali, animazioni e musiche dai giochi arcade in MAME. Capcom CPS-2, SNK Neo Geo e Sega Mega Drive.">
+<meta property="og:description" content="Sprite sheet, fondali, animazioni e musiche dai giochi arcade in MAME. Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.">
 <meta property="og:image" content="https://arcadeology.dev/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -46,7 +46,7 @@
       <p class="eyebrow">Archeologia arcade per MAME</p>
       <h1>Sprite, fondali e musiche, <em>esattamente come li disegna l'hardware</em>.</h1>
       <p class="lead">Arcadeology è uno strumento per Windows che trasforma ciò che MAME mostra in materiale di
-        studio: sprite sheet divisi per livello, strati di fondale e tracce audio dei giochi Capcom CPS-2, SNK
+        studio: sprite sheet divisi per livello, strati di fondale e tracce audio dei giochi Capcom CPS-1 e CPS-2, SNK
         Neo Geo e Sega Mega Drive.</p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/arcadeology-dev/arcadeology/releases/latest">Scarica per Windows</a>
@@ -66,7 +66,7 @@
     <div class="steps">
       <div class="step"><h3>Cattura</h3><p>Un plugin di MAME registra memoria video, palette e schermate fotogramma
         per fotogramma, durante la demo, durante una tua partita o durante un giro automatico.</p></div>
-      <div class="step"><h3>Ricostruzione</h3><p>Il decoder della famiglia (CPS-2, Neo Geo o Mega Drive) ritrasforma quella
+      <div class="step"><h3>Ricostruzione</h3><p>Il decoder della famiglia (CPS-1, CPS-2, Neo Geo o Mega Drive) ritrasforma quella
         memoria in sprite e strati di tile, con i colori e la trasparenza reali.</p></div>
       <div class="step"><h3>Verifica</h3><p>Ogni scena ricostruita viene confrontata pixel per pixel con la schermata
         di MAME: gli sheet sono fedeli, non approssimati.</p></div>
@@ -86,13 +86,16 @@
       famiglia. Un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli sheet divisi per livello e il
       giro automatico.</p>
     <div class="features">
-      <div class="feature"><h3>Famiglie di macchine</h3><p>Capcom CPS-2, SNK Neo Geo (MVS) e, novità della 0.3.0, le
+      <div class="feature"><h3>Famiglie di macchine</h3><p>Capcom CPS-1 (novità della 0.4.0) e CPS-2, SNK Neo Geo (MVS) e le
         cartucce Sega Mega Drive. L'hardware viene riconosciuto dalle informazioni del driver di MAME; le cartucce dal
         loro checksum, con qualsiasi nome di file.</p></div>
       <div class="feature"><h3>Tre modi di catturare</h3><p>La demo (attract mode), una partita giocata e registrata
         (rigiocata senza finestra per la cattura) o un giro automatico che completa il gioco da solo.</p></div>
       <div class="feature"><h3>Sprite sheet per livello</h3><p>Ogni sprite osservato con i suoi colori e le sue
         varianti, una cartella per livello, più la demo a parte.</p></div>
+      <div class="feature"><h3>Correggi uno sprite</h3><p>Novità della 0.4.0: fai clic su uno sprite sbagliato per
+        separare personaggi uniti, aggiungere parti mancanti, togliere un pezzo di troppo o scartarlo. Le correzioni
+        vengono ricordate.</p></div>
       <div class="feature"><h3>Strati di fondale</h3><p>Tilemap e colonne di scenario, disposte in modo che un
         livello si legga da sinistra a destra.</p></div>
       <div class="feature"><h3>Audio</h3><p>Un sound test comanda il programma sonoro del gioco: le musiche vengono
@@ -102,12 +105,9 @@
         ogni sheet dichiara quanta parte della ROM grafica è stata davvero osservata.</p></div>
       <div class="feature"><h3>Applicazione desktop</h3><p>Scegli un gioco, cattura, genera. Avanzamento con tempo
         trascorso e fine stimata; i lavori lunghi si possono annullare e tengono sveglio il PC.</p></div>
-      <div class="feature"><h3>Animazioni dei personaggi</h3><p>Scegli un tratto di una partita registrata o di
-        un giro: cicli di camminata, azioni e animazioni singole vengono trovati da soli, con i loro tempi, e segnati
-        come affidabili o da verificare.</p></div>
-      <div class="feature"><h3>Identifica un'animazione</h3><p>Fai clic su un oggetto in una schermata: i suoi
-        fotogrammi sono elencati in ordine con le durate; tieni quelli che vuoi, esporta una GIF, rinomina o
-        elimina.</p></div>
+      <div class="feature"><h3>Animazioni dei personaggi</h3><p>Cicli di camminata, azioni e animazioni singole
+        vengono trovati da soli in un tratto di gioco, con i loro tempi. Oppure fai clic su un oggetto in una
+        schermata, scegli i fotogrammi ed esporta una GIF.</p></div>
       <div class="feature"><h3>Sessioni compatte</h3><p>Le catture sono salvate compresse e rilette così come sono:
         un giro automatico occupa decine di megabyte invece di gigabyte.</p></div>
       <div class="feature"><h3>Due giocatori</h3><p>Il giro automatico può giocare con due personaggi insieme, così
@@ -195,7 +195,7 @@
                 </div>
               </div>
             </div>
-            <div class="v-statusbar"><span>17 set ROM trovati</span><b>Arcadeology 0.3.0</b></div>
+            <div class="v-statusbar"><span>17 set ROM trovati</span><b>Arcadeology 0.4.0</b></div>
           </div>
         </div>
         <figcaption>La finestra principale, disposta come VS Code: barra delle attività, i tuoi set ROM con il loro stato, la scheda del gioco con cattura ed estrazione, le sessioni da elaborare e il pannello del registro.</figcaption>

@@ -7,6 +7,40 @@ All notable changes to Arcadeology are listed here, newest first. The format fol
 The version number lives in `pysg/__init__.py`: the app shows it in the title bar and the release package is named
 after it.
 
+## [0.4.0] - 2026-12-17
+
+Capcom CPS-1 support, and wrong sprites can be corrected in the app.
+
+### Added
+
+- **Capcom CPS-1 family**: the settings of each game's board (layer control, priority masks, graphics ROM mapper)
+  come from MAME 0.282. Sprite sheets, the three background layers, the star fields (Forgotten Worlds, Strider),
+  animations and **Identify animation**, and automatic audio extraction for the boards with the usual sound latch
+  and for those with QSound. The rebuilt scene matches MAME at 100% on the attract modes of Final Fight, Forgotten
+  Worlds, Strider and Cadillacs and Dinosaurs. The flipped screen (Flip Screen DIP switch) is not reproduced: the app
+  warns about it. A profile of **Cadillacs and Dinosaurs** is included.
+- **Sprite corrections**, for all the families: in the **Sprites** tab click a wrong sprite to divide characters
+  merged into one, add its missing parts by picking them on a moment of the capture, remove an extra piece, or
+  discard it. Ctrl + click and Shift + click choose several sprites to discard or restore. Corrections are kept per
+  game, applied (also mirrored) every time the sheets are generated, and can be reviewed and removed from
+  **Corrections**. **Apply the corrections** makes only the sprite sheets again, usually in seconds. On CPS-1 they
+  are used by the animations too. Sheets made with earlier versions must be generated once more before they can be
+  corrected; background sheets cannot be corrected.
+
+### Changed
+
+- **CPS-2 sprites are whole characters** in the games that draw them in several blocks (for example Dungeons &
+  Dragons: Tower of Doom), with their shields and weapons. The app chooses the grouping by itself for each game; a
+  profile can set it (`object_grouping`: `auto`, `blocks`, `contact`).
+- CPS-1 and CPS-2 sprites are in graphics ROM order, so the poses of a character stay together.
+- Mega Drive sheets keep one value of a number that runs on the screen (score counters, bonus totals) instead of a
+  sprite for each value.
+- Sessions table: the highlighted rows are the ticked ones, and opening a game ticks the sessions its sheets came
+  from. The app warns when only animation stretches are selected for the sheets.
+- ROM check: a set whose only differences are programmable logic (PAL) dumps counts as verified, with a note, since
+  MAME runs it.
+- Background sheets are generated faster.
+
 ## [0.3.0] - 2026-12-15
 
 Sega Mega Drive support, from the sprites to the music.

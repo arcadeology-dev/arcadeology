@@ -1,0 +1,10 @@
+{
+  "setname": "dino",
+  "title": "Cadillacs and Dinosaurs (World 930201)",
+  "graphics": "cps1",
+  "hardware_profile": "capcom_cps1",
+  "graphics_options": {
+    "object_grouping": "contact",
+    "linked_colors": [[30, 31]]
+  }
+}

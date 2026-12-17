@@ -1,7 +1,7 @@
 # Community game profiles
 
 This folder holds the profiles of single games, one folder each: `games/<setname>/`.
-The engine already knows the **machine families** (CPS-2, Neo Geo: `families/hardware_profiles.json`): graphics
+The engine already knows the **machine families** (CPS-1, CPS-2, Neo Geo, Mega Drive: `families/hardware_profiles.json`): graphics
 decoder, capture, automatic audio, automatic tour templates. A game profile only adds what belongs to that game:
 usually the level address, the cheats and the level names.
 
@@ -48,12 +48,12 @@ cannot express, propose an extension of the format instead of a script.
 | Key | Meaning |
 |---|---|
 | `setname`, `title` | MAME set name (= folder name) and title |
-| `graphics` | family: `cps2` or `neogeo` |
+| `graphics` | family: `cps1`, `cps2`, `neogeo` or `megadrive` |
 | `audio` | `true` enables "Extract audio" (the family's automatic setup is almost always enough) |
 | `level_addr` | address of the "level - 1" byte (when there is no automatic tour) |
 | `auto_cheats` | `levels` (number of levels), `planes` (names of the choices), `choice_label`: "Weapon", "Character" or "Plane" (translated by the app; other texts are shown as written) |
 | `auto_tour` | `level_addr`, `last_level`, `default_choice`, `template`, `env` (`SG_TOUR_*` keys only) |
-| `graphics_options` | `level_read: "level"` (sheets per level), `level_names` (e.g. `{"8": "tutorial"}`) |
+| `graphics_options` | `level_read: "level"` (sheets per level), `level_names` (e.g. `{"8": "tutorial"}`), `object_grouping` (how sprites form a character: CPS-1 `grid` or `contact`, CPS-2 `auto`, `blocks` or `contact`, Mega Drive `vram_block`, `contact` or `owner`), `linked_colors` (CPS-1 and CPS-2, with `contact`: colour groups of the same characters, e.g. `[[30, 31]]`) |
 | `controls_note` | optional note shown before recording a game (what the buttons do) |
 
 Everything else (capture sampling, scale, validation, automatic audio) comes from the family: write it only when the

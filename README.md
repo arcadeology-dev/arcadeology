@@ -5,7 +5,7 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Extract (rip) sprites, backgrounds, animations and music from arcade games running in MAME — Capcom CPS-2, SNK Neo Geo and Sega Mega Drive.</b><br>
+  <b>Extract (rip) sprites, backgrounds, animations and music from arcade games running in MAME — Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.</b><br>
   A tool for studying and preserving arcade game graphics and audio.
 </p>
 
@@ -33,20 +33,23 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
 
 ## ✨ What it can do
 
-- 🕹️ **Machine families**: Capcom CPS-2 and SNK Neo Geo (MVS). Any game of these families can be captured and
+- 🕹️ **Machine families**: Capcom CPS-1 (new in 0.4.0), Capcom CPS-2 and SNK Neo Geo (MVS). Any game of these families can be captured and
   processed with the family settings; a small game profile (level address, cheats) adds sheets split by level and
   the automatic tour.
-- 📼 **Sega Mega Drive cartridges** (new in 0.3.0): cartridges are recognised by their checksum through MAME's
+- 📼 **Sega Mega Drive cartridges**: cartridges are recognised by their checksum through MAME's
   `megadriv` software list (a `.zip`, `.md`, `.bin` or `.gen` file in the ROM folder or in `roms\megadriv`, any
   file name) and captured on the right console for their region. Sprite and background sheets, animations and, for
   the games with a profile, audio (profiles of Gods and Gunstar Heroes included).
-- 🧪 **Homebrew cartridges** (new in 0.2.2): Neo Geo homebrew games listed in a `neogeo.xml` software list (for
+- 🧪 **Homebrew cartridges**: Neo Geo homebrew games listed in a `neogeo.xml` software list (for
   example those built with ngdevkit) are captured like any family game.
 - 🎬 **Capture**: the attract mode (demo), a game you play and record, or an **automatic tour** that completes the
   game by itself with infinite lives.
 - 🧩 **Sprite sheets**: every observed sprite pattern with its colours and variants, one folder per level; background
   layers; a pixel-exact validation of the rebuilt scene.
-- 🏃 **Animations** (new in 0.2.0): pick a stretch of a recorded game or of a tour; walk cycles, actions and
+- ✂️ **Sprite corrections** (new in 0.4.0): click a wrong sprite to divide merged characters, add missing parts,
+  remove an extra piece or discard it; the corrections are remembered and applied every time the sheets are
+  generated.
+- 🏃 **Animations**: pick a stretch of a recorded game or of a tour; walk cycles, actions and
   one-shot animations are found by themselves with the game's own timing and marked *reliable* or *to check*.
   Click an object to identify its animation; export it as a GIF.
 - 🎵 **Audio**: a sound test drives the game's own sound program and records every track; loops are found and cut to

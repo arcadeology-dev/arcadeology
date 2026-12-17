@@ -5,7 +5,7 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Estrai sprite, fondali, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-2, SNK Neo Geo e Sega Mega Drive.</b><br>
+  <b>Estrai sprite, fondali, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.</b><br>
   Uno strumento per lo studio e la conservazione della grafica e dell'audio dei giochi arcade.
 </p>
 
@@ -33,20 +33,23 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
 
 ## ✨ Cosa fa
 
-- 🕹️ **Famiglie di macchine**: Capcom CPS-2 e SNK Neo Geo (MVS). Qualsiasi gioco di queste famiglie si può catturare
+- 🕹️ **Famiglie di macchine**: Capcom CPS-1 (novità della 0.4.0), Capcom CPS-2 e SNK Neo Geo (MVS). Qualsiasi gioco di queste famiglie si può catturare
   ed elaborare con i parametri di famiglia; un piccolo profilo di gioco (indirizzo del livello, cheat) aggiunge gli
   sheet divisi per livello e il giro automatico.
-- 📼 **Cartucce Sega Mega Drive** (novità della 0.3.0): le cartucce vengono riconosciute dal checksum grazie
+- 📼 **Cartucce Sega Mega Drive**: le cartucce vengono riconosciute dal checksum grazie
   all'elenco software `megadriv` di MAME (un file `.zip`, `.md`, `.bin` o `.gen` nella cartella ROM o in
   `roms\megadriv`, con qualsiasi nome) e catturate sulla console giusta per la loro regione. Sheet di sprite e
   fondali, animazioni e, per i giochi con un profilo, audio (inclusi i profili di Gods e Gunstar Heroes).
-- 🧪 **Cartucce homebrew** (novità della 0.2.2): i giochi homebrew Neo Geo descritti in un elenco software
+- 🧪 **Cartucce homebrew**: i giochi homebrew Neo Geo descritti in un elenco software
   `neogeo.xml` (per esempio quelli costruiti con ngdevkit) si catturano come qualsiasi gioco della famiglia.
 - 🎬 **Cattura**: la demo (attract mode), una partita che giochi e registri, oppure il **giro automatico**, che
   completa il gioco da solo con vite infinite.
 - 🧩 **Sheet degli sprite**: ogni pattern osservato con colori e varianti, una cartella per livello; i livelli di
   fondale; la validazione al pixel della scena ricostruita.
-- 🏃 **Animazioni** (novità della 0.2.0): scegli un tratto di una partita registrata o di un giro; cicli di
+- ✂️ **Correzione degli sprite** (novità della 0.4.0): fai clic su uno sprite sbagliato per separare personaggi
+  uniti, aggiungere parti mancanti, togliere un pezzo di troppo o scartarlo; le correzioni vengono ricordate e
+  applicate a ogni generazione degli sheet.
+- 🏃 **Animazioni**: scegli un tratto di una partita registrata o di un giro; cicli di
   camminata, azioni e animazioni singole vengono trovati da soli con i tempi del gioco e segnati come *affidabili* o
   *da verificare*. Fai clic su un oggetto per identificarne l'animazione; esportala come GIF.
 - 🎵 **Audio**: un sound test pilota il programma audio del gioco e registra ogni brano; i giri vengono riconosciuti e

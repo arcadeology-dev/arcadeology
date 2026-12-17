@@ -1,5 +1,5 @@
 name: Game support
-description: A game of a supported family (CPS-2, Neo Geo) that does not work, or a request for a new machine family.
+description: A game of a supported family (CPS-1, CPS-2, Neo Geo, Mega Drive) that does not work, or a request for a new machine family.
 labels: [game support]
 body:
   - type: markdown

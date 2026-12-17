@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcadeology: extract sprites and music from arcade games in MAME</title>
-<meta name="description" content="Arcadeology is a free Windows tool for studying arcade games: it rebuilds sprite sheets, background layers, character animations and audio tracks of Capcom CPS-2, SNK Neo Geo and Sega Mega Drive games running in MAME, checked pixel by pixel.">
+<meta name="description" content="Arcadeology is a free Windows tool for studying arcade games: it rebuilds sprite sheets, background layers, character animations and audio tracks of Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive games running in MAME, checked pixel by pixel.">
 <link rel="canonical" href="https://arcadeology.dev/">
 <link rel="alternate" hreflang="en" href="https://arcadeology.dev/">
 <link rel="alternate" hreflang="it" href="https://arcadeology.dev/it/">
 <link rel="alternate" hreflang="x-default" href="https://arcadeology.dev/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Arcadeology">
-<meta property="og:description" content="Sprite sheets, backgrounds, animations and music from arcade games running in MAME. Capcom CPS-2, SNK Neo Geo and Sega Mega Drive.">
+<meta property="og:description" content="Sprite sheets, backgrounds, animations and music from arcade games running in MAME. Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.">
 <meta property="og:image" content="https://arcadeology.dev/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -45,7 +45,7 @@
       <p class="eyebrow">Arcade archaeology for MAME</p>
       <h1>Sprites, backgrounds and music, <em>exactly as the hardware draws them</em>.</h1>
       <p class="lead">Arcadeology is a Windows tool that turns what MAME shows into material you can study: sprite
-        sheets split by level, background layers and audio tracks of Capcom CPS-2, SNK Neo Geo and Sega Mega Drive
+        sheets split by level, background layers and audio tracks of Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive
         games.</p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/arcadeology-dev/arcadeology/releases/latest">Download for Windows</a>
@@ -65,7 +65,7 @@
     <div class="steps">
       <div class="step"><h3>Capture</h3><p>A MAME plugin records the video memory, palettes and screenshots frame by
         frame, while the game plays its demo, while you play, or during an automatic tour.</p></div>
-      <div class="step"><h3>Rebuild</h3><p>The family decoder (CPS-2, Neo Geo or Mega Drive) turns that memory back into sprites
+      <div class="step"><h3>Rebuild</h3><p>The family decoder (CPS-1, CPS-2, Neo Geo or Mega Drive) turns that memory back into sprites
         and tile layers, with their real colours and transparency.</p></div>
       <div class="step"><h3>Check</h3><p>Every rebuilt scene is compared pixel by pixel with MAME's own screenshot,
         so you know the sheets are faithful, not approximate.</p></div>
@@ -84,13 +84,15 @@
     <p class="section-intro">Any game of a supported family can be captured with the family settings. A small game
       profile (level address, cheats) adds sheets split by level and the automatic tour.</p>
     <div class="features">
-      <div class="feature"><h3>Machine families</h3><p>Capcom CPS-2, SNK Neo Geo (MVS) and, new in 0.3.0, Sega Mega
+      <div class="feature"><h3>Machine families</h3><p>Capcom CPS-1 (new in 0.4.0) and CPS-2, SNK Neo Geo (MVS) and Sega Mega
         Drive cartridges. The hardware is recognised from MAME's own driver information; cartridges from their
         checksum, whatever the file name.</p></div>
       <div class="feature"><h3>Three ways to capture</h3><p>The attract mode, a game you play and record (replayed
         headless for capture), or an automatic tour that completes the game by itself.</p></div>
       <div class="feature"><h3>Sprite sheets by level</h3><p>Every observed sprite pattern with its colours and
         variants, one folder per level, plus the attract mode on its own.</p></div>
+      <div class="feature"><h3>Correct a sprite</h3><p>New in 0.4.0: click a wrong sprite to divide merged
+        characters, add missing parts, remove an extra piece or discard it. Corrections are remembered.</p></div>
       <div class="feature"><h3>Background layers</h3><p>Tilemaps and scenery columns, laid out so that a level can be
         read from left to right.</p></div>
       <div class="feature"><h3>Audio</h3><p>A sound test drives the game's own sound program: music is cut to intro +
@@ -100,11 +102,9 @@
         sheet states how much of the graphics ROM was actually observed.</p></div>
       <div class="feature"><h3>Desktop app</h3><p>Pick a game, capture, generate. Progress with elapsed time and
         estimated end; long jobs can be cancelled and keep the PC awake.</p></div>
-      <div class="feature"><h3>Character animations</h3><p>Pick a stretch of a recorded game or of a tour: walk
-        cycles, actions and one-shot animations are found by themselves, with their timing, and marked reliable or to
-        check.</p></div>
-      <div class="feature"><h3>Identify an animation</h3><p>Click an object on a screenshot: its poses are listed in
-        order with their durations; keep the ones you want, export a GIF, rename or delete.</p></div>
+      <div class="feature"><h3>Character animations</h3><p>Walk cycles, actions and one-shot animations are found by
+        themselves in a stretch of a game, with their timing. Or click an object on a screenshot, choose its poses
+        and export a GIF.</p></div>
       <div class="feature"><h3>Compact sessions</h3><p>Captures are stored compressed and read back as they are: an
         automatic tour takes tens of megabytes instead of gigabytes.</p></div>
       <div class="feature"><h3>Two players</h3><p>The automatic tour can play with two characters at once, so the
@@ -192,7 +192,7 @@
                 </div>
               </div>
             </div>
-            <div class="v-statusbar"><span>17 ROM sets found</span><b>Arcadeology 0.3.0</b></div>
+            <div class="v-statusbar"><span>17 ROM sets found</span><b>Arcadeology 0.4.0</b></div>
           </div>
         </div>
         <figcaption>The main window, laid out like VS Code: activity bar, your ROM sets with their status, the game card with capture and extraction, the sessions to process and the log panel.</figcaption>
