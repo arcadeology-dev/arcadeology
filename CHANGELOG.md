@@ -17,6 +17,8 @@ after it.
 - **Reflections in the water are left out** of the sprites and animations of Neo Geo games: a character that stands in
   the water (Metal Slug) is no longer joined to its upside-down copy. The rule holds for every Neo Geo game that draws
   reflections as squashed copies; symmetric objects stay whole.
+- **Windows notifications**: when a job longer than 30 seconds ends or fails, or the laptop goes on battery while it
+  runs, and the app is not in the foreground. A click opens the app. They can be turned off in Settings.
 
 ### Fixed
 

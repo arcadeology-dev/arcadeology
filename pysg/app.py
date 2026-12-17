@@ -55,7 +55,8 @@ from .session_processing import (
     load_graphics_status,
     save_graphics_attempt,
 )
-from . import __version__, disk_space, game_data, notice, paths, power
+from . import __version__, desktop_notices, disk_space, game_data, notice, paths, power
+from .desktop_notices import DesktopNotices
 from .cartridges import Cartridge, cartridge_files, cartridge_folders, find_cartridges
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, app_icon, svg_icon
@@ -1029,6 +1030,10 @@ class MainWindow(QMainWindow):
         self.active_animation_stretch: tuple[int, int] | None = None
         self.active_animation_progress = ""
         self._close_requested = False
+        self.notices = DesktopNotices(self, self.settings)
+        self._job_title = ""
+        self._job_started = time.monotonic()
+        self._job_was_slowed = False
         self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(1040, 700)
         self._build_ui()
@@ -1079,6 +1084,10 @@ class MainWindow(QMainWindow):
         self.theme.setCurrentIndex(max(0, self.theme.findData(theme_name(self.settings.value("theme", "")))))
         self.theme.currentIndexChanged.connect(self._theme_changed)
         appearance_form.addRow(tr("Theme"), self.theme)
+        self.notifications_check = QCheckBox(tr("When a long job ends or needs you and the app is in the background"))
+        self.notifications_check.setChecked(desktop_notices.notifications_enabled(self.settings))
+        self.notifications_check.toggled.connect(self._notifications_changed)
+        appearance_form.addRow(tr("Windows notifications"), self.notifications_check)
         settings_layout.addWidget(appearance_box)
         about_box = QGroupBox(tr("About Arcadeology"))
         about_layout = QHBoxLayout(about_box)
@@ -1504,6 +1513,11 @@ class MainWindow(QMainWindow):
         name = apply_theme(QApplication.instance(), self.theme.currentData())
         self.settings.setValue("theme", name)
         self._paint_icons(name)
+
+    def _notifications_changed(self, checked: bool) -> None:
+        self.settings.setValue(desktop_notices.ENABLED_KEY, bool(checked))
+        if not checked:
+            self.notices.hide()
 
     def _paint_icons(self, theme: str) -> None:
         """The SVG icons take the colours of the theme (they are repainted when it changes)."""
@@ -3493,6 +3507,8 @@ class MainWindow(QMainWindow):
         self._job_started = time.monotonic()
         self._job_label = ""
         self._job_phase = None
+        self._power_checked = None
+        self._job_was_slowed = self._power_slowed(self._job_started)
         self._log(tr("Start: {title}").format(title=title))
         set_status_state(self.statusBar(), "busy")
         self.statusBar().showMessage(title)
@@ -3580,12 +3596,24 @@ class MainWindow(QMainWindow):
         # the text goes only in the status bar message: the Windows 11 style draws a progress bar's own text beside
         # the bar, so the same line appeared twice
         self.statusBar().showMessage(self.job_status_text())
+        now = time.monotonic()
+        self.notices.job_running(self._job_title, now - self._job_started)
+        slowed = self._power_slowed(now)
+        if slowed and not self._job_was_slowed:
+            self.notices.notify(tr("The job has slowed down"), power_message(power.power_state()), warning=True)
+        self._job_was_slowed = slowed
+
+    def _notify_job_end(self, heading: str, text: str, failed: bool = False) -> None:
+        """Taskbar button flashing and, for a long job, a Windows notification when the app is in the background."""
+        QApplication.alert(self)
+        self.notices.job_ended(heading, text, time.monotonic() - self._job_started, failed)
 
     def _job_completed(self, result: object) -> None:
         self._log(tr("Task completed."))
         set_status_state(self.statusBar(), "")
         self.statusBar().showMessage(tr("Completed: {title}").format(title=getattr(self, '_job_title', '')))
-        QApplication.alert(self)   # flashes the taskbar button when the window is in background
+        elapsed = self._format_duration(time.monotonic() - self._job_started)
+        self._notify_job_end(tr("Task completed"), f"{self._job_title} · {elapsed}")
         self._results_loaded_for.clear()   # new audio or sheets may exist: reload the tabs when shown
         view = getattr(self, "_job_result_view", None)
         if view in self._view_widgets:
@@ -3636,7 +3664,7 @@ class MainWindow(QMainWindow):
         self.pending_session = None
         self.active_graphics_sessions.clear()
         self._refresh_session_items()
-        QApplication.alert(self)
+        self._notify_job_end(tr("Task failed"), f"{self._job_title}\n{message}", failed=True)
         self.set_bottom_panel_visible(True)
         self.log.moveCursor(QTextCursor.MoveOperation.End)
         QMessageBox.critical(self, tr("Task failed"), message)
@@ -3665,6 +3693,7 @@ class MainWindow(QMainWindow):
         elapsed = time.monotonic() - getattr(self, "_job_started", time.monotonic())
         self._log(tr("Duration: {time}").format(time=self._format_duration(elapsed)))
         self.worker = None
+        self.notices.job_closed()
         self.progress.setRange(0, 1)
         self.progress.setValue(0)
         self.progress.setVisible(False)
@@ -3687,6 +3716,7 @@ class MainWindow(QMainWindow):
                     self._log(tr("Cannot stop the MAME processes: {error}").format(error=exc))
                     QMessageBox.critical(self, tr("Closing failed"), str(exc))
             return
+        self.notices.hide()
         event.accept()
 
     def _log(self, message: str) -> None:
@@ -3727,11 +3757,12 @@ def main() -> None:
     if paths.FROZEN:
         paths.ensure_data_dir()
     if sys.platform == "win32":
-        # own taskbar identity: from the sources Windows would group the window under Python and show its icon
+        # own taskbar identity: from the sources Windows would group the window under Python and show its icon;
+        # the notifications show this identity as the name of the app
         try:
             import ctypes
 
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ArcadeologyDev.Arcadeology")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_NAME)
         except (AttributeError, OSError):
             pass
     app = QApplication(sys.argv)
