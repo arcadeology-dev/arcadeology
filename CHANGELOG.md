@@ -7,6 +7,21 @@ All notable changes to Arcadeology are listed here, newest first. The format fol
 The version number lives in `pysg/__init__.py`: the app shows it in the title bar and the release package is named
 after it.
 
+## [Unreleased]
+
+### Added
+
+- **Sprite corrections in the animations** of CPS-2, Neo Geo and Mega Drive games too: divided characters stay
+  apart, missing parts are attached, removed pieces disappear. A discarded sprite is left out of the animations only
+  when it is on its own, not when it is a piece of a character. Extract the animations again to see a new correction.
+
+### Fixed
+
+- CPS-1 games drawn tile by tile (Final Fight): characters divided by a correction were joined again in the
+  animations.
+- `pysg check-game` reported a missing `profile.json` for a game whose local folder holds only additions, such as the
+  sprite corrections.
+
 ## [0.4.0] - 2026-12-17
 
 Capcom CPS-1 support, and wrong sprites can be corrected in the app.

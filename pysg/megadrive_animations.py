@@ -15,7 +15,9 @@ import numpy as np
 from . import megadrive_sheets as ms
 from .animations import Item
 from .boards import sega_megadrive as md
+from .megadrive_fixes import MegaDriveFixer, TileCodes, entry_sprites, group_pose
 from .progress import ProgressReporter
+from .sprite_fixes import game_fixes
 
 
 def is_megadrive_session(session) -> bool:
@@ -42,6 +44,9 @@ class MegaDriveObjects:
         self.frames = md.MegaDriveSessionFrames(session)
         # the game's profile decides how sprites form one object, as for its sprite sheets
         self.grouping = grouping or ms.profile_grouping(str(session.manifest.get("setname")))
+        fixes = game_fixes(str(session.manifest.get("setname")), session.manifest.get("parent"))
+        self.fixer = MegaDriveFixer(fixes) if fixes else None       # the corrections made by the user
+        self.codes = TileCodes()
         self.layouts: list[np.ndarray] = []
         self._ids: dict[tuple, int] = {}
         # colours of each pattern: how many frames showed it with each CRAM content. A pose is drawn with its most
@@ -81,8 +86,11 @@ class MegaDriveObjects:
             images: dict = {}
             items = []
             colours = self._cram.block_id(index) if hasattr(self._cram, "block_id") else None
-            for group in ms.group_sprites(ms.visible_sprites(frame), tiles, images, self.grouping,
-                                          self.frames.owners(index)):
+            sprites = ms.visible_sprites(frame)
+            groups = ms.group_sprites(sprites, tiles, images, self.grouping, self.frames.owners(index))
+            if self.fixer is not None:
+                groups = self._corrected(groups, sprites, np.asarray(frame.vram, dtype=np.uint16))
+            for group in groups:
                 item = self._item(group, tiles, images)
                 if item is not None:
                     items.append(item)
@@ -90,6 +98,14 @@ class MegaDriveObjects:
                         for pattern in (item.pattern, *(part[0] for part in item.parts)):
                             self._colours.setdefault(pattern, Counter())[colours] += 1
             yield index, items
+
+    def _corrected(self, groups: list, sprites: list, vram: np.ndarray) -> list:
+        """The groups with the corrections, as in the sheets (an entity is an object of the sheets)."""
+        places = {sprite.index: place for place, sprite in enumerate(sprites)}
+        entries = self.fixer.apply([self.codes.entries(group, places, vram) for group in groups])
+        return [entry_sprites(group) for group in entries
+                if not any(code for _, tiles in group for code, _, _ in tiles)
+                or group_pose(group) not in self.fixer.discards]
 
     def _item(self, group: list, tiles: np.ndarray, images: dict) -> Item | None:
         pens, x0, y0 = ms.placed_group_pens(group, tiles, images)

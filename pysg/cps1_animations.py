@@ -14,7 +14,8 @@ import numpy as np
 
 from .boards import capcom_cps1 as cps1
 from .boards import capcom_cps2 as cps2
-from .cps2_animations import Cps2Objects
+from .animation_fixes import AnimationFixer, changed
+from .cps2_animations import Cps2Objects, corrected_entities, entities
 from .i18n import tr
 from .sprite_fixes import SpriteFixer, game_fixes
 
@@ -40,7 +41,7 @@ class Cps1Objects(Cps2Objects):
     shot_lag = cps1.STATE_LAG_FRAMES
     grouping = cps1.GROUPING_GRID
     linked: dict[int, int] = {}
-    fixer = None                                    # sprite_fixes.SpriteFixer: the corrections made by the user
+    fixer = None                                    # contact grouping: the corrections made by the user
     poses: "cps1.PoseSplitter | None" = None        # contact grouping: learned at the first frame read
 
     def __init__(self, session):
@@ -56,8 +57,10 @@ class Cps1Objects(Cps2Objects):
         self.grouping = cps1.profile_grouping(manifest["setname"], manifest.get("parent"))
         self.linked = cps1.profile_linked_colors(manifest["setname"], manifest.get("parent"))
         fixes = game_fixes(manifest["setname"], manifest.get("parent"))
-        if fixes:
-            self.fixer = SpriteFixer(fixes, self._drawn)
+        if fixes and self.grouping == cps1.GROUPING_CONTACT:
+            self.fixer = SpriteFixer(fixes, self._drawn)        # an entity is an object of the sheets
+        elif fixes:
+            self.corrections = AnimationFixer(fixes, self._drawn)
         flipped = cps1.flipped_samples(session)
         if flipped:     # positions upside down: movements reversed, clicks on the screenshots off
             print(tr(cps1.FLIP_WARNING).format(session=session.path.name, count=flipped))
@@ -81,7 +84,21 @@ class Cps1Objects(Cps2Objects):
     def frame_groups(self, index: int) -> list[list]:
         if self.grouping == cps1.GROUPING_CONTACT:
             return self._groups(index)
-        return super().frame_groups(index)
+        if self.corrections is None or index >= len(self.objects):
+            return entities(self.entries(index))
+        runs = self._runs(index)
+        units = self.corrections.apply(runs)
+        if not changed(units, sum(len(run) for run in runs)):
+            return entities(self.entries(index))
+        unit_of, entries = {}, []
+        for unit in reversed(units):                # the first run is on top
+            looks: dict[int, list] = {}             # a joined object can have pieces of several colours and flips
+            for entry in unit.group:
+                looks.setdefault(entry[0].attr & 0x7F, []).append(entry)
+            for part in self._parts(list(looks.values())):
+                unit_of[id(part)] = unit
+                entries.append(part)
+        return corrected_entities(entities(entries), unit_of)
 
     def _runs(self, index: int) -> list:
         """The sprite list entries of frame `index`, joined by `capcom_cps1.group_entries`."""
@@ -116,23 +133,27 @@ class Cps1Objects(Cps2Objects):
             runs = self.fixer.apply(runs)
         for run in runs:
             # grid: the run is one part; contact: every entry of the run is a part with its own colour group
-            pieces = [[entry] for entry in run] if contact else [run]
-            parts = []
-            for piece in pieces:
-                attr = piece[0][0].attr
-                tiles = []
-                for _, sprite_tiles in piece:
-                    for code, x, y in sprite_tiles:
-                        if code >= len(self.tiles) or self.empty(code):
-                            continue
-                        if -16 < x < self.width and -16 < y < self.height:
-                            tiles.append((code, x, y))
-                if tiles:
-                    parts.append((attr & 0x1F, bool(attr & 0x20), bool(attr & 0x40), tuple(tiles)))
-            parts.reverse()
+            parts = self._parts([[entry] for entry in run] if contact else [run])
             if parts:
                 result.append(parts)
         result.reverse()
         if not contact:     # one part per run: entities() joins them
             return [[part] for group in result for part in group]
         return result
+
+    def _parts(self, pieces: list) -> list[tuple[int, bool, bool, tuple]]:
+        """The visible parts drawn by `pieces` (lists of sprite list entries), the last on top."""
+        parts = []
+        for piece in pieces:
+            attr = piece[0][0].attr
+            tiles = []
+            for _, sprite_tiles in piece:
+                for code, x, y in sprite_tiles:
+                    if code >= len(self.tiles) or self.empty(code):
+                        continue
+                    if -16 < x < self.width and -16 < y < self.height:
+                        tiles.append((code, x, y))
+            if tiles:
+                parts.append((attr & 0x1F, bool(attr & 0x20), bool(attr & 0x40), tuple(tiles)))
+        parts.reverse()
+        return parts

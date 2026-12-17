@@ -76,6 +76,11 @@ class GameCheck:
     def warning(self, message: str) -> None:
         self.findings.append(Finding("warning", message))
 
+    def has(self, name: str) -> bool:
+        """Whether the game has a file: in this folder or, for the user's one, wherever the app would find it."""
+        return (self.folder / name).is_file() or (
+            not self.community and game_data.find_game_file(self.setname, name) is not None)
+
     def address(self, text, what: str) -> int | None:
         value = _number(text)
         if value is None or value < 0:
@@ -112,6 +117,13 @@ class GameCheck:
     # ----------------------------------------------------------------------------------------------- profile
     def check_profile(self) -> dict | None:
         path = self.folder / game_data.PROFILE_FILE
+        if not path.is_file() and not self.community:
+            # the user's folder may hold only additions (sprite corrections, sound list): the profile is the
+            # community's, or the family's for a draft
+            path = game_data.find_game_file(self.setname, game_data.PROFILE_FILE)
+            if path is None:
+                self.warning(tr("no profile.json: the game uses the settings of its family"))
+                return None
         if not path.is_file():
             self.error(tr("profile.json is missing"))
             return None
@@ -194,8 +206,7 @@ class GameCheck:
 
     def check_cheats_and_tour(self, profile: dict, effective: dict) -> None:
         cheats = profile.get("auto_cheats")
-        has_cheats = (self.folder / game_data.CHEATS_DATA_FILE).is_file() or (
-            not self.community and (self.folder / game_data.CHEATS_FILE).is_file())
+        has_cheats = self.has(game_data.CHEATS_DATA_FILE) or (not self.community and self.has(game_data.CHEATS_FILE))
         planes: list = []
         if cheats is not None:
             if not isinstance(cheats, dict):
@@ -320,10 +331,10 @@ class GameCheck:
                 return
             for key in sorted(set(config) - SOUND_KEYS):
                 self.warning(tr("sound.json: unknown key {key!r}").format(key=key))
-            if not (self.folder / game_data.TRACKS_FILE).is_file():
+            if not self.has(game_data.TRACKS_FILE):
                 self.error(tr("sound.json without tracks.txt"))
-        elif effective and effective.get("audio") and not effective.get("audio_auto") and not (
-                not self.community and (self.folder / game_data.SOUND_PS1_FILE).is_file()):
+        elif (effective and effective.get("audio") and not effective.get("audio_auto")
+              and not (not self.community and (self.has(game_data.SOUND_PS1_FILE) or self.has(game_data.SOUND_JSON_FILE)))):
             self.error(tr("audio enabled but no configuration (sound.json + tracks.txt)"))
 
     def run(self) -> list[Finding]:

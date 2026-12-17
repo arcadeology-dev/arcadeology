@@ -46,6 +46,15 @@ class GameCheckTests(unittest.TestCase):
         self.assertEqual(self.errors(own), [])
         self.assertTrue(self.errors(own, community=True))
 
+    def test_local_folder_with_additions_only(self):
+        fixes = '{"version": 1, "fixes": []}'
+        # the profile of gigawing is in games/: the local folder holds only the corrections
+        self.assertEqual(check_game_folder(self.folder("local", "gigawing", {"sprite_fixes.json": fixes}), None, HARDWARE), [])
+        # a draft has no profile anywhere
+        findings = check_game_folder(self.folder("local", "nogame", {"sprite_fixes.json": fixes}), None, HARDWARE)
+        self.assertEqual([finding.level for finding in findings], ["warning"])
+        self.assertTrue(self.errors(self.folder("games", "nogame", {"notes.md": ""})))
+
     def test_profile_and_data_mistakes_are_reported(self):
         profile = {"setname": "other", "title": "", "graphics": "neogeo",
                    "auto_cheats": {"levels": 0, "planes": ["A"]},

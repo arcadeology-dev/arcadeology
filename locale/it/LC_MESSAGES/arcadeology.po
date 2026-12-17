@@ -2131,7 +2131,7 @@ msgstr "Giro automatico non configurato per {setname}"
 
 #: pysg/app.py:670
 #: pysg/app.py:679
-#: pysg/game_check.py:231
+#: pysg/game_check.py:238
 #, python-brace-format
 msgid "auto_tour.env: key not allowed {key!r}"
 msgstr "auto_tour.env: chiave non ammessa {key!r}"
@@ -2225,216 +2225,220 @@ msgstr "{file}: va bene per uso personale ma non si può condividere"
 msgid "{file}: file not part of the format (allowed: {allowed})"
 msgstr "{file}: file non previsto dal formato (ammessi: {allowed})"
 
-#: pysg/game_check.py:116
+#: pysg/game_check.py:120
+msgid "no profile.json: the game uses the settings of its family"
+msgstr "nessun profile.json: il gioco usa le impostazioni della sua famiglia"
+
+#: pysg/game_check.py:123
 msgid "profile.json is missing"
 msgstr "manca profile.json"
 
-#: pysg/game_check.py:121
+#: pysg/game_check.py:128
 #, python-brace-format
 msgid "profile.json unreadable: {error}"
 msgstr "profile.json non leggibile: {error}"
 
-#: pysg/game_check.py:124
+#: pysg/game_check.py:131
 msgid "profile.json must contain a JSON object"
 msgstr "profile.json deve contenere un oggetto JSON"
 
-#: pysg/game_check.py:127
+#: pysg/game_check.py:134
 #, python-brace-format
 msgid "profile.json: unknown key {key!r}"
 msgstr "profile.json: chiave sconosciuta {key!r}"
 
-#: pysg/game_check.py:129
+#: pysg/game_check.py:136
 #, python-brace-format
 msgid "profile.json: setname {setname!r} differs from the folder name"
 msgstr "profile.json: setname {setname!r} diverso dal nome della cartella"
 
-#: pysg/game_check.py:132
+#: pysg/game_check.py:139
 msgid "profile.json: the title (title) is missing"
 msgstr "profile.json: manca il titolo (title)"
 
-#: pysg/game_check.py:135
+#: pysg/game_check.py:142
 #, python-brace-format
 msgid "profile.json: unknown graphics {graphics!r} (allowed: {allowed})"
 msgstr "profile.json: graphics {graphics!r} sconosciuto (ammessi: {allowed})"
 
-#: pysg/game_check.py:139
+#: pysg/game_check.py:146
 #, python-brace-format
 msgid "graphics {graphics!r} is a single-game board: shared profiles are meant for the families (cps2, neogeo, megadrive)"
 msgstr "graphics {graphics!r} è una scheda di un solo gioco: i profili condivisi sono pensati per le famiglie (cps2, neogeo, megadrive)"
 
-#: pysg/game_check.py:145
+#: pysg/game_check.py:152
 #, python-brace-format
 msgid "no family in families/hardware_profiles.json for graphics {graphics!r}"
 msgstr "nessuna famiglia in families/hardware_profiles.json per graphics {graphics!r}"
 
-#: pysg/game_check.py:164
+#: pysg/game_check.py:171
 msgid "level address"
 msgstr "indirizzo del livello"
 
-#: pysg/game_check.py:166
+#: pysg/game_check.py:173
 msgid "graphics_options.level_read = \"level\" but the level address is missing (level_addr or auto_tour.level_addr): the sheets cannot be split by level"
 msgstr "graphics_options.level_read = \"level\" ma manca l'indirizzo del livello (level_addr o auto_tour.level_addr): gli sheet non si possono dividere per livello"
 
-#: pysg/game_check.py:170
+#: pysg/game_check.py:177
 #, python-brace-format
 msgid "graphics_options.level_names: invalid entry {number!r}: {name!r}"
 msgstr "graphics_options.level_names: voce non valida {number!r}: {name!r}"
 
-#: pysg/game_check.py:175
+#: pysg/game_check.py:182
 #, python-brace-format
 msgid "graphics_options.object_grouping: {value!r} is not one of {choices}"
 msgstr "graphics_options.object_grouping: {value!r} non è fra {choices}"
 
-#: pysg/game_check.py:181
+#: pysg/game_check.py:188
 #, python-brace-format
 msgid "graphics_options.linked_colors: write {example} (colour groups 0-31)"
 msgstr "graphics_options.linked_colors: scrivere {example} (gruppi colore 0-31)"
 
-#: pysg/game_check.py:187
+#: pysg/game_check.py:194
 #, python-brace-format
 msgid "sprite_owner: write {example}"
 msgstr "sprite_owner: scrivere {example}"
 
-#: pysg/game_check.py:190
+#: pysg/game_check.py:197
 msgid "sprite list"
 msgstr "lista degli sprite"
 
-#: pysg/game_check.py:192
+#: pysg/game_check.py:199
 msgid "graphics_options.object_grouping = \"owner\" without sprite_owner: the captures cannot record the sprites' owners, the grouping falls back to contact"
 msgstr "graphics_options.object_grouping = \"owner\" senza sprite_owner: le catture non possono registrare i proprietari degli sprite, il raggruppamento torna al contatto"
 
-#: pysg/game_check.py:202
+#: pysg/game_check.py:209
 msgid "auto_cheats must be an object"
 msgstr "auto_cheats deve essere un oggetto"
 
-#: pysg/game_check.py:206
+#: pysg/game_check.py:213
 #, python-brace-format
 msgid "invalid auto_cheats.levels: {value!r}"
 msgstr "auto_cheats.levels non valido: {value!r}"
 
-#: pysg/game_check.py:209
+#: pysg/game_check.py:216
 msgid "auto_cheats.planes must be a list of names"
 msgstr "auto_cheats.planes deve essere un elenco di nomi"
 
-#: pysg/game_check.py:212
+#: pysg/game_check.py:219
 msgid "auto_cheats without a cheats file (cheats.txt)"
 msgstr "auto_cheats senza file dei cheat (cheats.txt)"
 
-#: pysg/game_check.py:217
+#: pysg/game_check.py:224
 msgid "auto_tour must be an object"
 msgstr "auto_tour deve essere un oggetto"
 
-#: pysg/game_check.py:220
+#: pysg/game_check.py:227
 msgid "auto_tour without level_addr: the tour cannot tell when the level changes"
 msgstr "auto_tour senza level_addr: il giro non sa quando cambia livello"
 
-#: pysg/game_check.py:223
+#: pysg/game_check.py:230
 #, python-brace-format
 msgid "invalid auto_tour.last_level: {value!r}"
 msgstr "auto_tour.last_level non valido: {value!r}"
 
-#: pysg/game_check.py:226
+#: pysg/game_check.py:233
 #, python-brace-format
 msgid "auto_tour.default_choice {value!r} outside the auto_cheats.planes list"
 msgstr "auto_tour.default_choice {value!r} fuori dall'elenco auto_cheats.planes"
 
-#: pysg/game_check.py:228
+#: pysg/game_check.py:235
 msgid "auto_tour without a cheats file: the automatic tour needs at least infinite lives"
 msgstr "auto_tour senza file dei cheat: il giro automatico richiede almeno vite infinite"
 
-#: pysg/game_check.py:248
-#: pysg/game_check.py:294
+#: pysg/game_check.py:255
+#: pysg/game_check.py:301
 #, python-brace-format
 msgid "{file} line {number}"
 msgstr "{file} riga {number}"
 
-#: pysg/game_check.py:251
+#: pysg/game_check.py:258
 #, python-brace-format
 msgid "{where}: unknown directive {directive!r} (allowed: {allowed})"
 msgstr "{where}: direttiva sconosciuta {directive!r} (ammesse: {allowed})"
 
-#: pysg/game_check.py:256
+#: pysg/game_check.py:263
 #, python-brace-format
 msgid "{where}: cpu needs a tag, for example :maincpu"
 msgstr "{where}: cpu richiede un tag, per esempio :maincpu"
 
-#: pysg/game_check.py:260
+#: pysg/game_check.py:267
 #, python-brace-format
 msgid "{where}: start needs a frame number"
 msgstr "{where}: start richiede un numero di frame"
 
-#: pysg/game_check.py:264
+#: pysg/game_check.py:271
 #, python-brace-format
 msgid "{where}: player needs 1-4 or all"
 msgstr "{where}: player vuole 1-4 oppure all"
 
-#: pysg/game_check.py:268
+#: pysg/game_check.py:275
 #, python-brace-format
 msgid "{where}: {directive} needs {count} values"
 msgstr "{where}: {directive} richiede {count} valori"
 
-#: pysg/game_check.py:269
+#: pysg/game_check.py:276
 msgid " or "
 msgstr " o "
 
-#: pysg/game_check.py:275
+#: pysg/game_check.py:282
 #, python-brace-format
 msgid "{where}: invalid value {value!r} (one byte, 0-255)"
 msgstr "{where}: valore non valido {value!r} (un byte, 0-255)"
 
-#: pysg/game_check.py:277
+#: pysg/game_check.py:284
 #, python-brace-format
 msgid "{where}: level at {address} but the profile uses {profile}"
 msgstr "{where}: livello a {address} ma il profilo usa {profile}"
 
-#: pysg/game_check.py:288
+#: pysg/game_check.py:295
 msgid "tracks.txt: ASCII characters only (MAME writes the files with these names)"
 msgstr "tracks.txt: solo caratteri ASCII (MAME scrive i file con questi nomi)"
 
-#: pysg/game_check.py:296
+#: pysg/game_check.py:303
 #, python-brace-format
 msgid "{where}: format \"code|name.wav|seconds\""
 msgstr "{where}: formato \"codice|nome.wav|secondi\""
 
-#: pysg/game_check.py:300
+#: pysg/game_check.py:307
 #, python-brace-format
 msgid "{where}: invalid code {code!r}"
 msgstr "{where}: codice non valido {code!r}"
 
-#: pysg/game_check.py:302
+#: pysg/game_check.py:309
 #, python-brace-format
 msgid "{where}: name {name!r}: it must start with music_, sfx_ or voice_ and end with .wav"
 msgstr "{where}: nome {name!r}: deve iniziare con music_, sfx_ o voice_ e finire con .wav"
 
-#: pysg/game_check.py:305
+#: pysg/game_check.py:312
 #, python-brace-format
 msgid "{where}: repeated name {name}"
 msgstr "{where}: nome ripetuto {name}"
 
-#: pysg/game_check.py:311
+#: pysg/game_check.py:318
 #, python-brace-format
 msgid "{where}: invalid maximum length {value!r}"
 msgstr "{where}: durata massima non valida {value!r}"
 
-#: pysg/game_check.py:319
+#: pysg/game_check.py:326
 #, python-brace-format
 msgid "sound.json unreadable: {error}"
 msgstr "sound.json non leggibile: {error}"
 
-#: pysg/game_check.py:322
+#: pysg/game_check.py:329
 #, python-brace-format
 msgid "sound.json: unknown key {key!r}"
 msgstr "sound.json: chiave sconosciuta {key!r}"
 
-#: pysg/game_check.py:324
+#: pysg/game_check.py:331
 msgid "sound.json without tracks.txt"
 msgstr "sound.json senza tracks.txt"
 
-#: pysg/game_check.py:327
+#: pysg/game_check.py:334
 msgid "audio enabled but no configuration (sound.json + tracks.txt)"
 msgstr "audio attivo ma nessuna configurazione (sound.json + tracks.txt)"
 
-#: pysg/game_check.py:331
+#: pysg/game_check.py:338
 #, python-brace-format
 msgid "folder does not exist: {folder}"
 msgstr "cartella inesistente: {folder}"
@@ -2472,19 +2476,19 @@ msgid "{setname}: no profile in {folder}"
 msgstr "{setname}: nessun profilo in {folder}"
 
 #: pysg/megadrive_sheets.py:351
-#: pysg/neogeo_sheets.py:570
+#: pysg/neogeo_sheets.py:575
 msgid "Sprite analysis: frames"
 msgstr "Analisi sprite: frame"
 
-#: pysg/neogeo_sheets.py:512
+#: pysg/neogeo_sheets.py:517
 msgid "Sprites: frames"
 msgstr "Sprite: frame"
 
-#: pysg/neogeo_sheets.py:557
+#: pysg/neogeo_sheets.py:562
 msgid "Background layers: frames"
 msgstr "Strati di fondale: frame"
 
-#: pysg/neogeo_sheets.py:568
+#: pysg/neogeo_sheets.py:573
 #, python-brace-format
 msgid "{session}: {count} stable background layers"
 msgstr "{session}: {count} strati di fondale stabili"

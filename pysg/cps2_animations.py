@@ -11,11 +11,14 @@ from __future__ import annotations
 import numpy as np
 
 from . import render
+from .animation_fixes import REMOVED, AnimationFixer, changed, regroup
 from .animations import Item
 from .boards import capcom_cps2 as cps2
 from .progress import ProgressReporter
+from .sprite_fixes import game_fixes
 
 TOUCH_GAP = 2              # pixels between two entries of one entity
+LEARN_EVERY = 5            # frames between two read to learn the grouping of the sheets (only with corrections)
 GRID = 64                  # pixels: cells of the grid that limits the touch tests
 WRAP = 0x400               # sprite coordinates are 10 bits
 SHOT_LAG = cps2.SPRITE_LAG_FRAMES
@@ -47,6 +50,8 @@ class Cps2Objects:
     """Objects of a dense CPS-2 session, frame by frame; `layouts[pattern]` renders a pattern."""
 
     shot_lag = SHOT_LAG     # a screenshot of frame index i shows the objects of index i - shot_lag
+    corrections = None      # animation_fixes.AnimationFixer: the corrections made by the user
+    board = None            # cps2_grouping.Cps2Board: the objects of the sheets, only with corrections
 
     def __init__(self, session):
         self.session = session
@@ -60,6 +65,9 @@ class Cps2Objects:
         self.width, self.height = int(screen["width"]), int(screen["height"])
         self.layouts: list[tuple] = []
         self._ids: dict[tuple, int] = {}
+        fixes = game_fixes(str(session.manifest.get("setname")), session.manifest.get("parent"))
+        if fixes:
+            self.corrections = AnimationFixer(fixes, lambda code: not self.empty(code))
 
     def _bank_ram(self, index: int):
         if index >= len(self.bank):
@@ -90,13 +98,20 @@ class Cps2Objects:
     def entries(self, index: int) -> list[tuple[int, bool, bool, tuple]]:
         """The visible entries of frame `index`, in object RAM order (later ones on top): (colour group, flip x,
         flip y, ((code, x, y), ...)) with signed screen coordinates; empty and off-screen tiles left out."""
-        ram = self._bank_ram(index)
-        if ram is None:
+        return [entry for _, entry in self._numbered_entries(index)]
+
+    def _frame_data(self, index: int) -> tuple:
+        """(object RAM, output registers) of a frame. MAME reads the output registers (sprite offsets) when the frame
+        is drawn: one frame after the object RAM."""
+        return (np.asarray(self._bank_ram(index)[index]),
+                np.asarray(self.output[min(index + 1, len(self.output) - 1)]))
+
+    def _numbered_entries(self, index: int) -> list[tuple[int, tuple]]:
+        """The entries with their places in the object RAM."""
+        if self._bank_ram(index) is None:
             return []
-        # MAME reads the output registers (sprite offsets) when the frame is drawn: one frame after the object RAM
-        registers = self.output[min(index + 1, len(self.output) - 1)]
         result = []
-        for sprite in cps2.iter_sprite_objects(np.asarray(ram[index]), np.asarray(registers)):
+        for number, sprite in enumerate(cps2.iter_sprite_objects(*self._frame_data(index))):
             # the non-empty tiles of a block and their places in it repeat from frame to frame: computed once
             key = (sprite.tile_codes, sprite.width)
             shape = self._shapes.get(key)
@@ -114,8 +129,25 @@ class Cps2Objects:
                 if -16 < x < self.width and -16 < y < self.height:
                     tiles.append((code, x, y))
             if tiles:
-                result.append((sprite.color_group, sprite.flip_x, sprite.flip_y, tuple(tiles)))
+                result.append((number, (sprite.color_group, sprite.flip_x, sprite.flip_y, tuple(tiles))))
         return result
+
+    def _sheet_board(self):
+        """The grouping of the sprite sheets, chosen and learned on this session."""
+        from . import cps2_grouping
+        from .boards import capcom_cps1 as cps1
+
+        setname, parent = str(self.session.manifest.get("setname")), self.session.manifest.get("parent")
+        board = cps2_grouping.Cps2Board(self.tiles, np.any(self.tiles != cps2.TRANSPARENT, axis=(1, 2)),
+                                        cps2_grouping.profile_grouping(setname, parent),
+                                        cps1.profile_linked_colors(setname, parent))
+        indexes = self.indexes()
+        if board.grouping == cps2_grouping.GROUPING_AUTO:
+            step = max(1, len(indexes) // cps2_grouping.AUTO_FRAMES)
+            board.choose_grouping(self._frame_data(index) for index in indexes[::step])
+        if board.grouping == cps2_grouping.GROUPING_CONTACT:
+            board.learn_poses((self._frame_data(index) for index in indexes[::LEARN_EVERY]), self.width, self.height)
+        return board
 
     def collect(self, first: int = 0, last: int | None = None, label: str = "") -> list[tuple[int, list[Item]]]:
         return list(self.iter_frames(first, last, label))
@@ -130,7 +162,26 @@ class Cps2Objects:
 
     def frame_groups(self, index: int) -> list[list]:
         """The entities of frame `index`: lists of entries (see `entries`)."""
-        return entities(self.entries(index))
+        if self.corrections is None:
+            return entities(self.entries(index))
+        numbered = self._numbered_entries(index)
+        groups = entities([entry for _, entry in numbered])
+        if not numbered:
+            return groups
+        if self.board is None:
+            self.board = self._sheet_board()
+        data = self._frame_data(index)
+        objects = [group for _, group in self.board.sprite_objects(*data)]
+        units = self.corrections.apply(objects)
+        total = sum(len(group) for group in objects)
+        if not changed(units, total):
+            return groups
+        # the board numbers the blocks with something drawn from the last one
+        places = [number for number, sprite in enumerate(cps2.iter_sprite_objects(*data))
+                  if not all(self.empty(code) for code in sprite.tile_codes)][::-1]
+        owner = {places[block.index]: unit for unit in units for block, _ in unit.group}
+        unit_of = {id(entry): owner.get(number, REMOVED) for number, entry in numbered}
+        return corrected_entities(groups, unit_of)
 
     @staticmethod
     def _layout(entry: tuple, x0: int, y0: int) -> tuple:
@@ -180,6 +231,11 @@ def box(group: list) -> tuple[int, int, int, int]:
     xs = [x for entry in group for _, x, _ in entry[3]]
     ys = [y for entry in group for _, _, y in entry[3]]
     return min(xs), min(ys), max(xs) + 16, max(ys) + 16
+
+
+def corrected_entities(groups: list[list], unit_of: dict) -> list[list]:
+    """`animation_fixes.regroup` on entries."""
+    return regroup(groups, unit_of, lambda entry: box([entry]), lambda entry: {entry[0]})
 
 
 def _touch(a: tuple, b: tuple) -> bool:

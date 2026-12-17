@@ -10,16 +10,93 @@ from __future__ import annotations
 
 import dataclasses
 from collections import Counter
+from typing import NamedTuple
 
 import numpy as np
 
 from . import neogeo_sheets as ns
 from .animations import Item
 from .boards import snk_neogeo as ng
+from .animation_fixes import REMOVED, AnimationFixer, Unit, changed, regroup
+from .neogeo_fixes import layout_tiles
 from .progress import ProgressReporter
+from .sprite_fixes import TILE, game_fixes, normalized
 
 PART_X_GAP = 1             # pixels between two columns of one part (side by side)
 PART_Y_SLACK = 2           # pixels a piece may stick out of the part it joins
+
+
+class _Tile(NamedTuple):
+    """A tile of a column in the terms of `sprite_fixes`: index = (sprite number, slot), flips in bits 5-6."""
+    index: tuple
+    attr: int
+
+
+class _Corrections:
+    """The corrections of the game on the columns of a frame."""
+
+    def __init__(self, fixes: list[dict], graphics):
+        self.fixer = AnimationFixer(fixes, bool)
+        self.masks = ns.ColumnMasks(graphics)
+        self._wanted: dict[tuple, bool] = {}        # layout -> its pose is in a correction
+
+    def _is_wanted(self, layout: tuple) -> bool:
+        found = self._wanted.get(layout)
+        if found is None:
+            found = self._wanted[layout] = normalized(layout_tiles(layout)) in self.fixer.wanted
+        return found
+
+    def units(self, columns: list) -> list[Unit] | None:
+        """`columns`: the object columns as the sheets see them (auto-animation on). None = nothing to correct."""
+        groups = ns.group_objects(columns, self.masks)
+        placed = [ns.placed_object(group, {}) for group in groups]
+        if not any(self._is_wanted(one.layout) for one in placed):
+            return None
+        tiles = []
+        for number, (group, one) in enumerate(zip(groups, placed)):
+            # a shrunk object takes no part in a join (as in the sheets): far from everything
+            left = one.left if one.full else (number + 1) << 20
+            entries = []
+            for column, (x, y, shown, first) in zip(group, ns.layout_parts(group)):
+                entries += [(_Tile((column.number, first + slot), (int(tile[2]) | int(tile[3]) << 1) << 5),
+                             [(tile[0], left + x, one.top + y + TILE * slot)])
+                            for slot, tile in enumerate(shown) if tile is not None]
+            tiles.append(entries)
+        units = self.fixer.apply(tiles)
+        return units if changed(units, sum(len(group) for group in tiles)) else None
+
+    def entities(self, objects: list, sheet_columns: list) -> list[list]:
+        """The entities of the columns `objects`, corrected."""
+        units = self.units(sheet_columns)
+        if units is None:
+            return entities(objects)
+        owner = {entry.index: unit for unit in units for entry, _ in unit.group}
+        known = {column.number: column for column in sheet_columns}
+        pieces, unit_of = [], {}
+        for column in objects:
+            owners: dict[int, tuple] = {}           # the units with tiles in this column, and their slots
+            for slot, tile in enumerate(column.tiles):
+                if tile is None:
+                    continue
+                unit = owner.get((column.number, slot))
+                if unit is None and column.number in known and known[column.number].tiles[slot] is not None:
+                    unit = REMOVED
+                owners.setdefault(id(unit), (unit, []))[1].append(slot)
+            for unit, slots in owners.values():
+                piece = column if len(owners) == 1 else _cut(column, slots)
+                pieces.append(piece)
+                if unit is not None:
+                    unit_of[id(piece)] = unit
+        return regroup(entities(pieces), unit_of, lambda c: (c.x, c.y, c.x + c.width, c.y + c.height),
+                       lambda c: c.palettes)
+
+
+def _cut(column: ns.Column, slots: list[int]) -> ns.Column:
+    """The part of a column with the tiles of `slots`."""
+    first, last = min(slots), max(slots)
+    return dataclasses.replace(
+        column, y=column.y + round(TILE * first * (column.zoom_y + 1) / 256), rows=last - first + 1,
+        tiles=tuple(column.tiles[slot] if slot in slots else None for slot in range(first, last + 1)))
 
 
 class NeoGeoObjects:
@@ -33,6 +110,8 @@ class NeoGeoObjects:
         self.frames = ng.NeoGeoSessionFrames(session)
         self.layouts: list[tuple] = []
         self._ids: dict[tuple, int] = {}
+        fixes = game_fixes(str(session.manifest.get("setname")), session.manifest.get("parent"))
+        self.corrections = _Corrections(fixes, self.graphics) if fixes else None
 
     def indexes(self) -> list[int]:
         vram = self.frames.vram
@@ -66,7 +145,13 @@ class NeoGeoObjects:
             if frame.fixed_layer_source == 0:          # BIOS screens
                 continue
             _, objects = ns.split_scenery(ns.frame_columns(frame, empty, self.graphics.zoomy), stable)
-            yield index, [self._item(group) for group in entities(objects)]
+            if self.corrections is None:
+                groups = entities(objects)
+            else:
+                chosen = {column.number for column in objects}
+                shown = ns.frame_columns(self.frames.frame(index), empty, self.graphics.zoomy)
+                groups = self.corrections.entities(objects, [c for c in shown if c.number in chosen])
+            yield index, [self._item(group) for group in groups]
 
     def _item(self, group: list) -> Item:
         layout = ns.pattern_layout(group)

@@ -300,8 +300,8 @@ def group_objects(columns: list[Column], masks: ColumnMasks | None = None) -> li
     return result
 
 
-def pattern_layout(group: list[Column]) -> tuple:
-    """Position-independent key: per column (x, y at full size, tiles without empty top/bottom slots)."""
+def layout_parts(group: list[Column]) -> list[tuple]:
+    """Per column (x, y at full size from the top left tile, tiles without empty top/bottom slots, first slot)."""
     head = group[0]
     scale_x = 16 / (head.zoom_x + 1)
     scale_y = 256 / (head.zoom_y + 1)
@@ -313,10 +313,15 @@ def pattern_layout(group: list[Column]) -> tuple:
         first = next(index for index, tile in enumerate(tiles) if tile is not None)
         last = max(index for index, tile in enumerate(tiles) if tile is not None)
         parts.append((round((column.x - min_x) * scale_x), round((column.y - min_y) * scale_y) + 16 * first,
-                      tuple(tiles[first:last + 1])))
+                      tuple(tiles[first:last + 1]), first))
     left = min(part[0] for part in parts)
     top = min(part[1] for part in parts)
-    return tuple(sorted((x - left, y - top, tiles) for x, y, tiles in parts))
+    return [(x - left, y - top, tiles, first) for x, y, tiles, first in parts]
+
+
+def pattern_layout(group: list[Column]) -> tuple:
+    """Position-independent key: per column (x, y, tiles), see `layout_parts`."""
+    return tuple(sorted(part[:3] for part in layout_parts(group)))
 
 
 def pattern_palettes(layout: tuple) -> tuple:
