@@ -6,6 +6,7 @@ mock-up of the website and the pixel-art robot. No material from games.
 - profile.png (1080x1080): profile picture; the logo stays inside the circle Facebook and Instagram cut out.
 - post_launch.png (1080x1350): picture of the first post, portrait as Instagram likes it.
 - post_0_3_0.png (1080x1350): picture of the 0.3.0 post (Sega Mega Drive), with a generic pixel-art cartridge.
+- post_0_4_0.png (1080x1350): picture of the 0.4.0 post (Capcom CPS-1, sprite corrections), with the robot corrected.
 - facebook_cover.png (1640x624, twice the 820x312 Facebook shows on a computer): text and pictures stay in the middle
   1110 px, the part phones show, and away from the bottom left corner covered by the profile picture.
 """
@@ -79,7 +80,7 @@ demo_sheet(p, 880, 120, 495)
 text(p, (300, 140, 620, 140), "Arcadeology", "#ffffff", "Segoe UI", 66, QFont.Weight.Bold)
 text(p, (304, 268, 560, 130), "Sprites, backgrounds, animations and music\nfrom arcade games running in MAME",
      "#c9cde0", "Segoe UI", 21)
-text(p, (304, 390, 600, 40), "CPS-2 · NEO GEO · FREE FOR STUDY", "#3ad6c5", "Consolas", 17, QFont.Weight.Bold)
+text(p, (304, 390, 600, 40), "CPS-1 · CPS-2 · NEO GEO · MEGA DRIVE", "#3ad6c5", "Consolas", 17, QFont.Weight.Bold)
 text(p, (304, 432, 600, 44), "arcadeology.dev", "#ffcc33", "Consolas", 22, QFont.Weight.Bold)
 p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 robot(p, 1410, 302, 9)
@@ -168,5 +169,53 @@ text(p, (0, 1190, 1080, 40), "Free for study and preservation · bring your own 
 text(p, (0, 1250, 1080, 50), "arcadeology.dev", "#ffcc33", "Consolas", 24, QFont.Weight.Bold, centre)
 p.end()
 image.save(str(OUT / "post_0_3_0.png"))
-for name in ("profile.png", "facebook_cover.png", "post_launch.png", "post_0_3_0.png"):
+
+# 0.4.0 post: two sprite corrections, before and after, on the robot and its twin
+TWIN_COLORS = {**ROBOT_COLORS, "o": "#3ad6c5", "t": "#ff5a1f"}
+WRONG, RIGHT = "#ff4d5e", "#35c46a"
+
+
+def cell(painter, x, y, w, h, color):
+    """A cell of a sheet with the frame the app draws around it."""
+    painter.fillRect(x, y, w, h, QColor(color))
+    painter.fillRect(x + 4, y + 4, w - 8, h - 8, QColor("#1c2138"))
+
+
+def arrow(painter, x, y):
+    pixels(painter, ["...k...", "...kk..", "kkkkkk.", "kkkkkkk", "kkkkkk.", "...kk..", "...k..."], x, y, 9, {"k": "#ffcc33"})
+
+
+image, p = canvas(1080, 1350)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+QSvgRenderer(str(ASSETS / "logo.svg")).render(p, QRectF(476, 60, 128, 128))
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (0, 200, 1080, 110), "Arcadeology 0.4.0", "#ffffff", "Segoe UI", 56, QFont.Weight.Bold, centre)
+text(p, (0, 310, 1080, 70), "Now with Capcom CPS-1", "#ffcc33", "Segoe UI", 34, QFont.Weight.Bold, centre)
+for top, title in ((405, "Split characters stuck together"), (785, "Add a missing part")):
+    card(p, 91, top, 898, 360)
+    text(p, (91, top + 20, 898, 50), title, "#ffffff", "Segoe UI", 23, QFont.Weight.Bold, centre)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+SIZE = 14       # the robot is 12 x 14 pixels: 168 x 196
+y = 405 + 100
+cell(p, 161, y, 254, 228, WRONG)
+pixels(p, ROBOT, 239, y + 16, SIZE, TWIN_COLORS)
+pixels(p, ROBOT, 169, y + 16, SIZE, ROBOT_COLORS)
+arrow(p, 445, y + 82)
+for x, colors in ((538, ROBOT_COLORS), (734, TWIN_COLORS)):
+    cell(p, x, y, 184, 228, RIGHT)
+    pixels(p, ROBOT, x + 8, y + 16, SIZE, colors)
+y = 785 + 100
+cell(p, 284, y, 184, 228, WRONG)
+pixels(p, ROBOT[:6], 292, y + 16, SIZE, ROBOT_COLORS)
+arrow(p, 508, y + 82)
+cell(p, 611, y, 184, 228, RIGHT)
+pixels(p, ROBOT, 619, y + 16, SIZE, ROBOT_COLORS)
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (0, 1172, 1080, 40), "CPS-1 · CPS-2 · NEO GEO · MEGA DRIVE", "#3ad6c5", "Consolas", 19, QFont.Weight.Bold, centre)
+text(p, (0, 1214, 1080, 40), "Free for personal study · bring your own MAME and games", "#c9cde0",
+     "Segoe UI", 16, flags=centre)
+text(p, (0, 1264, 1080, 50), "arcadeology.dev", "#ffcc33", "Consolas", 24, QFont.Weight.Bold, centre)
+p.end()
+image.save(str(OUT / "post_0_4_0.png"))
+for name in ("profile.png", "facebook_cover.png", "post_launch.png", "post_0_3_0.png", "post_0_4_0.png"):
     print("written", OUT / name)
