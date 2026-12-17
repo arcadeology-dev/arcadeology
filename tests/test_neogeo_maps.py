@@ -8,7 +8,7 @@ import numpy as np
 from pysg import maps
 from pysg.__main__ import play_spans
 from pysg.boards import snk_neogeo as ng
-from pysg.neogeo_maps import Columns, NeoGeoLayers, find_ranges
+from pysg.neogeo_maps import Columns, NeoGeoLayers, find_ranges, slot_lines
 
 FIRST, RING = 33, 32            # the sprites the background goes round in
 SPEED = 3                       # pixels per frame
@@ -73,7 +73,9 @@ class NeoGeoMapsTest(unittest.TestCase):
         put_column(vram, 7, 350, 20, [1, 2])
         put_column(vram, 8, -8, -96, [1] * 32)
         columns = Columns(vram)
-        self.assertEqual(list(zip(columns.numbers, columns.xs, columns.ys, columns.rows)), [(5, 100, 20, 2), (8, -8, -96, 32)])
+        self.assertEqual(list(zip(columns.numbers, columns.xs, columns.ys, columns.rows)), [(5, 100, 20, 2), (8, -8, 416, 32)])
+        lines = slot_lines(columns.ys)[1]
+        self.assertEqual((lines[0], lines[5], lines[6]), (416, 496, 0))         # comes back from the top
 
     def test_the_bios_tells_the_game_from_the_demo(self):
         mode = np.array([0, 1, 2, 2, 2, 1, 2, 2], np.uint8)

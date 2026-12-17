@@ -322,7 +322,9 @@ def build_zones(pieces: list[MapPiece], interval: int = 1) -> tuple[list[Zone], 
     for zone in zones:
         zone.seen = [piece for piece in drawn
                      if piece.layer != zone.main.layer and _together(piece, zone.main)]
-    moving = [zone for zone in zones if max(piece.travel for piece in zone.pieces) >= MIN_TRAVEL
+    # a logo that slides in front of a still picture does not make a map
+    moving = [zone for zone in zones
+              if max(piece.travel for piece in zone.pieces if piece.depth <= zone.main.depth) >= MIN_TRAVEL
               or max(Counter(number for number, _ in zone.main.places).values()) * interval >= LONG_STAY]
     kept = {id(piece) for zone in moving for piece in zone.pieces}
     for zone in moving:

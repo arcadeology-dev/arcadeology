@@ -21,6 +21,8 @@ RING = (20, 64)             # columns of a range
 FIXED_RUN = 18              # columns of a row as wide as the screen: shorter ones are objects
 MIN_COLUMNS = 4             # columns on screen that tell how a background moved
 WIDE = 12                   # columns on screen at least once, or it is a vehicle or a door with sprites of a background
+LINES = 512                 # height of the sprite space
+BRIEF = 10                  # samples: what a layer shows for less is a vehicle, a blast or a change of scene
 FAR = 1 << 20               # pixels between the places of two stretches that have nothing in common
 
 
@@ -29,8 +31,14 @@ class Strip:
     """The columns of a layer in a frame, on the same 16-pixel grid."""
     numbers: np.ndarray
     xs: np.ndarray          # on screen, signed
-    ys: np.ndarray
+    ys: np.ndarray          # line of the first tile, 0-511
     rows: np.ndarray
+
+
+def slot_lines(ys: np.ndarray) -> np.ndarray:
+    """(columns, MAX_SLOTS) screen line of each tile: the sprite space is 512 lines high and a column that goes past its
+    end comes back from the top."""
+    return (np.asarray(ys)[:, None] + np.arange(MAX_SLOTS) * TILE + TILE - 1) % LINES - TILE + 1
 
 
 class Columns:
@@ -43,13 +51,9 @@ class Columns:
         self.rows = np.minimum([entry.rows for entry in entries], MAX_SLOTS).astype(int)
         xs, ys = np.array([entry.x for entry in entries], int), np.array([entry.y for entry in entries], int)
         self.xs = np.where(xs > 0x1F0, xs - 0x200, xs)
-        ys = (ys - ng.FIRST_LINE) & 0x1FF
-        self.ys = np.where(ys >= 0x180, ys - 0x200, ys)
-        # a tall column may also start above the screen further than that
-        wraps = self.ys + self.rows * TILE - 0x200 > 0
-        self.ys = np.where(wraps & (self.ys >= ng.SCREEN_HEIGHT), self.ys - 0x200, self.ys)
-        seen = ((self.xs < ng.SCREEN_WIDTH) & (self.xs > -TILE) & (self.ys < ng.SCREEN_HEIGHT)
-                & (self.ys + self.rows * TILE > 0))
+        self.ys = (ys - ng.FIRST_LINE) & 0x1FF
+        shown = (slot_lines(self.ys) < ng.SCREEN_HEIGHT) & (np.arange(MAX_SLOTS) < self.rows[:, None])
+        seen = (self.xs < ng.SCREEN_WIDTH) & (self.xs > -TILE) & shown.any(axis=1)
         self.numbers, self.rows, self.xs, self.ys = (one[seen] for one in (self.numbers, self.rows, self.xs, self.ys))
 
     def runs(self) -> list[tuple[int, int, int, int, int]]:
@@ -158,7 +162,7 @@ class NeoGeoLayers:
 
     def _follow(self) -> dict:
         """{(frame, layer): (x, y) of the screen on the map}, and the palettes of each stretch."""
-        places, before, stretch, used, widest = {}, {}, {}, {}, Counter()
+        places, before, stretch, used, widest, lasting = {}, {}, {}, {}, Counter(), Counter()
         for frame in self._frames:
             columns, vram = self._columns(frame), self._vram(frame)
             strips = []
@@ -173,8 +177,8 @@ class NeoGeoLayers:
                 taken |= set(strip.numbers.tolist())
                 tiles = self._tiles(vram, strip)
                 self._strips[frame, layer] = strip
-                now = {int(n): (int(x), int(y), row.tobytes())
-                       for n, x, y, row in zip(strip.numbers, strip.xs, strip.ys, tiles)}
+                shown = np.where(slot_lines(strip.ys) < self.height, tiles, -1)     # the others may be old
+                now = {int(n): (int(x), int(y), row) for n, x, y, row in zip(strip.numbers, strip.xs, strip.ys, shown)}
                 step = self._step(before[layer], now) if layer in before and before[layer][0] == frame[0] else None
                 if step is None:
                     stretch[layer] = stretch.get(layer, 0) + 1
@@ -186,11 +190,12 @@ class NeoGeoLayers:
                 places[frame, layer] = place
                 key = layer, frame[0], stretch[layer]
                 self._keys[frame, layer] = key
+                lasting[key] += 1
                 widest[key] = max(widest[key], len(strip.numbers))
                 used.setdefault(key, set()).update(np.unique(tiles[tiles >= 0] >> 24).tolist())
         self._used = {key: np.repeat(np.isin(np.arange(256), list(palettes)), 16) for key, palettes in used.items()}
         for place, key in self._keys.items():
-            if widest[key] < WIDE:
+            if widest[key] < WIDE or lasting[key] < BRIEF:
                 del self._strips[place]
         return places
 
@@ -198,18 +203,24 @@ class NeoGeoLayers:
     def _step(before: tuple, now: dict) -> tuple[int, int] | None:
         """How far the columns moved on screen since the sample before; None if they show another place."""
         _, _, old = before
-        votes: Counter = Counter()
+        votes, partly = Counter(), Counter()
         for number, (x, y, tiles) in now.items():
             one = old.get(number)
-            if one is not None and one[2] == tiles:
-                votes[x - one[0], y - one[1]] += 1
+            if one is not None:
+                both = (one[2] >= 0) & (tiles >= 0)
+                same = int((one[2] == tiles)[both].sum())
+                if same and 2 * same >= both.sum():         # a column that climbs changes tile by tile
+                    whole = np.array_equal(one[2], tiles)
+                    (votes if whole else partly)[x - one[0], (y - one[1] + LINES // 2) % LINES - LINES // 2] += same
+        votes = votes or partly
         if not votes:                               # games that keep the sprites still and move the tiles along
             where: dict = {}
             for x, y, tiles in old.values():
-                where.setdefault(tiles, []).append((x, y))
+                if (tiles >= 0).any():
+                    where.setdefault(tiles.tobytes(), []).append((x, y))
             for x, y, tiles in now.values():
-                for x0, y0 in where.get(tiles, ()):
-                    votes[x - x0, y - y0] += 1
+                for x0, y0 in where.get(tiles.tobytes(), ()):
+                    votes[x - x0, (y - y0 + LINES // 2) % LINES - LINES // 2] += 1
         if not votes:
             return None
         return max(votes, key=lambda step: (votes[step], -abs(step[0]) - abs(step[1])))
@@ -236,12 +247,13 @@ class NeoGeoLayers:
             # the rest of the screen is empty, as on a scroll plane
             cells = {(column, row): None for column in range(x // TILE, -(-(x + self.width) // TILE))
                      for row in range(y // TILE, -(-(y + self.height) // TILE))}
-            for left, top, rows, tiles in zip(strip.xs.tolist(), strip.ys.tolist(), strip.rows.tolist(),
-                                              self._tiles(vram, strip).tolist()):
-                column, row = (x + left) // TILE, (y + top) // TILE
-                for slot in range(max(0, -top // TILE), min(rows, -(-(self.height - top) // TILE))):
-                    tile = tiles[slot]
-                    place = column, row + slot
+            for left, rows, lines, tiles in zip(strip.xs.tolist(), strip.rows.tolist(), slot_lines(strip.ys).tolist(),
+                                                self._tiles(vram, strip).tolist()):
+                column = (x + left) // TILE
+                for line, tile in zip(lines[:rows], tiles):
+                    if line >= self.height:
+                        continue
+                    place = column, (y + line) // TILE
                     if tile >= 0 or place not in cells:
                         cells[place] = tile if tile >= 0 else None
             if cells:
@@ -285,10 +297,10 @@ class NeoGeoLayers:
                 continue
             key = self._palette(frame, layer)
             colours = self._colours[layers[layer].get(key, key)]
-            for left, top, tiles in zip(strip.xs.tolist(), strip.ys.tolist(), self._tiles(vram, strip).tolist()):
-                for slot, tile in enumerate(tiles):
-                    y = top + slot * TILE
-                    if tile >= 0 and -TILE < y < self.height:
+            for left, lines, tiles in zip(strip.xs.tolist(), slot_lines(strip.ys).tolist(),
+                                          self._tiles(vram, strip).tolist()):
+                for y, tile in zip(lines, tiles):
+                    if tile >= 0 and y < self.height:
                         part = out[edge + y:edge + y + TILE, edge + left:edge + left + TILE]
                         pixels = self._pixels(tile, colours)
                         np.copyto(part, pixels, where=pixels != 0)
