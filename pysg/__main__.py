@@ -1694,7 +1694,7 @@ def read_level_names(items) -> None:
 
 def cmd_maps(args) -> None:
     """Maps of the levels in <root>\\<set>\\maps: one picture per zone and layer, and one of all the layers."""
-    from . import cps_maps, cps2_tilemaps, map_overview, maps
+    from . import cps_maps, cps2_tilemaps, map_overview, maps, orientation
     from .boards import capcom_cps1, capcom_cps2 as board
     from .progress import ProgressReporter
 
@@ -1717,6 +1717,9 @@ def cmd_maps(args) -> None:
         scroll1=gfx.decode(rom, board.SCROLL1_LAYOUT), scroll1_right=gfx.decode(rom, board.SCROLL1_RIGHT_LAYOUT),
         scroll2=gfx.decode(rom, board.SPRITE_LAYOUT), scroll3=gfx.decode(rom, board.SCROLL3_LAYOUT))
     source = cps_maps.CpsLayers(sessions, graphics, board)
+    rotation = orientation.session_rotation(session.manifest, Path(args.mame))
+    if rotation is None:
+        print(tr("The orientation of the monitor is not known (mame.exe not found): the maps are not turned"))
     level_maps = [session_levels(current, args.level_read) for current in sessions]
     play_starts = [play_start_index(current) for current in sessions]
     LEVEL_NAMES.setdefault(ATTRACT_LEVEL_NUMBER, "attract")
@@ -1761,11 +1764,12 @@ def cmd_maps(args) -> None:
             parts[role] += 1
             suffix = str(parts[role]) if parts[role] > 1 else ""
             file = where / f"{name}_{role}{suffix}.png"
-            render.save_png(picture, file)
+            upright = orientation.turn(picture, rotation or 0)
+            render.save_png(upright, file)
             exact = maps.match(piece, picture, source.screen)
             record["layers"].append({
                 "file": file.relative_to(folder).as_posix(), "layer": piece.layer, "role": role, "main": piece is zone.main,
-                "width": picture.shape[1], "height": picture.shape[0], "screens": len(piece.places),
+                "width": upright.shape[1], "height": upright.shape[0], "screens": len(piece.places),
                 "tiles_match_percent": round(100 * piece.steadiness, 2),
                 "pixels_match_percent": None if exact is None else round(100 * exact, 2)})
         if zone.seen:
@@ -1775,6 +1779,7 @@ def cmd_maps(args) -> None:
                 zone, source.width, source.height,
                 lambda piece: pictures[id(piece)] if id(piece) in pictures else source.draw(piece))
             picture, shortened = composed or (maps.mosaic(zone, source.width, source.height, source.screen), 0)
+            picture = orientation.turn(picture, rotation or 0)
             render.save_png(picture, file)
             record["overview"] = {"file": file.relative_to(folder).as_posix(), "parallax": parallax,
                                   "width": picture.shape[1], "height": picture.shape[0],
@@ -1783,7 +1788,7 @@ def cmd_maps(args) -> None:
         progress.advance()
     report = {"setname": session.manifest.get("setname"), "sessions": [current.path.name for current in sessions],
               "sessions_without_start": [current.path.name for current, start in zip(sessions, play_starts) if start is None],
-              "screens": len(frames), "fixed_screens_left_out": fixed,
+              "screens": len(frames), "fixed_screens_left_out": fixed, "rotation": rotation,
               "zones": records}
     (folder / "maps_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(tr("Maps: {zones} zones, {files} files in {folder}").format(
@@ -3233,6 +3238,8 @@ def main(argv: list[str] | None = None) -> None:
     mps.add_argument("--output-root", help="output folder (maps in <root>\\<set>\\maps)")
     mps.add_argument("--level-read", help="per-frame CPU read with the level number - 1 (plugin 'reads')")
     mps.add_argument("--level-name", action="append", help="folder name of a level, e.g. 8=tutorial")
+    mps.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"),
+                     help="MAME folder: tells if the monitor of the game is turned, for captures that do not")
     mps.set_defaults(func=cmd_maps)
     ngs = sub.add_parser("neogeo", help="Neo Geo: sheets of observed objects and scenery columns")
     ngs.add_argument("sessions", nargs="+")

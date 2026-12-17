@@ -658,6 +658,9 @@ local function stop()
     local ok, hz = pcall(function() return st.screen.refresh end)
     if ok and type(hz) == "number" and hz > 0 then refresh = refresh .. ',"refresh":' .. (string.format('%.6f', hz):gsub(',', '.')) end  -- '.' whatever the locale
   end
+  -- how the monitor is mounted ("rot270"): the pictures in video memory may lie on their side
+  local ok_turn, turn = pcall(function() return m.system.orientation end)
+  if ok_turn and type(turn) == "string" then refresh = refresh .. ',"orientation":' .. json_str(turn) end
   -- a cartridge (capture.ps1 -Machine): the session belongs to the cartridge, not to the system that runs it
   local setname = os.getenv("SG_SETNAME")
   local machine = ""

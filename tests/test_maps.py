@@ -9,7 +9,7 @@ import environment  # noqa: F401  (Italian interface and the profiles of tests/f
 import numpy as np
 from PIL import Image
 
-from pysg import map_overview, maps
+from pysg import map_overview, maps, orientation
 from pysg.__main__ import play_start_index
 from pysg.maps import LayerSample
 
@@ -148,6 +148,23 @@ class OverviewTest(unittest.TestCase):
         picture[50:350, 40:280] = 1
         picture[390:, :20] = 2
         self.assertEqual(map_overview.trim(picture).shape, (300, 240))
+
+
+class OrientationTest(unittest.TestCase):
+    def test_the_manifest_or_mame_tell_how_the_monitor_is_mounted(self):
+        nowhere = Path("no_mame_here")
+        self.assertEqual(orientation.session_rotation({"screen": {"orientation": "rot270"}}, nowhere), 270)
+        self.assertIsNone(orientation.session_rotation({"setname": "19xx", "screen": {}}, nowhere))
+        text = ('<machine name="19xxj"><display rotate="90"/></machine>'
+                '<machine name="19xx"><display tag="screen" rotate="270" width="384"/></machine>')
+        self.assertEqual(orientation.rotation_from_listxml(text, "19xx"), 270)
+        self.assertIsNone(orientation.rotation_from_listxml(text, "gng"))
+
+    def test_rot270_brings_the_right_side_to_the_top(self):
+        picture = np.array([[1, 2, 3], [4, 5, 6]])
+        self.assertEqual(orientation.turn(picture, 270).tolist(), [[3, 6], [2, 5], [1, 4]])
+        self.assertEqual(orientation.turn(picture, 90).tolist(), [[4, 1], [5, 2], [6, 3]])
+        self.assertEqual(orientation.turn(picture, 0).tolist(), picture.tolist())
 
 
 class MapPanelTest(unittest.TestCase):

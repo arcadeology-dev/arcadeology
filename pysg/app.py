@@ -449,10 +449,10 @@ def maps_available(profile: dict | None) -> bool:
     return bool(profile) and profile.get("graphics") in ("cps1", "cps2")
 
 
-def maps_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
+def maps_args(profile: dict, sessions: list[Path], output_root: Path, mame: Path) -> list[str]:
     """pysg arguments for the maps, published under <output_root>\\<set>\\maps; levels as for the sheets."""
     options = profile.get("graphics_options") or {}
-    arguments = ["maps", *[str(path) for path in sessions], "--output-root", str(output_root)]
+    arguments = ["maps", *[str(path) for path in sessions], "--output-root", str(output_root), "--mame", str(mame)]
     if options.get("level_read"):
         arguments += ["--level-read", str(options["level_read"])]
     for number, name in (options.get("level_names") or {}).items():
@@ -3163,8 +3163,9 @@ class MainWindow(QMainWindow):
 
         def operation(log: Callable[[str], None], progress: ProgressCallback,
                       process_tree_changed: ProcessTreeCallback) -> None:
-            self._run_pysg(maps_args(profile, whole, root), log, progress, process_tree_changed)
+            self._run_pysg(maps_args(profile, whole, root, mame), log, progress, process_tree_changed)
 
+        mame = Path(self.mame_path.text().strip())
         label = tr("Maps of {setname}").format(setname=game)
         if self._confirm_power(label):
             self._start_job(label, operation, result_view="maps")
