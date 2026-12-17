@@ -18,6 +18,8 @@ after it.
   In the overview a thing in a slower background is drawn as whole as possible, stretches that repeat are shortened
   and empty borders removed; the pictures of the single layers keep the exact geometry. Games with a turned monitor (19XX)
   have upright maps, as on the cabinet.
+  The layers of an overview can be switched on and off in the Maps tab. Places seen in several levels (briefings,
+  results) go to a folder `interludes`, the demo that follows the end of a game goes to `attract`.
 - **Sprite corrections in the animations** of CPS-2, Neo Geo and Mega Drive games too: divided characters stay
   apart, missing parts are attached, removed pieces disappear. A discarded sprite is left out of the animations only
   when it is on its own, not when it is a piece of a character. Extract the animations again to see a new correction.

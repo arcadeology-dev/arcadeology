@@ -12,306 +12,306 @@ msgstr ""
 msgid "common gain {gain}; output in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:1691
-#: pysg/__main__.py:2516
-#: pysg/__main__.py:2702
+#: pysg/__main__.py:1745
+#: pysg/__main__.py:2581
+#: pysg/__main__.py:2767
 #, python-brace-format
 msgid "invalid --level-name: {value!r} (expected N=name, e.g. 8=tutorial)"
 msgstr ""
 
-#: pysg/__main__.py:1705
+#: pysg/__main__.py:1759
 msgid "maps are available for CPS-1 and CPS-2 games only"
 msgstr ""
 
-#: pysg/__main__.py:1711
-#: pysg/__main__.py:1815
+#: pysg/__main__.py:1765
+#: pysg/__main__.py:1880
 #, python-brace-format
 msgid "{set}: CPS-1 bootleg or hack that MAME draws with special corrections; not supported yet"
 msgstr ""
 
-#: pysg/__main__.py:1714
+#: pysg/__main__.py:1768
 msgid "these sessions have no samples of the backgrounds: capture them again"
 msgstr ""
 
-#: pysg/__main__.py:1722
+#: pysg/__main__.py:1776
 msgid "The orientation of the monitor is not known (mame.exe not found): the maps are not turned"
 msgstr ""
 
-#: pysg/__main__.py:1727
+#: pysg/__main__.py:1781
 msgid "Backgrounds: screens"
 msgstr ""
 
-#: pysg/__main__.py:1736
+#: pysg/__main__.py:1790
 msgid "Maps: zones"
 msgstr ""
 
-#: pysg/__main__.py:1794
+#: pysg/__main__.py:1859
 #, python-brace-format
 msgid "Maps: {zones} zones, {files} files in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:1803
+#: pysg/__main__.py:1868
 msgid "--sample-every must be greater than zero"
 msgstr ""
 
-#: pysg/__main__.py:1843
+#: pysg/__main__.py:1908
 msgid "--min-palette-frames cannot be negative"
 msgstr ""
 
-#: pysg/__main__.py:1898
+#: pysg/__main__.py:1963
 #, python-brace-format
 msgid "{session}: the session contains no object RAM frames"
 msgstr ""
 
-#: pysg/__main__.py:1911
+#: pysg/__main__.py:1976
 #, python-brace-format
 msgid "Analysis {session}: frames"
 msgstr ""
 
-#: pysg/__main__.py:2421
+#: pysg/__main__.py:2486
 #, python-brace-format
 msgid "{family}: {tiles} tiles and {patterns} object patterns rebuilt; {sheets} sheets generated"
 msgstr ""
 
-#: pysg/__main__.py:2424
-#: pysg/__main__.py:2624
-#: pysg/__main__.py:2788
+#: pysg/__main__.py:2489
+#: pysg/__main__.py:2689
+#: pysg/__main__.py:2853
 #, python-brace-format
 msgid "sprite corrections: {used} of {total} found in these sessions"
 msgstr ""
 
-#: pysg/__main__.py:2426
+#: pysg/__main__.py:2491
 #, python-brace-format
 msgid "output in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2428
+#: pysg/__main__.py:2493
 #, python-brace-format
 msgid "grouped and variant sheets copied to {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2506
+#: pysg/__main__.py:2571
 #: pysg/animation_studio.py:112
 #, python-brace-format
 msgid "{session}: Neo Geo data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2511
-#: pysg/__main__.py:2697
+#: pysg/__main__.py:2576
+#: pysg/__main__.py:2762
 #, python-brace-format
 msgid "Sessions of different games: {names}"
 msgstr ""
 
-#: pysg/__main__.py:2521
-#: pysg/__main__.py:2706
+#: pysg/__main__.py:2586
+#: pysg/__main__.py:2771
 #, python-brace-format
 msgid "No session contains the read {read!r}"
 msgstr ""
 
-#: pysg/__main__.py:2545
+#: pysg/__main__.py:2610
 #, python-brace-format
 msgid "Neo Geo: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2563
-#: pysg/__main__.py:2734
+#: pysg/__main__.py:2628
+#: pysg/__main__.py:2799
 msgid "Sheets: levels"
 msgstr ""
 
-#: pysg/__main__.py:2601
+#: pysg/__main__.py:2666
 #, python-brace-format
 msgid "{session}: Neo Geo scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2620
+#: pysg/__main__.py:2685
 #, python-brace-format
 msgid "Neo Geo: {objects} objects, {scenery} background columns, ROM tiles seen {observed}/{nonempty}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2640
+#: pysg/__main__.py:2705
 #, python-brace-format
 msgid "Compressing {name}: files"
 msgstr ""
 
-#: pysg/__main__.py:2647
+#: pysg/__main__.py:2712
 #, python-brace-format
 msgid "{name}: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2650
+#: pysg/__main__.py:2715
 #, python-brace-format
 msgid "{name}: already compressed"
 msgstr ""
 
-#: pysg/__main__.py:2652
+#: pysg/__main__.py:2717
 #, python-brace-format
 msgid "Total: {before} -> {after}"
 msgstr ""
 
-#: pysg/__main__.py:2692
+#: pysg/__main__.py:2757
 #: pysg/animation_studio.py:86
 #, python-brace-format
 msgid "{session}: Mega Drive data missing {items}; capture with the updated plugin"
 msgstr ""
 
-#: pysg/__main__.py:2723
+#: pysg/__main__.py:2788
 #, python-brace-format
 msgid "Mega Drive: {count} values of running numbers left out (one is kept)"
 msgstr ""
 
-#: pysg/__main__.py:2725
+#: pysg/__main__.py:2790
 #, python-brace-format
 msgid "Mega Drive: {count} partial objects absorbed by bigger objects"
 msgstr ""
 
-#: pysg/__main__.py:2760
+#: pysg/__main__.py:2825
 #, python-brace-format
 msgid "{session}: Mega Drive scene {percent}% over {shots} screenshots"
 msgstr ""
 
-#: pysg/__main__.py:2785
+#: pysg/__main__.py:2850
 #, python-brace-format
 msgid "Mega Drive: {objects} objects, background tiles {tiles}; {files} sheets in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2799
+#: pysg/__main__.py:2864
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without VRAM)"
 msgstr ""
 
-#: pysg/__main__.py:2814
+#: pysg/__main__.py:2879
 #, python-brace-format
 msgid "{session}: {share} identical pixels on {shots} screenshots ({exact} exact, {missing} without the captured state)"
 msgstr ""
 
-#: pysg/__main__.py:2834
+#: pysg/__main__.py:2899
 #, python-brace-format
 msgid "{session}: {cycles} cycles, {actions} actions, {parts} part cycles, {shots} one-shot animations in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2838
+#: pysg/__main__.py:2903
 #, python-brace-format
 msgid "Duration: {seconds:.0f} s"
 msgstr ""
 
-#: pysg/__main__.py:2848
+#: pysg/__main__.py:2913
 #, python-brace-format
 msgid "{poses} poses in {runs} steps: {path}"
 msgstr ""
 
-#: pysg/__main__.py:2874
+#: pysg/__main__.py:2939
 #: pysg/app.py:2598
 #, python-brace-format
 msgid "mame.exe not found in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:2880
+#: pysg/__main__.py:2945
 #, python-brace-format
 msgid "Unknown family: {family}"
 msgstr ""
 
-#: pysg/__main__.py:2890
+#: pysg/__main__.py:2955
 msgid "Hardware family without probe data: give --ram, --coin, --start and --fire"
 msgstr ""
 
-#: pysg/__main__.py:2903
+#: pysg/__main__.py:2968
 #, python-brace-format
 msgid "{setname}: plays with the inputs of the profile's automatic tour"
 msgstr ""
 
-#: pysg/__main__.py:2904
+#: pysg/__main__.py:2969
 msgid "MAME probes"
 msgstr ""
 
-#: pysg/__main__.py:2917
+#: pysg/__main__.py:2982
 #, python-brace-format
 msgid "{setname}: {count} candidate bytes for 'game in progress' (report {path})"
 msgstr ""
 
-#: pysg/__main__.py:2920
+#: pysg/__main__.py:2985
 #, python-brace-format
 msgid "{address}: in game {game}, in attract {attract}"
 msgstr ""
 
-#: pysg/__main__.py:2932
-#: pysg/__main__.py:2952
-#: pysg/__main__.py:2972
+#: pysg/__main__.py:2997
+#: pysg/__main__.py:3017
+#: pysg/__main__.py:3037
 #, python-brace-format
 msgid "{setname}: {family} audio configuration not possible: {error}"
 msgstr ""
 
-#: pysg/__main__.py:2935
-#: pysg/__main__.py:2955
-#: pysg/__main__.py:2975
+#: pysg/__main__.py:3000
+#: pysg/__main__.py:3020
+#: pysg/__main__.py:3040
 #, python-brace-format
 msgid "{setname}: hand-written audio configuration already present ({path})"
 msgstr ""
 
-#: pysg/__main__.py:2939
+#: pysg/__main__.py:3004
 #, python-brace-format
 msgid "{setname}: QSound audio configured (commands at {address}, stop {stop}); {tracks} tracks from {source}"
 msgstr ""
 
-#: pysg/__main__.py:2958
+#: pysg/__main__.py:3023
 #, python-brace-format
 msgid "{setname}: Neo Geo audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2978
+#: pysg/__main__.py:3043
 #, python-brace-format
 msgid "{setname}: CPS-1 QSound audio configured (stop {stop}); {tracks} tracks from the M1 list"
 msgstr ""
 
-#: pysg/__main__.py:2981
+#: pysg/__main__.py:3046
 #, python-brace-format
 msgid "{setname}: CPS-1 audio configured (command {address}, stop {stop}); {tracks} tracks from the M1 list + {scanned} codes to scan as effects"
 msgstr ""
 
-#: pysg/__main__.py:2994
+#: pysg/__main__.py:3059
 #, python-brace-format
 msgid "{game}: no folder in local/ or games/"
 msgstr ""
 
-#: pysg/__main__.py:3002
+#: pysg/__main__.py:3067
 #, python-brace-format
 msgid "{folder}: {errors} errors, {warnings} warnings"
 msgstr ""
 
-#: pysg/__main__.py:3004
+#: pysg/__main__.py:3069
 #, python-brace-format
 msgid "{folder}: valid and shareable profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:3005
+#: pysg/__main__.py:3070
 #, python-brace-format
 msgid "{folder}: valid profile ({warnings} warnings)"
 msgstr ""
 
-#: pysg/__main__.py:3015
+#: pysg/__main__.py:3080
 #, python-brace-format
 msgid "{setname}: shareable copy in {folder}"
 msgstr ""
 
-#: pysg/__main__.py:3016
+#: pysg/__main__.py:3081
 #, python-brace-format
 msgid "included: {files}"
 msgstr ""
 
-#: pysg/__main__.py:3018
+#: pysg/__main__.py:3083
 #, python-brace-format
 msgid "left out: {files}"
 msgstr ""
 
-#: pysg/__main__.py:3023
+#: pysg/__main__.py:3088
 #, python-brace-format
 msgid "{setname}: the copy does not pass the check ({errors} errors)"
 msgstr ""
 
-#: pysg/__main__.py:3025
+#: pysg/__main__.py:3090
 msgid "check: valid and shareable profile"
 msgstr ""
 
-#: pysg/__main__.py:3033
+#: pysg/__main__.py:3098
 msgid "no scanned effect to group"
 msgstr ""
 
@@ -401,7 +401,7 @@ msgid "Speed"
 msgstr ""
 
 #: pysg/animation_view.py:157
-#: pysg/map_view.py:163
+#: pysg/map_view.py:202
 #: pysg/results_view.py:547
 msgid "Zoom"
 msgstr ""
@@ -420,7 +420,7 @@ msgstr ""
 #: pysg/animation_view.py:259
 #: pysg/app.py:1226
 #: pysg/app.py:1981
-#: pysg/map_view.py:150
+#: pysg/map_view.py:189
 #: pysg/results_view.py:256
 #: pysg/results_view.py:532
 msgid "Select a game."
@@ -583,7 +583,7 @@ msgid "Seen only once in the stretch."
 msgstr ""
 
 #: pysg/animation_view.py:426
-#: pysg/map_view.py:256
+#: pysg/map_view.py:322
 #: pysg/results_view.py:745
 #, python-brace-format
 msgid "Cannot open {name}"
@@ -928,7 +928,7 @@ msgid "Extract audio"
 msgstr ""
 
 #: pysg/app.py:1277
-#: pysg/map_view.py:193
+#: pysg/map_view.py:246
 msgid "Rebuild the maps"
 msgstr ""
 
@@ -2545,70 +2545,83 @@ msgstr ""
 msgid "{setname}: no profile in {folder}"
 msgstr ""
 
-#: pysg/map_view.py:145
+#: pysg/map_view.py:184
 msgid "Fit to the window"
 msgstr ""
 
-#: pysg/map_view.py:171
+#: pysg/map_view.py:210
 #: pysg/results_view.py:572
 msgid "Open in the Windows viewer"
 msgstr ""
 
-#: pysg/map_view.py:193
+#: pysg/map_view.py:246
 #, python-brace-format
 msgid "No map for this game (use \"{button}\")."
 msgstr ""
 
-#: pysg/map_view.py:194
+#: pysg/map_view.py:247
 msgid "For now the maps are available for CPS-1 and CPS-2 games only."
 msgstr ""
 
-#: pysg/map_view.py:197
+#: pysg/map_view.py:250
 #, python-brace-format
 msgid "{n} zone in {folder}"
 msgid_plural "{n} zones in {folder}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: pysg/map_view.py:199
+#: pysg/map_view.py:252
 msgid "some sessions were captured by an older version: their intro and demo are not separated from the levels"
 msgstr ""
 
-#: pysg/map_view.py:227
-#, python-brace-format
-msgid "Zone {n} · {width}x{height}"
-msgstr ""
-
-#: pysg/map_view.py:231
-msgid "All layers"
-msgstr ""
-
-#: pysg/map_view.py:231
-msgid "All layers (mosaic)"
-msgstr ""
-
-#: pysg/map_view.py:234
-msgid "The layers move at different speeds: a single picture can only be a mosaic of the screens, where a distant background repeats."
-msgstr ""
-
-#: pysg/map_view.py:237
+#: pysg/map_view.py:281
 #, python-brace-format
 msgid "Foreground (scroll {n})"
 msgstr ""
 
-#: pysg/map_view.py:237
+#: pysg/map_view.py:281
 #, python-brace-format
 msgid "Main layer (scroll {n})"
 msgstr ""
 
-#: pysg/map_view.py:238
+#: pysg/map_view.py:282
 #, python-brace-format
 msgid "Background (scroll {n})"
 msgstr ""
 
-#: pysg/map_view.py:241
+#: pysg/map_view.py:290
+#, python-brace-format
+msgid "Zone {n} · {width}x{height}"
+msgstr ""
+
+#: pysg/map_view.py:294
+msgid "All layers"
+msgstr ""
+
+#: pysg/map_view.py:294
+msgid "All layers (mosaic)"
+msgstr ""
+
+#: pysg/map_view.py:300
+msgid "The layers move at different speeds: a single picture can only be a mosaic of the screens, where a distant background repeats."
+msgstr ""
+
+#: pysg/map_view.py:305
 #, python-brace-format
 msgid "{width}x{height} pixels, from {screens} screens; tiles that match them: {percent}%"
+msgstr ""
+
+#: pysg/map_view.py:341
+msgid "Layers"
+msgstr ""
+
+#: pysg/map_view.py:343
+#, python-brace-format
+msgid "Scroll {n}"
+msgstr ""
+
+#: pysg/map_view.py:358
+msgid "The pictures of the layers are missing: rebuild the maps."
 msgstr ""
 
 #: pysg/megadrive_sheets.py:351

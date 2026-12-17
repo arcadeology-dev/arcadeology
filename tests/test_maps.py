@@ -4,13 +4,14 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import environment  # noqa: F401  (Italian interface and the profiles of tests/fixtures)
 import numpy as np
 from PIL import Image
 
 from pysg import map_overview, maps, orientation
-from pysg.__main__ import play_start_index
+from pysg.__main__ import place_of_zone, play_spans, play_start_index
 from pysg.maps import LayerSample
 
 SIZE, PERIOD = 16, 1024
@@ -57,6 +58,12 @@ class MapsTest(unittest.TestCase):
     def test_a_plain_sky_is_not_taken_for_the_same_place(self):
         found = pieces_of(screens(lambda c, r: "sky", range(0, 800, 80))) * 2
         self.assertIsNone(maps.find_place(*found))
+
+    def test_a_corridor_that_repeats_is_joined_when_one_piece_lies_inside_the_other(self):
+        corridor = lambda column, row: ("wall", column % 3, row)
+        one, other = (pieces_of(screens(corridor, range(0, end, 96), session=number))[0]
+                      for number, end in enumerate((1500, 900)))
+        self.assertEqual(len(maps.join_pieces([other, one])), 1)
 
     def test_scores_are_left_out_and_the_front_layer_is_the_main_one(self):
         scores = [LayerSample(sample.frame, 0, 0, {place: "bar" if place[1] == 0 else None for place in sample.cells},
@@ -124,10 +131,18 @@ class OverviewTest(unittest.TestCase):
 
     def test_a_thing_in_the_background_is_drawn_once_and_whole(self):
         zone = self.zone(range(0, 961, 32), range(0, 481, 16))      # the background at half the speed
-        picture, _ = map_overview.overview(zone, 320, 224, self.draw(400))
+        picture, recipe, pieces = map_overview.overview(zone, 320, 224, self.draw(400))
         tower = (picture[20:120] != 0xFF0000FF).any(axis=0)
         self.assertEqual(int(tower.sum()) % 32, 0)                  # never cut...
         self.assertLessEqual(int(tower.sum()), 64)                  # ...nor repeated at every screen (15 of them)
+        # the same picture from the recipe saved for the Maps tab, and the background alone in the same place
+        parts = [self.draw(400)(piece) for piece in pieces]
+        saved = json.loads(json.dumps(recipe))
+        np.testing.assert_array_equal(map_overview.compose(saved, parts), picture)
+        back = map_overview.compose(saved, parts, {number for number, piece in enumerate(pieces) if piece.layer == 3})
+        self.assertEqual(back.shape, picture.shape)
+        self.assertFalse((back == 0xFF808080).any())
+        np.testing.assert_array_equal(back[:120], picture[:120])
 
     def test_a_map_that_scrolls_both_ways_is_not_a_strip(self):
         zone = self.zone(range(0, 481, 32), range(0, 241, 16))
@@ -138,16 +153,17 @@ class OverviewTest(unittest.TestCase):
         rows = np.random.default_rng(2).integers(1, 1 << 32, (900, 50), dtype=np.uint32)
         loop = rows[304:404]
         long = np.concatenate([rows[:304], *[loop] * 12, rows[404:]])
-        picture, removed = map_overview.shorten(long, 224)
-        self.assertEqual(removed, 900)
+        kept = map_overview.shorten(long, 224)
+        self.assertEqual(len(kept), 2)
+        picture = np.concatenate([long[first:last] for first, last in kept])
         np.testing.assert_array_equal(picture, np.concatenate([rows[:304], *[loop] * 3, rows[404:]]))
-        self.assertEqual(map_overview.shorten(rows, 224)[1], 0)
+        self.assertEqual(map_overview.shorten(rows, 224), [[0, len(rows)]])
 
     def test_borders_with_only_a_fragment_are_removed(self):
         picture = np.zeros((400, 300), np.uint32)
         picture[50:350, 40:280] = 1
         picture[390:, :20] = 2
-        self.assertEqual(map_overview.trim(picture).shape, (300, 240))
+        self.assertEqual(map_overview.trim(picture), [50, 350, 40, 280])
 
 
 class OrientationTest(unittest.TestCase):
@@ -165,6 +181,31 @@ class OrientationTest(unittest.TestCase):
         self.assertEqual(orientation.turn(picture, 270).tolist(), [[3, 6], [2, 5], [1, 4]])
         self.assertEqual(orientation.turn(picture, 90).tolist(), [[4, 1], [5, 2], [6, 3]])
         self.assertEqual(orientation.turn(picture, 0).tolist(), picture.tolist())
+
+
+class GamePhaseTest(unittest.TestCase):
+    def spans(self, levels, start=100):
+        session = SimpleNamespace(nframes=len(levels), manifest={})
+        with mock.patch("pysg.__main__.play_start_index", return_value=start):
+            return play_spans(session, np.array(levels))
+
+    def test_the_game_is_over_when_the_level_number_goes_back(self):
+        # the demo's number just after Start, two levels, then the title and the demo again
+        self.assertEqual(self.spans([2] * 150 + [1] * 1000 + [2] * 1000 + [1] * 700 + [3] * 700), [(100, 2150)])
+        self.assertEqual(self.spans([1] * 1000 + [2] * 1000 + [1] * 30 + [3] * 1000), [(100, 3030)])    # a jump
+
+    def test_a_tutorial_before_the_first_level_is_part_of_the_game(self):
+        with mock.patch.dict("pysg.__main__.LEVEL_NAMES", {8: "tutorial"}):
+            self.assertEqual(self.spans([8] * 1000 + [1] * 1000), [(100, 2000)])
+
+    def test_places_go_to_their_level_the_attract_or_the_interludes(self):
+        levels = [np.repeat([1, 2, 3], 100)] * 2
+        spans = [[(50, 250)], None]
+        self.assertEqual(place_of_zone([(0, 120), (0, 130), (0, 60)], spans, levels), 2)
+        self.assertEqual(place_of_zone([(0, 10), (0, 260)], spans, levels), 99)
+        self.assertEqual(place_of_zone([(0, 10), (1, 10)], spans, levels), 99)      # the session that knows decides
+        self.assertEqual(place_of_zone([(1, 10)], spans, levels), 1)
+        self.assertEqual(place_of_zone([(0, 60), (0, 120), (0, 220)], spans, levels), "interludes")
 
 
 class MapPanelTest(unittest.TestCase):
@@ -207,6 +248,56 @@ class MapPanelTest(unittest.TestCase):
             self.assertEqual(bar.maximum(), 0)
             panel.load(root / "missing", available=False)
             self.assertIn("CPS-1", panel.info.text())
+            panel.close()
+
+    def test_the_layers_of_an_overview_can_be_switched_off(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+
+        from pysg.map_view import MapPanel
+
+        qt_app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            # a turned monitor: the files are upright (30 wide, 60 high), the recipe is in video memory coordinates
+            back = Image.new("RGBA", (30, 60), (0, 0, 200, 255))
+            front = Image.new("RGBA", (30, 60), (0, 0, 0, 0))
+            front.paste((200, 0, 0, 255), (0, 40, 30, 60))
+            whole = back.copy()
+            whole.alpha_composite(front)
+            for name, image in (("main", front), ("background", back), ("all", whole)):
+                image.save(root / f"z_{name}.png")
+            layers = [{"file": f"z_{role}.png", "layer": number, "role": role, "main": role == "main", "width": 30,
+                       "height": 60, "screens": 5, "tiles_match_percent": 100.0}
+                      for number, role in ((2, "main"), (3, "background"))]
+            (root / "maps_report.json").write_text(json.dumps({"rotation": 270, "zones": [
+                {"zone": 1, "layers": layers, "overview": {"file": "z_all.png", "parallax": True}}]}))
+            (root / "maps_layers.json").write_text(json.dumps({"z_all.png": {
+                "axis": 0, "size": [60, 30], "stretches": [[0, 60, [[0, 0], [0, 0]]]], "box": [0, 60, 0, 30],
+                "keep": [[0, 60]], "pieces": [{"layer": 3, "main": False, "crop": [0, 30], "file": "z_background.png"},
+                                              {"layer": 2, "main": True, "crop": [0, 30], "file": "z_main.png"}]}}))
+            panel = MapPanel()
+            panel.load(root)
+            self.assertEqual([box.text() for box in panel.layer_boxes.values()],
+                             ["Strato principale (scroll 2)", "Sfondo (scroll 3)"])
+
+            def colours():
+                image = panel.view.image
+                return [image.pixelColor(10, y).name() if image.pixelColor(10, y).alpha() else None for y in (10, 50)]
+
+            self.assertEqual(colours(), ["#0000c8", "#c80000"])
+            panel.layer_boxes[2].setChecked(False)
+            self.assertEqual((panel.view.image.width(), panel.view.image.height()), (30, 60))
+            self.assertEqual(colours(), ["#0000c8", "#0000c8"])
+            panel.layer_boxes[2].setChecked(True)
+            panel.layer_boxes[3].setChecked(False)
+            self.assertEqual(colours(), [None, "#c80000"])
+            panel.layer_boxes[2].setChecked(False)
+            self.assertEqual(colours(), [None, None])
+            panel.layer_boxes[2].setChecked(True)
+            panel.layer_boxes[3].setChecked(True)
+            self.assertEqual(colours(), ["#0000c8", "#c80000"])
+            qt_app.processEvents()
             panel.close()
 
 

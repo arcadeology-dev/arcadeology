@@ -9,6 +9,7 @@ from PySide6.QtCore import QPoint, QRect, Qt, QUrl
 from PySide6.QtGui import QBrush, QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -23,6 +24,9 @@ from PySide6.QtWidgets import (
 from .i18n import N_, ntr, tr
 
 REPORT = "maps_report.json"
+LAYER_ROLE = Qt.ItemDataRole.UserRole + 1       # {scroll layer: name} of an overview
+ASIDE = ("interludes", "attract")    # folders that are not levels: last, and not shown first
+LAYERS = "maps_layers.json"          # how each overview is made, to show only some layers
 
 
 def load_report(maps_dir: Path | None) -> dict | None:
@@ -61,6 +65,11 @@ class MapView(QAbstractScrollArea):
         self._update_bars()
         self.horizontalScrollBar().setValue(0)
         self.verticalScrollBar().setValue(0)
+        self.viewport().update()
+
+    def replace_image(self, image: QImage) -> None:
+        """Another picture of the same place: the view does not move."""
+        self.image = image
         self.viewport().update()
 
     @property
@@ -139,6 +148,36 @@ def read_image(path: Path) -> QImage:
     return QImage(data.data, width, height, width * 4, QImage.Format.Format_RGBA8888).copy()
 
 
+def load_recipes(maps_dir: Path | None) -> dict:
+    """{overview file: recipe of `map_overview.compose`}; empty for maps made by an older version."""
+    try:
+        recipes = json.loads((maps_dir / LAYERS).read_text(encoding="utf-8")) if maps_dir else {}
+    except (OSError, ValueError):
+        return {}
+    return recipes if isinstance(recipes, dict) else {}
+
+
+def compose_layers(maps_dir: Path, recipe: dict, layers: set[int], rotation: int, cache: dict) -> QImage:
+    """The overview with the given scroll layers only. `cache`: {file: picture}, filled with the pictures read."""
+    from PIL import Image
+
+    from . import map_overview, orientation
+
+    Image.MAX_IMAGE_PIXELS = None
+    numbers = {number for number, piece in enumerate(recipe["pieces"]) if piece["layer"] in layers}
+    pictures: list = []
+    for number, piece in enumerate(recipe["pieces"]):
+        if number in numbers and piece["file"] not in cache:
+            with Image.open(maps_dir / piece["file"]) as image:
+                data = np.ascontiguousarray(np.asarray(image.convert("RGBA")))
+            data = data.view("<u4")[..., 0]
+            cache[piece["file"]] = orientation.turn(data, -rotation)
+        pictures.append(cache.get(piece["file"]))
+    picture = np.ascontiguousarray(orientation.turn(map_overview.compose(recipe, pictures, numbers), rotation))
+    height, width = picture.shape
+    return QImage(picture.tobytes(), width, height, width * 4, QImage.Format.Format_RGBA8888).copy()
+
+
 class MapPanel(QWidget):
     """Zones by level; under each zone the overview and one picture per layer."""
 
@@ -172,6 +211,12 @@ class MapPanel(QWidget):
         self.open_button.clicked.connect(self.open_external)
         tools.addWidget(self.open_button)
         viewer_layout.addLayout(tools)
+        self.layer_row = QWidget()
+        self.layer_boxes: dict[int, QCheckBox] = {}
+        self._layer_layout = QHBoxLayout(self.layer_row)
+        self._layer_layout.setContentsMargins(0, 0, 0, 0)
+        self.layer_row.hide()
+        viewer_layout.addWidget(self.layer_row)
         self.view = MapView()
         viewer_layout.addWidget(self.view, 1)
         splitter.addWidget(viewer)
@@ -180,6 +225,11 @@ class MapPanel(QWidget):
         layout.addWidget(splitter, 1)
         self.current_path: Path | None = None
         self.open_button.setEnabled(False)
+        self._maps_dir: Path | None = None
+        self._recipes: dict = {}
+        self._rotation = 0
+        self._whole = QImage()                  # the overview as published
+        self._pictures: dict = {}               # layers of the overview shown, as read
 
     def load(self, maps_dir: Path | None, available: bool = True) -> None:
         """`available`: the game's hardware has maps."""
@@ -188,7 +238,10 @@ class MapPanel(QWidget):
         self.current_path = None
         self.size_label.setText("")
         self.open_button.setEnabled(False)
+        self._set_layer_boxes(None)
         report = load_report(maps_dir)
+        self._maps_dir, self._recipes = maps_dir, load_recipes(maps_dir)
+        self._rotation = int((report or {}).get("rotation") or 0)
         if report is None:
             self.info.setText(tr("No map for this game (use \"{button}\").").format(button=tr("Rebuild the maps"))
                               if available else tr("For now the maps are available for CPS-1 and CPS-2 games only."))
@@ -200,6 +253,10 @@ class MapPanel(QWidget):
                                "separated from the levels")
         self.info.setText(text)
         first, folders = None, {}
+
+        def aside() -> list:
+            return [folders[name] for name in ASIDE if name in folders]
+
         for zone in zones:
             parent = self.zones.invisibleRootItem()
             folder = zone.get("folder")
@@ -208,16 +265,22 @@ class MapPanel(QWidget):
                     folders[folder] = QTreeWidgetItem([folder])
                 parent = folders[folder]
             item = self._zone_item(parent, maps_dir, zone)
-            if first is None or (first.parent() is folders.get("attract") and folder != "attract" and first.parent()):
+            if first is None or (first.parent() in aside() and folder not in ASIDE):
                 first = item
-        # the intro and the demo after the levels
-        names = sorted(folders, key=lambda name: name == "attract")
+        # what is not a level comes last
+        names = sorted(folders, key=lambda name: ({"interludes": 1, "attract": 2}.get(name, 0), name))
         self.zones.addTopLevelItems([folders[name] for name in names])
         for name in names:
             folders[name].setExpanded(True)
         if first is not None:
             first.setExpanded(True)
             self.zones.setCurrentItem(first)
+
+    @staticmethod
+    def _layer_name(layer: dict) -> str:
+        name = {"main": tr("Main layer (scroll {n})"), "foreground": tr("Foreground (scroll {n})")}.get(
+            layer["role"], tr("Background (scroll {n})"))
+        return name.format(n=layer["layer"])
 
     @staticmethod
     def _zone_item(parent: QTreeWidgetItem, maps_dir: Path, zone: dict) -> QTreeWidgetItem:
@@ -230,13 +293,14 @@ class MapPanel(QWidget):
         if overview:
             child = QTreeWidgetItem(item, [tr("All layers (mosaic)") if overview["parallax"] else tr("All layers")])
             child.setData(0, Qt.ItemDataRole.UserRole, str(maps_dir / overview["file"]))
+            names = {str(layer["layer"]): MapPanel._layer_name(layer) for layer in reversed(layers)}
+            item.setData(0, LAYER_ROLE, names)
+            child.setData(0, LAYER_ROLE, names)
             if overview["parallax"]:
                 child.setToolTip(0, tr("The layers move at different speeds: a single picture can only be a mosaic of "
                                        "the screens, where a distant background repeats."))
         for layer in layers:
-            name = {"main": tr("Main layer (scroll {n})"), "foreground": tr("Foreground (scroll {n})")}.get(
-                layer["role"], tr("Background (scroll {n})"))
-            child = QTreeWidgetItem(item, [name.format(n=layer["layer"])])
+            child = QTreeWidgetItem(item, [MapPanel._layer_name(layer)])
             child.setData(0, Qt.ItemDataRole.UserRole, str(maps_dir / layer["file"]))
             child.setToolTip(0, tr("{width}x{height} pixels, from {screens} screens; tiles that match them: "
                                    "{percent}%").format(width=layer["width"], height=layer["height"],
@@ -252,9 +316,48 @@ class MapPanel(QWidget):
         self.current_path = Path(value)
         image = read_image(self.current_path)
         self.view.set_image(image)
+        self._whole, self._pictures = image, {}
+        self._set_layer_boxes(item.data(0, LAYER_ROLE))
         self.open_button.setEnabled(not image.isNull())
         self.size_label.setText(tr("Cannot open {name}").format(name=self.current_path.name) if image.isNull() else
                                 f"{self.current_path.name} · {image.width()}x{image.height()}")
+
+    def _recipe(self) -> dict | None:
+        if self._maps_dir is None or self.current_path is None:
+            return None
+        return self._recipes.get(self.current_path.relative_to(self._maps_dir).as_posix())
+
+    def _set_layer_boxes(self, names: dict | None) -> None:
+        """One box per scroll layer of the overview shown; none for a single layer or a map without its recipe."""
+        while self._layer_layout.count():
+            widget = self._layer_layout.takeAt(0).widget()
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
+        self.layer_boxes = {}
+        recipe = self._recipe() if names else None
+        layers = list(dict.fromkeys(piece["layer"] for piece in reversed(recipe["pieces"]))) if recipe else []
+        if len(layers) > 1:
+            self._layer_layout.addWidget(QLabel(tr("Layers")))
+            for layer in layers:                # the nearest first
+                box = QCheckBox(names.get(str(layer), tr("Scroll {n}").format(n=layer)))
+                box.setChecked(True)
+                box.toggled.connect(lambda *_: self._show_layers())
+                self._layer_layout.addWidget(box)
+                self.layer_boxes[layer] = box
+            self._layer_layout.addStretch(1)
+        self.layer_row.setVisible(bool(self.layer_boxes))
+
+    def _show_layers(self) -> None:
+        shown = {layer for layer, box in self.layer_boxes.items() if box.isChecked()}
+        recipe, image = self._recipe(), self._whole
+        if recipe is not None and len(shown) < len(self.layer_boxes):
+            try:
+                image = compose_layers(self._maps_dir, recipe, shown, self._rotation, self._pictures)
+            except (OSError, ValueError):
+                self.size_label.setText(tr("The pictures of the layers are missing: rebuild the maps."))
+                return
+        self.view.replace_image(image)
 
     def open_external(self) -> None:
         if self.current_path is not None:

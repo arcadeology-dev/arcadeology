@@ -44,13 +44,11 @@ def _tones(picture: np.ndarray, parts: int = 16) -> np.ndarray:
     return np.stack([part.mean(axis=1) for part in np.array_split(channels, parts, axis=1)], axis=1)
 
 
-def _seen_only(picture: np.ndarray, piece, axis: int, across: int) -> np.ndarray:
+def _seen_only(picture: np.ndarray, crop: list) -> np.ndarray:
     """Without the edge of the tiles that were only partly on screen: the game may keep other things there."""
-    sides = [place[1 - axis] for place in piece.places.values()]
-    side = piece.bounds[1 - axis]
     picture = np.array(picture, order="C")
-    picture[:, :max(min(sides) - side, 0)] = 0
-    picture[:, max(sides) + across - side:] = 0
+    picture[:, :max(crop[0], 0)] = 0
+    picture[:, max(crop[1], 0):] = 0
     return picture
 
 
@@ -124,23 +122,23 @@ def _paste(out: np.ndarray, picture: np.ndarray, top: int, left: int) -> None:
         np.copyto(out[y0:y1, x0:x1], part, where=part != 0)
 
 
-def trim(picture: np.ndarray) -> np.ndarray:
-    """Without the borders where nothing, or only a fragment, is drawn."""
-    for _ in range(2):
-        drawn = (picture != 0).mean(axis=1) >= EMPTY_BORDER
-        if not drawn.any():
-            return picture
-        lines = np.flatnonzero(drawn)
-        picture = picture[lines[0]:lines[-1] + 1].T
-    return picture
+def trim(picture: np.ndarray) -> list[int]:
+    """[top, bottom, left, right] without the borders where nothing, or only a fragment, is drawn."""
+    box = [0, picture.shape[0], 0, picture.shape[1]]
+    for axis in (0, 1):
+        drawn = np.flatnonzero((picture[box[0]:box[1], box[2]:box[3]] != 0).mean(axis=1 - axis) >= EMPTY_BORDER)
+        if drawn.size:
+            box[2 * axis:2 * axis + 2] = int(drawn[0]), int(drawn[-1]) + 1
+    return box
 
 
-def shorten(picture: np.ndarray, screen: int) -> tuple[np.ndarray, int]:
-    """(picture, lines removed): a stretch that repeats keeps whole periods for at least a screen."""
+def shorten(picture: np.ndarray, screen: int) -> list[list[int]]:
+    """[[first, after the last]] lines to keep: a stretch that repeats keeps whole periods for at least a screen."""
     numbers: dict = {}
     ids = np.array([numbers.setdefault(line.tobytes(), len(numbers)) for line in np.ascontiguousarray(picture)])
     blank = numbers.get(bytes(picture.shape[1] * picture.itemsize), -1)
-    removed = start = 0
+    kept = np.arange(len(picture))
+    start = 0
     while start + 2 * screen < len(picture):
         runs = [(_run(picture, start, period, screen), period) for period in _periods(ids, start, screen, blank)]
         run, period = max(runs, default=(0, 0))
@@ -150,12 +148,12 @@ def shorten(picture: np.ndarray, screen: int) -> tuple[np.ndarray, int]:
         keep = -(-screen // period) * period
         cut = (run + period - keep) // period * period
         if cut >= screen:
-            picture, ids = (np.concatenate([one[:start], one[start + cut:]]) for one in (picture, ids))
-            removed += cut
+            picture, ids, kept = (np.concatenate([one[:start], one[start + cut:]]) for one in (picture, ids, kept))
             start += keep
         else:
             start += run
-    return picture, removed
+    edges = np.flatnonzero(np.diff(kept) != 1) + 1
+    return [[int(part[0]), int(part[-1]) + 1] for part in np.split(kept, edges) if len(part)]
 
 
 def _run(picture: np.ndarray, start: int, period: int, screen: int) -> int:
@@ -180,9 +178,28 @@ def _periods(ids: np.ndarray, start: int, screen: int, blank: int) -> list[int]:
     return [period for period, count in votes.most_common(6) if count >= 4]
 
 
-def overview(zone: Zone, width: int, height: int, draw) -> tuple[np.ndarray, int] | None:
-    """(h, w) ARGB, 0 where nothing is drawn, and how many lines of repeated stretches were left out; None if the zone
-    scrolls both ways. `draw(piece)`: its picture."""
+def compose(recipe: dict, pictures: list, shown=None) -> np.ndarray:
+    """(h, w) ARGB of a recipe of `overview`, 0 where nothing is drawn. `pictures`: one per piece of the recipe, None
+    if it is not in `shown` (numbers of the pieces to draw, None = all)."""
+    axis, pieces = recipe["axis"], recipe["pieces"]
+    layers = {number: _seen_only(pictures[number].T if axis == 0 else pictures[number], piece["crop"])
+              for number, piece in enumerate(pieces) if shown is None or number in shown}
+    out = np.zeros(recipe["size"], np.uint32)
+    for first, last, offsets in recipe["stretches"]:
+        part = out[first:last]
+        for number, piece in enumerate(pieces):                     # from the farthest
+            if number in layers and offsets[number] is not None:
+                _paste(part, layers[number], offsets[number][0] - first, offsets[number][1])
+    if "box" in recipe:
+        top, bottom, left, right = recipe["box"]
+        out = out[top:bottom, left:right]
+        out = np.concatenate([out[first:last] for first, last in recipe["keep"]])
+    return out.T if axis == 0 else out
+
+
+def overview(zone: Zone, width: int, height: int, draw) -> tuple[np.ndarray, dict, list] | None:
+    """(picture: (h, w) ARGB, 0 where nothing is drawn; recipe to make it again with some layers only, plain lists; the
+    pieces of the recipe); None if the zone scrolls both ways. `draw(piece)`: its picture."""
     axis = _is_strip(zone, width, height)
     if axis is None:
         return None
@@ -190,13 +207,16 @@ def overview(zone: Zone, width: int, height: int, draw) -> tuple[np.ndarray, int
     length, across = (width, height) if axis == 0 else (height, width)
     pieces = [piece for piece in zone.seen if len(piece.places.keys() & main.places.keys()) >= MIN_SAMPLES]
 
-    def turned(piece):                                       # lines = positions along the strip
-        picture = draw(piece)
-        return _seen_only(picture.T if axis == 0 else picture, piece, axis, across)
+    def crop(piece) -> list:
+        sides = [place[1 - axis] - piece.bounds[1 - axis] for place in piece.places.values()]
+        return [int(min(sides)), int(max(sides)) + across]
 
-    pictures, front = [turned(piece) for piece in pieces], turned(main)
+    raw = {id(piece): draw(piece) for piece in (*pieces, main)}
+    crops = {id(piece): crop(piece) for piece in (*pieces, main)}
+    pictures = [_seen_only(raw[id(piece)].T if axis == 0 else raw[id(piece)], crops[id(piece)])
+                for piece in (*pieces, main)]
+    front = pictures.pop()
     starts = [piece.bounds[axis] for piece in pieces]
-    sides = [piece.bounds[1 - axis] for piece in pieces]
     top, side = main.bounds[axis], main.bounds[1 - axis]
     at, moves, there = _moments(zone, pieces, axis)
     first, last = int(at.min()), int(at.max()) + length
@@ -207,17 +227,27 @@ def overview(zone: Zone, width: int, height: int, draw) -> tuple[np.ndarray, int
     chosen = _choose(lines, length, at, moves, there, starts, [_detail(one) for one in pictures],
                      [_tones(one) for one in pictures], visible)
 
-    out = np.zeros((last - first, front.shape[1]), np.uint32)
     order = sorted([(piece.depth, number) for number, piece in enumerate(pieces)] + [(main.depth, -1)])
     edges = [0, *(np.flatnonzero(np.diff(chosen)) + 1).tolist(), len(lines)]
+    stretches = []
     for a, b in zip(edges, edges[1:]):
-        moment, line = chosen[a], int(lines[a])
-        part = out[line - first:min((b * STEP), last - first)]
+        offsets: list = []                                  # corner of each piece in the picture: along, across
         for _, number in order:
             if number < 0:
-                _paste(part, front, top - line, 0)
-            elif there[moment, number]:
-                along, aside = moves[moment, number]
-                _paste(part, pictures[number], starts[number] - along - line, sides[number] - aside - side)
-    out, removed = shorten(trim(out), length)
-    return (out.T if axis == 0 else out), removed
+                offsets.append([top - first, 0])
+            elif there[chosen[a], number]:
+                along, aside = moves[chosen[a], number].tolist()
+                offsets.append([starts[number] - along - first, pieces[number].bounds[1 - axis] - aside - side])
+            else:
+                offsets.append(None)
+        stretches.append([a * STEP, min(b * STEP, last - first), offsets])
+    ordered = [main if number < 0 else pieces[number] for _, number in order]
+    recipe = {"axis": axis, "size": [last - first, front.shape[1]], "stretches": stretches,
+              "pieces": [{"layer": piece.layer, "main": piece is main, "crop": crops[id(piece)]} for piece in ordered]}
+    parts = [raw[id(piece)] for piece in ordered]
+    whole = compose(recipe, parts)
+    whole = whole.T if axis == 0 else whole
+    box = trim(whole)
+    recipe["box"] = box
+    recipe["keep"] = shorten(whole[box[0]:box[1], box[2]:box[3]], length)
+    return compose(recipe, parts), recipe, ordered

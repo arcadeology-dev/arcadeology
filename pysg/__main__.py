@@ -1682,6 +1682,60 @@ def play_start_index(session: Session) -> int | None:
     return int((after if after.size else starts)[0]) if starts.size else len(buttons)
 
 
+GAME_LEVEL_FRAMES = 600         # a level lasts at least this long: the number may jump about between two of them
+INTERLUDE_LEVELS = 3            # a place seen in so many levels belongs to none: briefings, results, weapon choice
+INTERLUDES = "interludes"
+
+
+def play_spans(session: Session, levels: np.ndarray | None) -> list[tuple[int, int]] | None:
+    """[(first, after the last)] frame indexes of the games played in a session, None if the Start is not known. A game
+    is over when the level number goes back: the title and the demo follow, until the next Start."""
+    start = play_start_index(session)
+    if start is None:
+        return None
+    count = session.nframes
+    if levels is None:
+        return [(start, count)] if start < count else []
+    presses = np.zeros(0, int)
+    if any(read.get("tag") == "buttons" for read in session.manifest.get("frame_reads", [])):
+        presses = np.flatnonzero(session.read_frames("buttons")[:, 0] & 1)
+    spans = []
+    while start < count:
+        edges = [start, *(np.flatnonzero(np.diff(levels[start:count])) + start + 1).tolist(), count]
+        end, highest = count, None
+        for first, last in zip(edges, edges[1:]):
+            level = int(levels[first]) if first < len(levels) else 0
+            if highest is not None and level < highest:
+                # back for good, or a number that jumps about for a moment?
+                if not (levels[first:first + GAME_LEVEL_FRAMES] >= highest).any():
+                    end = first
+                    break
+            elif last - first >= GAME_LEVEL_FRAMES and level not in LEVEL_NAMES:       # a tutorial has any number
+                highest = level
+        spans.append((start, end))
+        later = presses[presses > end]
+        if not later.size:
+            break
+        start = int(later[0])
+    return spans
+
+
+def place_of_zone(places, spans: list, level_maps: list) -> int | str | None:
+    """Where a zone seen at `places` (session number, frame index) goes: a level number, ATTRACT_LEVEL_NUMBER,
+    INTERLUDES or None (not known). `spans`, `level_maps`: one per session."""
+    # a session whose Start is not known cannot tell the demo from the game: the others decide
+    known = [place for place in places if spans[place[0]] is not None]
+    played = [(number, index) for number, index in known or places
+              if spans[number] is None or any(first <= index < last for first, last in spans[number])]
+    if not played:
+        return ATTRACT_LEVEL_NUMBER
+    seen = Counter(int(level_maps[number][index]) for number, index in played
+                   if level_maps[number] is not None and index < len(level_maps[number]))
+    if len(seen) >= INTERLUDE_LEVELS:
+        return INTERLUDES
+    return seen.most_common(1)[0][0] if seen else None
+
+
 def read_level_names(items) -> None:
     """Sets LEVEL_NAMES from the --level-name options."""
     LEVEL_NAMES.clear()
@@ -1721,7 +1775,7 @@ def cmd_maps(args) -> None:
     if rotation is None:
         print(tr("The orientation of the monitor is not known (mame.exe not found): the maps are not turned"))
     level_maps = [session_levels(current, args.level_read) for current in sessions]
-    play_starts = [play_start_index(current) for current in sessions]
+    spans = [play_spans(current, levels) for current, levels in zip(sessions, level_maps)]
     LEVEL_NAMES.setdefault(ATTRACT_LEVEL_NUMBER, "attract")
     frames = source.frames()
     samples = maps.collect(source, frames, ProgressReporter(len(frames), tr("Backgrounds: screens")).advance)
@@ -1735,18 +1789,16 @@ def cmd_maps(args) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     progress = ProgressReporter(len(zones), tr("Maps: zones"))
     records, numbers = [], Counter()
+    files, recipes = {}, {}             # of each piece; of each overview, for the Maps tab (layers on and off)
     for zone in zones:
         # a place seen while playing belongs to its level, even if the demo shows it too
-        level = None
-        played = [(number, index) for number, index in zone.main.places
-                  if play_starts[number] is None or index >= play_starts[number]]
-        if not played:
-            level = ATTRACT_LEVEL_NUMBER
-        elif args.level_read:
-            seen = [int(level_maps[number][index]) for number, index in played
-                    if level_maps[number] is not None and index < len(level_maps[number])]
-            level = Counter(seen).most_common(1)[0][0] if seen else None
-        where = folder / level_label(level) if args.level_read or not played else folder
+        level = place_of_zone(zone.main.places, spans, level_maps)
+        if level == INTERLUDES:
+            where = folder / INTERLUDES
+        elif args.level_read or level == ATTRACT_LEVEL_NUMBER:
+            where = folder / level_label(level)
+        else:
+            where = folder
         where.mkdir(parents=True, exist_ok=True)
         numbers[level] += 1
         # the name tells the game and the place also outside its folder: gigawing_level1_zone1_main.png
@@ -1766,6 +1818,7 @@ def cmd_maps(args) -> None:
             file = where / f"{name}_{role}{suffix}.png"
             upright = orientation.turn(picture, rotation or 0)
             render.save_png(upright, file)
+            files[id(piece)] = file.relative_to(folder).as_posix()
             exact = maps.match(piece, picture, source.screen)
             record["layers"].append({
                 "file": file.relative_to(folder).as_posix(), "layer": piece.layer, "role": role, "main": piece is zone.main,
@@ -1778,7 +1831,14 @@ def cmd_maps(args) -> None:
             composed = map_overview.overview(
                 zone, source.width, source.height,
                 lambda piece: pictures[id(piece)] if id(piece) in pictures else source.draw(piece))
-            picture, shortened = composed or (maps.mosaic(zone, source.width, source.height, source.screen), 0)
+            shortened = 0
+            if composed is None:
+                picture = maps.mosaic(zone, source.width, source.height, source.screen)
+            else:
+                picture, recipe, shown = composed
+                recipes[file.relative_to(folder).as_posix()] = recipe, shown
+                top, bottom = recipe["box"][:2]
+                shortened = bottom - top - sum(last - first for first, last in recipe["keep"])
             picture = orientation.turn(picture, rotation or 0)
             render.save_png(picture, file)
             record["overview"] = {"file": file.relative_to(folder).as_posix(), "parallax": parallax,
@@ -1787,9 +1847,14 @@ def cmd_maps(args) -> None:
         records.append(record)
         progress.advance()
     report = {"setname": session.manifest.get("setname"), "sessions": [current.path.name for current in sessions],
-              "sessions_without_start": [current.path.name for current, start in zip(sessions, play_starts) if start is None],
+              "sessions_without_start": [current.path.name for current, games in zip(sessions, spans) if games is None],
               "screens": len(frames), "fixed_screens_left_out": fixed, "rotation": rotation,
               "zones": records}
+    for recipe, shown in recipes.values():
+        for piece, one in zip(shown, recipe["pieces"]):
+            one["file"] = files[id(piece)]
+    (folder / "maps_layers.json").write_text(
+        json.dumps({file: recipe for file, (recipe, _) in recipes.items()}, separators=(",", ":")), encoding="utf-8")
     (folder / "maps_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(tr("Maps: {zones} zones, {files} files in {folder}").format(
         zones=len(records), files=sum(len(one["layers"]) + ("overview" in one) for one in records), folder=folder))

@@ -20,11 +20,14 @@ SAME_PLACE = 0.6            # part of the drawn tiles common to a sample and the
 MIN_COMMON = 8              # drawn tiles in common needed to tell
 MIN_SAMPLES = 3             # a piece seen in fewer samples is a change of scene caught in the middle
 MIN_TRAVEL = 96             # pixels a zone must scroll: titles, menus and other fixed screens are not maps
-LONG_STAY = 1800            # frames: a fixed screen shown this long is a place of the game (a boss, a fight), not a title
+LONG_STAY = 1800            # frames of one session: a fixed screen shown this long is a place of the game (a boss, a fight), not a title
 JOIN_AGREEMENT = 0.85       # two pieces are the same place: part of the common tiles that agree...
 JOIN_COMMON = 60            # ...how many of them...
 JOIN_DISTINCT = 20          # ...and how many different ones (a plain sky or a repeated wall says nothing)
 JOIN_CLEAR = 1.2            # ...and how much better than the next best place
+INSIDE = 0.95               # part of a piece that lies on the other one, agreeing: nothing new, any place is good...
+INSIDE_DISTINCT = 8         # ...with at least these different tiles: a short stretch of road repeats few of them
+INSIDE_PLACES = 256         # places tried for it
 OVERLAY_COVER = 0.4         # a still layer in front that draws less than this part of the screen: scores, not scenery
 MAIN_COVER = 0.25           # the main layer draws at least this part of its map
 BEHIND = 0.5                # part of its time a piece must be seen with the main layers of other zones to go with them
@@ -204,22 +207,41 @@ def find_place(piece: MapPiece, other: MapPiece) -> tuple[int, int] | None:
         if 0 < len(found) <= 16:                        # a tile used everywhere does not tell the place
             for c, r in found:
                 votes[c - column, r - row] += 1
-    scores = []
-    for (dx, dy), _ in votes.most_common(8):
+
+    def score(dx: int, dy: int) -> tuple:
         pairs = [(tiles[column + dx, row + dy], tile) for (column, row), tile in others.items()
                  if (column + dx, row + dy) in tiles]
         drawn = [(a, b) for a, b in pairs if a is not None or b is not None]
         same = [a for a, b in drawn if a == b]
-        scores.append((len(same), len(drawn), len(set(same)), dx, dy))
+        return len(same), len(drawn), len(set(same)), dx, dy
+
+    scores = sorted((score(*place) for place, _ in votes.most_common(8)), reverse=True)
+    size = min(sum(tile is not None for tile in one.values()) for one in (tiles, others))
+    for one in scores or (score(*place) for place in _repeated_places(where, others)):
+        if one[0] >= max(INSIDE * size, INSIDE * one[1], JOIN_COMMON) and one[2] >= INSIDE_DISTINCT:
+            return one[3:]
     if not scores:
         return None
-    scores.sort(reverse=True)
     same, drawn, distinct, dx, dy = scores[0]
     if same < JOIN_COMMON or distinct < JOIN_DISTINCT or same < JOIN_AGREEMENT * drawn:
         return None
     if len(scores) > 1 and scores[1][0] * JOIN_CLEAR > same:
         return None
     return dx, dy
+
+
+def _repeated_places(where: dict, others: dict) -> list[tuple[int, int]]:
+    """Places to try for a piece made only of tiles that come back all the time: those of its rarest tile."""
+    drawn = {tile for tile in others.values() if tile is not None}
+    if not drawn or len(drawn & where.keys()) < INSIDE * min(len(drawn), len(where)):
+        return []
+    tile = min(drawn & where.keys(), key=lambda one: (len(where[one]), str(one)))
+    column, row = min(place for place, one in others.items() if one == tile)
+    mine = [(c - column, r - row) for c, r in where[tile]]
+    # the larger piece may be either one: also this piece's first tile under each of the others
+    first = min(where[tile])
+    mine += [(first[0] - c, first[1] - r) for (c, r), one in others.items() if one == tile]
+    return sorted(set(mine), key=lambda place: (abs(place[0]) + abs(place[1]), place))[:INSIDE_PLACES]
 
 
 def join_pieces(pieces: list[MapPiece]) -> list[MapPiece]:
@@ -299,7 +321,10 @@ def build_zones(pieces: list[MapPiece], interval: int = 1) -> tuple[list[Zone], 
         zone.seen = [piece for piece in drawn
                      if piece.layer != zone.main.layer and _together(piece, zone.main)]
     moving = [zone for zone in zones if max(piece.travel for piece in zone.pieces) >= MIN_TRAVEL
-              or len(zone.main.places) * interval >= LONG_STAY]
+              or max(Counter(number for number, _ in zone.main.places).values()) * interval >= LONG_STAY]
+    kept = {id(piece) for zone in moving for piece in zone.pieces}
+    for zone in moving:
+        zone.seen = [piece for piece in zone.seen if id(piece) in kept]     # not the titles that cross a level
     return sorted(moving, key=lambda zone: min(zone.main.places)), len(zones) - len(moving)
 
 
