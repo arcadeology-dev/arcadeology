@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import sprite_fixes
+from . import orientation, sprite_fixes
 from .boards import capcom_cps2 as cps2
 from .boards import sega_megadrive as md
 from .boards import snk_neogeo as ng
@@ -178,22 +178,35 @@ def tiles_rect(tiles, side: int = TILE) -> QRect:
     return QRect(left, top, max(tile[1] for tile in tiles) - left + side, max(tile[2] for tile in tiles) - top + side)
 
 
+def turned(picture, degrees: int):
+    """A QImage or QPixmap turned clockwise."""
+    return picture.transformed(QTransform().rotate(degrees)) if degrees else picture
+
+
 class Canvas(QWidget):
-    """A picture at a whole zoom with outlines over it; reports the pixel under the mouse."""
+    """A picture at a whole zoom with outlines over it; reports the pixel under the mouse. The picture is shown turned
+    by `rotation` degrees: outlines and reported pixels stay those of the picture given."""
 
     pressed = Signal(int, int)
 
-    def __init__(self, zoom: int, drag: bool = False):
+    def __init__(self, zoom: int, drag: bool = False, rotation: int = 0):
         super().__init__()
-        self.zoom, self.drag = zoom, drag
+        self.zoom, self.drag, self.rotation = zoom, drag, rotation
+        self.size_given = (1, 1)
         self.picture: QImage | None = None
         self.outlines: list[tuple[QRect, QColor, int]] = []
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def show_picture(self, picture: QImage, outlines: list) -> None:
-        self.picture, self.outlines = picture, outlines
+        self.size_given = (picture.width(), picture.height())
+        self.picture = picture = turned(picture, self.rotation)
+        self.outlines = [(self.shown(box), color, width) for box, color, width in outlines]
         self.setFixedSize(picture.width() * self.zoom, picture.height() * self.zoom)
         self.update()
+
+    def shown(self, box: QRect) -> QRect:
+        """Where a box of the picture given is shown."""
+        return QRect(*orientation.turn_box(box.getRect(), self.size_given, self.rotation))
 
     def paintEvent(self, _event) -> None:
         if self.picture is None:
@@ -210,7 +223,7 @@ class Canvas(QWidget):
     def _report(self, event) -> None:
         x, y = int(event.position().x()) // self.zoom, int(event.position().y()) // self.zoom
         if self.picture is not None and 0 <= x < self.picture.width() and 0 <= y < self.picture.height():
-            self.pressed.emit(x, y)
+            self.pressed.emit(*orientation.unturn_point(x, y, self.size_given, self.rotation))
 
     def mousePressEvent(self, event) -> None:
         self._report(event)
@@ -312,7 +325,7 @@ class SplitDialog(FixDialog):
     def __init__(self, index: sprite_fixes.SheetIndex, art: SpriteArt, number: int, parent: QWidget | None = None,
                  remove: bool = False):
         super().__init__(tr("Extra piece") if remove else tr("Merged together"), parent)
-        self.art = art
+        self.art, self.rotation = art, index.rotation
         record = index.frames[index.seen[number][0]]
         self.palette_id = record["palette"]
         color = next(item[3] for item in record["objects"] if item[0] == number)
@@ -361,7 +374,8 @@ class SplitDialog(FixDialog):
 
         content = QWidget()
         body = QHBoxLayout(content)
-        self.canvas = Canvas(max(2, min(6, 480 // max(self.box.width(), self.box.height()))), drag=True)
+        self.canvas = Canvas(max(2, min(6, 480 // max(self.box.width(), self.box.height()))), drag=True,
+                             rotation=self.rotation)
         self.canvas.pressed.connect(self.assign_at)
         body.addWidget(self.canvas, 0, Qt.AlignmentFlag.AlignTop)
         previews = QGridLayout()
@@ -460,7 +474,7 @@ class SplitDialog(FixDialog):
             painter.setPen(QPen(QColor(CHARACTER_COLORS[character]), 1))
             painter.drawRect(0, 0, picture.width() - 1, picture.height() - 1)
             painter.end()
-            label.setPixmap(picture)
+            label.setPixmap(turned(picture, self.rotation))
         self.save_button.setEnabled(len(set(self.owner)) > 1)
 
     def fixes(self) -> list[dict]:
@@ -483,12 +497,14 @@ class JoinDialog(FixDialog):
         self.records = [index.frames[frame] for frame in index.seen[number]
                         if art_of.exists(index.sessions[index.frames[frame]["session"]])]
         self.chosen: list[int] = []
+        # the texts over and under two pictures side by side: never narrower than a lying screen
+        text_width = max(index.screen) * self.ZOOM
         layout = QVBoxLayout(self)
         layout.addWidget(_explanation(tr(
             "The sprite is framed in orange in a moment of the capture. Click the pieces that belong to it: they "
             "are joined to it wherever they appear in the same position. A piece that the game never drew in the "
-            "captures (for example off the screen) cannot be recovered."), index.screen[0] * self.ZOOM))
-        self.canvas = Canvas(self.ZOOM)
+            "captures (for example off the screen) cannot be recovered."), text_width))
+        self.canvas = Canvas(self.ZOOM, rotation=index.rotation)
         self.canvas.pressed.connect(self.toggle_at)
         self.view = PictureArea(self.canvas)
         self.preview = QLabel()
@@ -504,7 +520,7 @@ class JoinDialog(FixDialog):
         layout.addLayout(pictures, 1)
         self.edge_note = _explanation(tr(
             "In every captured moment this sprite crosses the edge of the screen (white line): the game did not draw "
-            "the rest. If no piece completes it, discard it from the sheets."), index.screen[0] * self.ZOOM)
+            "the rest. If no piece completes it, discard it from the sheets."), text_width)
         self.edge_note.setVisible(self._always_cut())
         layout.addWidget(self.edge_note)
         self.discard_button = QPushButton(tr("Discard from the sheets"))
@@ -566,7 +582,8 @@ class JoinDialog(FixDialog):
 
     def center_on_sprite(self) -> None:
         """Where the picture does not fit: the part with the sprite."""
-        middle = self.scene.box(self.target).translated(-self.area.x(), -self.area.y()).center() * self.ZOOM
+        box = self.scene.box(self.target).translated(-self.area.x(), -self.area.y())
+        middle = self.canvas.shown(box).center() * self.ZOOM
         self.view.ensureVisible(middle.x(), middle.y(), self.view.viewport().width() // 2,
                                 self.view.viewport().height() // 2)
 
@@ -612,7 +629,7 @@ class JoinDialog(FixDialog):
         picture = self.art.draw([(code, x - box.x(), y - box.y(), flips) for code, x, y, flips in placed],
                                 [color for item in items for color in scene.colors[item]], scene.palette,
                                 box.width(), box.height())
-        self.preview.setPixmap(QPixmap.fromImage(to_image(picture)))
+        self.preview.setPixmap(QPixmap.fromImage(turned(to_image(picture), self.index.rotation)))
         self.save_button.setEnabled(bool(self.chosen))
 
     def fixes(self) -> list[dict]:
@@ -637,13 +654,14 @@ class FixesDialog(FixDialog):
 
     PREFERRED = QSize(460, 480)
 
-    def __init__(self, fixes: list[dict], art: SpriteArt | None, parent: QWidget | None = None, can_show=None):
-        """`can_show`: whether the result of a correction is in the published sheets."""
+    def __init__(self, fixes: list[dict], art: SpriteArt | None, parent: QWidget | None = None, can_show=None,
+                 rotation: int = 0):
+        """`can_show`: whether the result of a correction is in the published sheets; `rotation`: as the sheets."""
         super().__init__(tr("Sprite corrections"), parent)
         self.can_show = can_show or (lambda fix: False)
         self.to_show: dict | None = None        # the correction whose result the user wants to see
         self.remaining = list(fixes)
-        self.art = art
+        self.art, self.rotation = art, rotation
         layout = QVBoxLayout(self)
         layout.addWidget(_explanation(tr(
             "They are applied every time the sheets of this game are generated, in this order. Removing one can "
@@ -671,8 +689,8 @@ class FixesDialog(FixDialog):
             return QIcon()
         pose = sprite_fixes.fix_pose(fix)
         box = tiles_rect(pose, self.art.TILE)
-        return QIcon(QPixmap.fromImage(to_image(
-            self.art.draw(list(pose), [0] * len(pose), None, box.width(), box.height()))))
+        return QIcon(QPixmap.fromImage(turned(to_image(
+            self.art.draw(list(pose), [0] * len(pose), None, box.width(), box.height())), self.rotation)))
 
     def _selection_changed(self) -> None:
         rows = [self.list.row(item) for item in self.list.selectedItems()]

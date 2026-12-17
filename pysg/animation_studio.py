@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from . import animations as anim
+from . import orientation
 from .i18n import tr
 
 KINDS = ("cycles", "actions", "part_cycles", "one_shots")
@@ -118,7 +119,18 @@ def require_dense(session) -> None:
 
 
 def session_objects(session):
-    """The objects of a dense session (checked), for its hardware family."""
+    """The objects of a dense session (checked), for its hardware family. Where the monitor of the cabinet is turned
+    their pictures come out upright (places and sizes stay those of the video memory)."""
+    objects = _family_objects(session)
+    objects.rotation = orientation.rotation_of(session.manifest)
+    if objects.rotation:
+        render = objects.render
+        objects.render = lambda pattern, index: np.ascontiguousarray(
+            orientation.turn(render(pattern, index), objects.rotation))
+    return objects
+
+
+def _family_objects(session):
     require_dense(session)
     from . import cps1_animations as cps1a
     from . import cps2_animations as cps2a
@@ -352,6 +364,7 @@ def track_poses(session, frame: int, x: int, y: int, output_root: Path) -> Path:
     poses: dict[str, int] = {}
     pose_list, runs = [], []
     items = dict(track)
+    size = screen_size(session)
     from PIL import Image
 
     for pattern, count, first, last in anim.runs([(i, item.pattern) for i, item in track]):
@@ -362,11 +375,15 @@ def track_poses(session, frame: int, x: int, y: int, output_root: Path) -> Path:
             name = f"pose_{len(pose_list):03d}.png"
             Image.fromarray(argb_to_rgba(image), "RGBA").save(folder / name)
             pose_list.append({"file": name, "width": int(image.shape[1]), "height": int(image.shape[0])})
-        box = items[first]
-        runs.append({"pose": poses[key], "frames": count, "first": first + shown, "x": box.x, "y": box.y,
-                     "w": box.w, "h": box.h})
+        item = items[first]
+        left, top, width, height = item.x, item.y, item.w, item.h
+        if size:
+            left, top, width, height = orientation.turn_box((left, top, width, height), size, objects.rotation)
+        runs.append({"pose": poses[key], "frames": count, "first": first + shown, "x": int(left), "y": int(top),
+                     "w": int(width), "h": int(height)})
     data = {"setname": session.manifest.get("setname"), "session": session.path.name, "frame": frame, "x": x, "y": y,
-            "screen": screen_size(session), "fps": session_fps(session), "poses": pose_list, "runs": runs}
+            "screen": orientation.turn_size(size, objects.rotation) if size else None,
+            "rotation": objects.rotation, "fps": session_fps(session), "poses": pose_list, "runs": runs}
     (folder / TRACK_FILE).write_text(json.dumps(data, indent=2), encoding="utf-8")
     return folder / TRACK_FILE
 

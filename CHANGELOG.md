@@ -11,6 +11,10 @@ after it.
 
 ### Added
 
+- **Upright sprites and animations** for CPS-1 and CPS-2 games with a turned monitor (19XX): sprite sheets, animations,
+  the windows that correct a sprite or pick an object, and the live preview of a capture show the game as on the
+  cabinet. The corrections already made stay valid. The sheets of the background tiles keep the order of the ROM, where
+  the pictures go on from one cell to the next: the maps show the backgrounds upright.
 - **Maps of the levels** for CPS-1 and CPS-2 games (button "Rebuild the maps", tab Maps; `pysg maps`): one transparent
   picture per zone and scroll layer, plus an overview of all the layers. Scores, titles and other short fixed screens
   are left out; what comes before the Start press (title, intro, demo) goes to its own folder `attract`. The Start

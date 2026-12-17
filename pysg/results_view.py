@@ -1047,7 +1047,7 @@ class SpritePanel(QWidget):
 
         session = self.index.sessions[0]
         dialog = FixesDialog(self.fixes, self.art(session) if self.art.exists(session) else None, self,
-                             lambda fix: bool(self.index.find(sprite_fixes.fix_results(fix))))
+                             lambda fix: bool(self.index.find(sprite_fixes.fix_results(fix))), self.index.rotation)
         if dialog.exec():
             if dialog.remaining != self.fixes:
                 self.set_fixes(dialog.remaining)

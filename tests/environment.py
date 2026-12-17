@@ -18,7 +18,10 @@ game_data.DATA_ROOT = FIXTURES
 
 from PySide6.QtCore import QSettings  # noqa: E402
 
-from pysg import app, power  # noqa: E402
+from pysg import app, orientation, power  # noqa: E402
+
+# no MAME to ask how the monitor of a game is mounted: only what the captures say
+orientation.mame_folder = lambda: FIXTURES / "no_mame"
 
 # the tests never depend on the real power supply: on battery the app asks before every long job (a modal dialog)
 power.real_power_state = power.power_state

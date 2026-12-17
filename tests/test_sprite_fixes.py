@@ -389,6 +389,27 @@ class CorrectionPanelTest(unittest.TestCase):
         both.divide(1)                              # the bar leaves the removed blocks alone
         self.assertEqual(both.owner, [fixes.REMOVED, 1])
 
+    def test_the_windows_show_a_turned_game_upright(self):
+        from PySide6.QtCore import QRect
+        from PySide6.QtGui import QColor, QImage
+
+        from pysg.sprite_fix_view import Canvas
+
+        picture = QImage(48, 16, QImage.Format.Format_ARGB32)
+        picture.fill(QColor("black"))
+        picture.setPixelColor(40, 2, QColor("white"))
+        canvas = Canvas(2, rotation=270)
+        canvas.show_picture(picture, [(QRect(32, 0, 16, 16), QColor("red"), 1)])
+        self.assertEqual((canvas.width(), canvas.height()), (32, 96))
+        self.assertEqual(canvas.picture.pixelColor(2, 7), QColor("white"))
+        self.assertEqual(canvas.outlines[0][0].getRect(), (0, 0, 16, 16))       # the right end is now the top
+        points = []
+        canvas.pressed.connect(lambda x, y: points.append((x, y)))
+        event = MagicMock()
+        event.position.return_value.x.return_value, event.position.return_value.y.return_value = 4.0, 14.0
+        canvas.mousePressEvent(event)
+        self.assertEqual(points, [(40, 2)])
+
     def test_results_of_the_corrections(self):
         pose = ((1, 0, 0, 0), (2, 40, 0, 0))
         self.assertEqual(fixes.fix_results(fixes.split_fix(pose, [0, 1])),

@@ -182,6 +182,18 @@ class OrientationTest(unittest.TestCase):
         self.assertEqual(orientation.turn(picture, 90).tolist(), [[4, 1], [5, 2], [6, 3]])
         self.assertEqual(orientation.turn(picture, 0).tolist(), picture.tolist())
 
+    def test_boxes_and_points_follow_the_turned_picture(self):
+        picture = np.arange(12).reshape(3, 4)               # 4 wide, 3 high
+        for degrees in (0, 90, 180, 270):
+            turned = orientation.turn(picture, degrees)
+            self.assertEqual(orientation.turn_size((4, 3), degrees), turned.shape[::-1])
+            x, y, w, h = orientation.turn_box((1, 0, 2, 1), (4, 3), degrees)
+            self.assertEqual(sorted(turned[y:y + h, x:x + w].ravel()), [1, 2])
+            for y in range(turned.shape[0]):
+                for x in range(turned.shape[1]):
+                    left, top = orientation.unturn_point(x, y, (4, 3), degrees)
+                    self.assertEqual(picture[top, left], turned[y, x])
+
 
 class GamePhaseTest(unittest.TestCase):
     def spans(self, levels, start=100):

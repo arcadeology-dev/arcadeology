@@ -568,9 +568,10 @@ local function on_frame()
       if r.last then reads[#reads + 1] = string.format("%s:%d", json_str(r.tag), r.last) end
     end
     -- written to a temporary file and renamed, so the app never reads a half-written preview
+    local ok_turn, turn = pcall(function() return manager.machine.system.orientation end)
     write_file(st.out .. "/preview.json.tmp", string.format(
-      '{"frame":%d,"shot":%s,"width":%d,"height":%d,"reads":{%s}}\n',
-      n, shot, st.screen.width, st.screen.height, table.concat(reads, ",")))
+      '{"frame":%d,"shot":%s,"width":%d,"height":%d,"orientation":%s,"reads":{%s}}\n',
+      n, shot, st.screen.width, st.screen.height, json_str(ok_turn and tostring(turn) or ""), table.concat(reads, ",")))
     os.remove(st.out .. "/preview.json")
     os.rename(st.out .. "/preview.json.tmp", st.out .. "/preview.json")
   end

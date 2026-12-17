@@ -16,7 +16,7 @@ from typing import Callable
 
 from PySide6.QtCore import QSettings, QThread, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import (QCloseEvent, QColor, QDesktopServices, QIcon, QImage, QKeySequence, QPainter, QPixmap,
-                           QShortcut, QTextCursor)
+                           QShortcut, QTextCursor, QTransform)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -57,6 +57,7 @@ from .session_processing import (
 )
 from . import __version__, desktop_notices, disk_space, game_data, notice, paths, power
 from .desktop_notices import DesktopNotices
+from .orientation import parse_orientation
 from .taskbar_progress import TaskbarProgress
 from .cartridges import Cartridge, cartridge_files, cartridge_folders, find_cartridges
 from .i18n import N_, ntr, tr
@@ -837,6 +838,9 @@ def read_capture_preview(session: Path) -> dict | None:
         return None
     # uint32 little-endian ARGB = Qt's 32-bit RGB; the alpha byte of MAME's pixels is not meaningful
     image = QImage(data, width, height, width * 4, QImage.Format.Format_RGB32).copy()
+    turn = parse_orientation(str(info.get("orientation", "")))      # turned monitor: upright, as on the cabinet
+    if turn:
+        image = image.transformed(QTransform().rotate(turn))
     reads = info.get("reads") if isinstance(info.get("reads"), dict) else {}
     return {"frame": int(info.get("frame", 0)), "shot": str(info["shot"]), "image": image, "level": reads.get("level"),
             "user_mode": reads.get("user_mode")}
@@ -1481,6 +1485,7 @@ class MainWindow(QMainWindow):
 
     def _load_settings(self) -> None:
         default_mame = paths.INSTALL_DIR.parent / "MAME"
+        self.mame_path.textChanged.connect(lambda text: os.environ.update(SG_MAME=text.strip()))  # pysg/orientation.py
         self.mame_path.setText(native_path(self.settings.value("mame_path", default_mame)))
         self.rom_path.setText(native_path(self.settings.value("rom_path", default_mame / "roms")))
         self.output_path.setText(native_path(self.settings.value("output_path", ROOT / "output")))

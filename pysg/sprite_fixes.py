@@ -284,6 +284,7 @@ class IndexBuilder:
         self.blocks: list[list] = []                # object -> [[colour offset, [tile, x, y, flips], ...], ...]
         self.seen: list[list] = []                  # object -> [(frame record, whole on the screen), ...]
         self.files: dict[str, dict] = {}
+        self.rotation = 0                           # clockwise degrees the pictures of the sheets were turned
 
     def add_frame(self, session: int, frame: int, palette: int, objects: list) -> None:
         """`objects`: (pattern, group, colour group) of everything drawn, in list order (the first is on top)."""
@@ -342,7 +343,7 @@ class IndexBuilder:
         drawn = shown.union(item[0] for record in frames for item in record["objects"])
         blocks = [found if number in drawn else [] for number, found in enumerate(self.blocks)]
         data = {"version": VERSION, "family": self.FAMILY, "tile": self.TILE, "setname": self.setname,
-                "fixes": fixes_digest(fixes), "sessions": self.names, "screen": [self.width, self.height],
+                "fixes": fixes_digest(fixes), "sessions": self.names, "screen": [self.width, self.height], "rotation": self.rotation,
                 "sheets": self.files, "objects": blocks, "seen": seen, "frames": frames, **self.extra()}
         with gzip.open(path, "wt", encoding="utf-8", compresslevel=6) as file:
             file.write(json.dumps(data, separators=(",", ":")))     # ten times faster than json.dump
@@ -360,6 +361,7 @@ class SheetIndex:
         self.fixes: str = data["fixes"]          # fixes_digest of the corrections applied
         self.sessions: list[str] = data["sessions"]
         self.screen = tuple(data["screen"])
+        self.rotation = int(data.get("rotation", 0))    # tiles and screen are as in video memory, the sheets turned
         self.sheets: dict[str, dict] = data["sheets"]
         self.objects: list[list] = data["objects"]
         self.frames: list[dict] = data["frames"]

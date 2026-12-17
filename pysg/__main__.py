@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import game_data, gfx, paths, render
+from . import game_data, gfx, orientation, paths, render
 from .i18n import tr
 from .boards.capcom_cps2 import Cps2LayerImage, Cps2Sprite
 from .boards import gng as board
@@ -1748,7 +1748,7 @@ def read_level_names(items) -> None:
 
 def cmd_maps(args) -> None:
     """Maps of the levels in <root>\\<set>\\maps: one picture per zone and layer, and one of all the layers."""
-    from . import cps_maps, cps2_tilemaps, map_overview, maps, orientation
+    from . import cps_maps, cps2_tilemaps, map_overview, maps
     from .boards import capcom_cps1, capcom_cps2 as board
     from .progress import ProgressReporter
 
@@ -1899,6 +1899,7 @@ def cmd_cps2(args) -> None:
     if fixes:
         board.fixer = SpriteFixer(fixes, lambda tile: bool(nonempty[tile % len(nonempty)]))
     sprite_index = IndexBuilder(sessions, lambda tile: bool(nonempty[tile % len(nonempty)]))
+    sprite_index.rotation = orientation.rotation_of(session.manifest)   # the sprites are shown as on the cabinet
     palettes, palette_maps, palette_origins = merge_session_palettes(sessions)
     palette_width = palettes.shape[1] if palettes.size else 0
     from . import cps2_tilemaps
@@ -2204,6 +2205,7 @@ def cmd_cps2(args) -> None:
                 palette_index,
                 sprite.parts,
             )
+            image = np.ascontiguousarray(orientation.turn(image, sprite_index.rotation))
             digest = hashlib.sha256(image.tobytes()).digest()
             variant = visual_variants.get(digest)
             if variant is None:
@@ -2418,6 +2420,7 @@ def cmd_cps2(args) -> None:
         "frames": sum(record["frames"] for record in session_records),
         "sample_every": args.sample_every,
         "sheet_settings": cps2_sheet_settings(args),
+        "rotation": sprite_index.rotation,      # of the sprites; the background tiles stay in ROM order
         "sampled_frames": sum(record["sampled_frames"] for record in session_records),
         "palette_versions": len(palettes),
         "min_palette_frames": args.min_palette_frames,
@@ -3303,7 +3306,7 @@ def main(argv: list[str] | None = None) -> None:
     mps.add_argument("--output-root", help="output folder (maps in <root>\\<set>\\maps)")
     mps.add_argument("--level-read", help="per-frame CPU read with the level number - 1 (plugin 'reads')")
     mps.add_argument("--level-name", action="append", help="folder name of a level, e.g. 8=tutorial")
-    mps.add_argument("--mame", default=str(paths.INSTALL_DIR.parent / "MAME"),
+    mps.add_argument("--mame", default=str(orientation.mame_folder()),
                      help="MAME folder: tells if the monitor of the game is turned, for captures that do not")
     mps.set_defaults(func=cmd_maps)
     ngs = sub.add_parser("neogeo", help="Neo Geo: sheets of observed objects and scenery columns")

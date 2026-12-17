@@ -21,9 +21,10 @@ from PySide6.QtWidgets import (
 )
 
 from . import animation_studio as studio
+from . import orientation
 from .animations import reliable
 from .i18n import N_, ntr, tr
-from .stretch_view import shot_frames, shot_image
+from .stretch_view import session_screen, session_turn, shot_frames, shot_image
 
 KIND_TITLES = {
     "custom": N_("My animations"),
@@ -513,7 +514,7 @@ class AnimationPanel(QWidget):
 class ClickableImage(QLabel):
     clicked = Signal(int, int)          # screen coordinates (unscaled)
 
-    def __init__(self, scale: int):
+    def __init__(self, scale: float):
         super().__init__()
         self.scale = scale
         self.marker: QPoint | None = None
@@ -528,7 +529,7 @@ class ClickableImage(QLabel):
     def mousePressEvent(self, event) -> None:
         if self.picture is None:
             return
-        x, y = int(event.position().x()) // self.scale, int(event.position().y()) // self.scale
+        x, y = int(event.position().x() / self.scale), int(event.position().y() / self.scale)
         if 0 <= x < self.picture.width() and 0 <= y < self.picture.height():
             self.marker = QPoint(x, y)
             self._paint()
@@ -538,12 +539,12 @@ class ClickableImage(QLabel):
         if self.picture is None:
             self.setText(tr("(no screenshot)"))
             return
-        pixmap = QPixmap.fromImage(self.picture).scaled(self.picture.width() * self.scale,
-                                                        self.picture.height() * self.scale)
+        pixmap = QPixmap.fromImage(self.picture).scaled(round(self.picture.width() * self.scale),
+                                                        round(self.picture.height() * self.scale))
         if self.marker is not None:
             painter = QPainter(pixmap)
             painter.setPen(QPen(QColor(255, 60, 60), 2))
-            x, y = self.marker.x() * self.scale, self.marker.y() * self.scale
+            x, y = round(self.marker.x() * self.scale), round(self.marker.y() * self.scale)
             painter.drawLine(x - 12, y, x + 12, y)
             painter.drawLine(x, y - 12, x, y + 12)
             painter.end()
@@ -554,6 +555,7 @@ class PickObjectDialog(QDialog):
     """A screenshot of the stretch and a click on the object to animate."""
 
     SCALE = 2
+    OTHER_ROWS = 200        # pixels left to the texts, the buttons and the title bar
 
     def __init__(self, session: Path, parent=None):
         super().__init__(parent)
@@ -574,7 +576,10 @@ class PickObjectDialog(QDialog):
         self.frame_label = QLabel()
         top.addWidget(self.frame_label)
         layout.addLayout(top)
-        self.image = ClickableImage(self.SCALE)
+        self.turn = session_turn(session)
+        high = orientation.turn_size(session_screen(session), self.turn)[1]     # 384 lines where the monitor is turned
+        room = self.screen().availableGeometry().height() - self.OTHER_ROWS
+        self.image = ClickableImage(max(1.0, min(self.SCALE, room * 2 // max(high, 1) / 2)))
         layout.addWidget(self.image)
         self.hint = QLabel(tr("Click on the object."))
         layout.addWidget(self.hint)
@@ -604,11 +609,12 @@ class PickObjectDialog(QDialog):
         self.hint.setText(tr("Point {x}, {y}: press OK to follow the object.").format(x=x, y=y))
 
     def selection(self) -> tuple[int, int, int] | None:
-        """(screenshot frame number, x, y) or None."""
+        """(screenshot frame number, x, y) or None; x, y as in video memory, whichever way the picture is shown."""
         shot = self.current_shot()
         if shot is None or self.point is None:
             return None
-        return shot, self.point[0], self.point[1]
+        x, y = orientation.unturn_point(*self.point, session_screen(self.session), self.turn)
+        return shot, x, y
 
 
 class TrackDialog(QDialog):

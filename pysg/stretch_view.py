@@ -9,11 +9,12 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
+from . import orientation
 from .i18n import tr
 
 FPS = 60
@@ -37,7 +38,25 @@ def shot_frames(session: Path) -> list[int]:
                    if path.stem.isdigit()})
 
 
+def session_turn(session: Path) -> int:
+    """Clockwise degrees that make the screenshots of the session upright (games with a turned monitor)."""
+    try:
+        return orientation.rotation_of(json.loads((session / "manifest.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return 0
+
+
+def turned(image: QImage, degrees: int) -> QImage:
+    return image.transformed(QTransform().rotate(degrees)) if degrees else image
+
+
 def shot_image(session: Path, frame: int) -> QImage | None:
+    """A screenshot, upright; None if missing."""
+    image = _stored_shot(session, frame)
+    return None if image is None else turned(image, session_turn(session))
+
+
+def _stored_shot(session: Path, frame: int) -> QImage | None:
     """A screenshot as an opaque QImage (raw .argb, or the .png of a packed session); None if missing."""
     png = session / "shots" / f"{frame:06d}.png"
     if png.is_file():
