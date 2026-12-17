@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import re
@@ -1824,6 +1825,10 @@ def cmd_maps(args) -> None:
     setname = folder.parent.name
     for old in folder.rglob(f"{setname}_*zone*.png") if folder.is_dir() else ():
         old.unlink()
+    for old in list(folder.iterdir()) if folder.is_dir() else ():       # of a level that has no maps any more
+        if old.is_dir() and not any(old.iterdir()):
+            with contextlib.suppress(OSError):
+                old.rmdir()
     folder.mkdir(parents=True, exist_ok=True)
     progress = ProgressReporter(len(zones), tr("Maps: zones"))
     records, numbers = [], Counter()

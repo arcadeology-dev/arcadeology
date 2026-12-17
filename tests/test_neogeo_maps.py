@@ -28,6 +28,29 @@ def level(column, row):
     return 1 + (column * 7 + row * 3) % 97 + (column // 10) % 2 * 100
 
 
+def cliff_vram(index):
+    """A street 10 tiles high; the top of a cliff on the columns 20-25 of the map is drawn with sprites of its own, that
+    the game lists from the left or from the right."""
+    vram, x = np.zeros(ng.VRAM_WORDS, np.uint16), index * SPEED
+    for column in range(x // 16, (x + ng.SCREEN_WIDTH) // 16 + 1):
+        put_column(vram, FIRST + column % RING, column * 16 - x, 64, [level(column, row) for row in range(10)])
+    shown = [column for column in range(20, 26) if -16 < column * 16 - x < ng.SCREEN_WIDTH]
+    for place, column in enumerate(shown[::-1] if index % 2 else shown):
+        put_column(vram, 100 + place, column * 16 - x, 32, [400 + column, 440 + column])
+    return vram
+
+
+def make_source(vram, colours):
+    sprites = np.random.default_rng(1).integers(1, 16, (512, 16, 16), np.uint8)
+    sprites[0] = 0
+    state = SimpleNamespace(vram=vram, has=lambda index: index in vram, active_palette=colours,
+                            values={ng.ITEM_FIXED_LAYER_SOURCE: np.ones(FRAMES, int),
+                                    ng.ITEM_SCREEN_SHADOW: np.zeros(FRAMES, int)})
+    session = SimpleNamespace(nframes=FRAMES, manifest={"screen": {"refresh": 5.0}})         # 5 "seconds" = 3 samples
+    with mock.patch.object(ng, "NeoGeoSessionFrames", return_value=state):
+        return NeoGeoLayers([session], SimpleNamespace(sprites=sprites))
+
+
 def screen_vram(index):
     """A street 14 tiles high that scrolls to the right, and a car of 4 columns in front of it."""
     vram, x = np.zeros(ng.VRAM_WORDS, np.uint16), index * SPEED
@@ -42,15 +65,8 @@ class NeoGeoMapsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.vram = {index: screen_vram(index) for index in range(4, FRAMES, 5)}
-        sprites = np.random.default_rng(1).integers(1, 16, (512, 16, 16), np.uint8)
-        sprites[0] = 0
         palette = np.arange(ng.PALETTE_BANK_WORDS, dtype=np.uint16) * 13
-        state = SimpleNamespace(vram=cls.vram, has=lambda index: index in cls.vram, active_palette=lambda index: palette,
-                                values={ng.ITEM_FIXED_LAYER_SOURCE: np.ones(FRAMES, int),
-                                        ng.ITEM_SCREEN_SHADOW: np.zeros(FRAMES, int)})
-        session = SimpleNamespace(nframes=FRAMES, manifest={"screen": {"refresh": 5.0}})     # 5 "seconds" = 3 samples
-        with mock.patch.object(ng, "NeoGeoSessionFrames", return_value=state):
-            cls.source = NeoGeoLayers([session], SimpleNamespace(sprites=sprites))
+        cls.source = make_source(cls.vram, lambda index: palette)
 
     def test_the_sprites_of_the_background_are_found(self):
         self.assertEqual(self.source.ranges, [(FIRST, FIRST + RING - 1)])
@@ -65,6 +81,21 @@ class NeoGeoMapsTest(unittest.TestCase):
         codes = [tile & 0xFFFFF for tile in main.main_tiles().values() if tile is not None]
         self.assertTrue(all(code < 300 for code in codes))                          # the car is not scenery
         self.assertEqual(maps.match(main, self.source.draw(main), self.source.screen), 1)
+
+    def test_scenery_with_sprites_of_its_own_and_a_sunset(self):
+        day = np.arange(ng.PALETTE_BANK_WORDS, dtype=np.uint16) * 13
+        dusk = day[::-1].copy()
+        source = make_source({index: cliff_vram(index) for index in range(4, FRAMES, 5)},
+                             lambda index: day if index < 250 else dusk)
+        zones, _ = maps.find_zones(maps.collect(source, source.frames()), source.tile_sizes, source.periods)
+        main = zones[0].main
+        codes = {tile & 0xFFFFF for tile in main.main_tiles().values() if tile is not None and tile & 0xFFFFF >= 400}
+        self.assertEqual(codes, {first + column for first in (400, 440) for column in range(20, 26)})
+        picture = source.draw(main)
+        self.assertGreater(maps.match(main, picture, source.screen), 0.999)     # a cliff just coming in
+        one = ng.palette_rgb(day)[16:32]                                            # the same colours everywhere
+        kept = {int(r) << 16 | int(g) << 8 | int(b) for r, g, b in one}
+        self.assertTrue(set((picture[picture != 0] & 0xFFFFFF).tolist()) <= kept)
 
     def test_shrunk_and_unseen_columns_are_left_out(self):
         vram = np.zeros(ng.VRAM_WORDS, np.uint16)

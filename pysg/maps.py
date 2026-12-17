@@ -153,7 +153,9 @@ def is_fade(palette: bytes, main: bytes) -> bool:
     if palette == main:
         return True
     a, b = (np.frombuffer(one, np.uint32) for one in (palette, main))
-    changed = a != b
+    if ((a != 0) & (b == 0)).any():         # colours that `main` does not have (0 = not used there)
+        return False
+    changed = (a != b) & (a != 0)
     if not changed.any():
         return True
     for shift in (16, 8, 0):

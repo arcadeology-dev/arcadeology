@@ -92,6 +92,9 @@ class MapsTest(unittest.TestCase):
     def test_fades_take_the_full_colours_and_new_colours_do_not(self):
         self.assertTrue(maps.is_fade(DUSK, DAY))
         self.assertFalse(maps.is_fade(OTHER, DAY))
+        half = np.frombuffer(DAY, np.uint32).copy()
+        half[::2] = 0                                                   # 0 = colours not used in that stretch
+        self.assertFalse(maps.is_fade(DAY, half.tobytes()))
         piece, = pieces_of(screens(street, range(0, 480, 160), palette=DUSK)
                            + screens(street, range(480, 1600, 160), first=3))
         self.assertEqual({palette for _, palette in piece.picture().values()}, {DAY})

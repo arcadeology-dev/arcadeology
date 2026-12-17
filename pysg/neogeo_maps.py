@@ -23,6 +23,8 @@ MIN_COLUMNS = 4             # columns on screen that tell how a background moved
 WIDE = 12                   # columns on screen at least once, or it is a vehicle or a door with sprites of a background
 LINES = 512                 # height of the sprite space
 BRIEF = 10                  # samples: what a layer shows for less is a vehicle, a blast or a change of scene
+FIXTURE_COLUMNS = 3         # columns side by side of a piece of scenery with sprites of its own (the top of a cliff)...
+FIXTURE_PLACES = 3          # ...seen at the same point of the map from at least these places of the screen
 FAR = 1 << 20               # pixels between the places of two stretches that have nothing in common
 
 
@@ -129,6 +131,8 @@ class NeoGeoLayers:
         self.tile_sizes = {number + 1: TILE for number in range(len(self.ranges))}
         self.periods = {layer: FAR * 4096 for layer in self.tile_sizes}
         self._strips: dict = {}             # (frame, layer) -> Strip
+        self._fixtures: dict = {}           # (frame, layer) -> {(column, line) of the map: tile}
+        self._recolour: dict = {}           # (layer, palette number, its colours) -> colours to draw with
         self._places = self._follow()
 
     def _list_frames(self) -> list[tuple]:
@@ -177,7 +181,7 @@ class NeoGeoLayers:
                 taken |= set(strip.numbers.tolist())
                 tiles = self._tiles(vram, strip)
                 self._strips[frame, layer] = strip
-                shown = np.where(slot_lines(strip.ys) < self.height, tiles, -1)     # the others may be old
+                shown = np.where(slot_lines(strip.ys) < self.height, tiles, -1)         # the others may be old
                 now = {int(n): (int(x), int(y), row) for n, x, y, row in zip(strip.numbers, strip.xs, strip.ys, shown)}
                 step = self._step(before[layer], now) if layer in before and before[layer][0] == frame[0] else None
                 if step is None:
@@ -193,11 +197,59 @@ class NeoGeoLayers:
                 lasting[key] += 1
                 widest[key] = max(widest[key], len(strip.numbers))
                 used.setdefault(key, set()).update(np.unique(tiles[tiles >= 0] >> 24).tolist())
+        for place, key in self._add_fixtures(places, widest, lasting).items():
+            used[key].update(tile >> 24 for tile in self._fixtures[place].values())
         self._used = {key: np.repeat(np.isin(np.arange(256), list(palettes)), 16) for key, palettes in used.items()}
         for place, key in self._keys.items():
             if widest[key] < WIDE or lasting[key] < BRIEF:
                 del self._strips[place]
         return places
+
+    def _add_fixtures(self, places: dict, widest: Counter, lasting: Counter) -> dict:
+        """Finds the columns outside the ranges that are on the grid of a layer and stay at the same point of its map
+        while the screen moves: scenery that the game draws with sprites of its own, where the layer draws nothing.
+        Fills `_fixtures` and returns the stretch of each (frame, layer) that has some."""
+        found, seen_from = {}, {}
+        for frame in self._frames:
+            layers = [layer for layer in sorted(self.tile_sizes)        # the ground rather than what stands in front
+                      if (frame, layer) in self._strips and widest[self._keys[frame, layer]] >= WIDE
+                      and lasting[self._keys[frame, layer]] >= BRIEF]
+            if not layers:
+                continue
+            columns, vram = self._columns(frame), self._vram(frame)
+            outside = np.ones(len(columns.numbers), bool)
+            for first, last in self.ranges:
+                outside &= (columns.numbers < first) | (columns.numbers > last)
+            rest = Strip(*(one[outside] for one in (columns.numbers, columns.xs, columns.ys, columns.rows)))
+            if len(rest.numbers) < FIXTURE_COLUMNS:
+                continue
+            apart = np.flatnonzero((np.diff(rest.numbers) != 1) | (abs(np.diff(rest.xs)) != TILE)
+                                   | (np.diff(rest.ys) % TILE != 0)) + 1
+            groups = [one for one in np.split(np.arange(len(rest.numbers)), apart) if len(one) >= FIXTURE_COLUMNS]
+            if not groups:
+                continue
+            lines, tiles = slot_lines(rest.ys), self._tiles(vram, rest)
+            for layer in layers:
+                x, y = places[frame, layer]
+                on_grid = [one for one in groups if (x + int(rest.xs[one[0]])) % TILE == 0
+                           and (y + int(rest.ys[one[0]])) % TILE == 0]
+                if not on_grid:
+                    continue
+                cells = {((x + int(rest.xs[one])) // TILE, (y + int(line)) // TILE): int(tile)
+                         for group in on_grid for one in group for line, tile in zip(lines[one], tiles[one])
+                         if tile >= 0 and line < self.height}
+                found[frame, layer] = cells
+                for place, tile in cells.items():
+                    seen_from.setdefault((layer, place, tile), set()).add((x, y))
+                groups = [one for one in groups if not any(one is other for other in on_grid)]
+        result = {}
+        for (frame, layer), cells in found.items():
+            kept = {place: tile for place, tile in cells.items()
+                    if len(seen_from[layer, place, tile]) >= FIXTURE_PLACES}
+            if kept:
+                self._fixtures[frame, layer] = kept
+                result[frame, layer] = self._keys[frame, layer]
+        return result
 
     @staticmethod
     def _step(before: tuple, now: dict) -> tuple[int, int] | None:
@@ -256,17 +308,57 @@ class NeoGeoLayers:
                     place = column, (y + line) // TILE
                     if tile >= 0 or place not in cells:
                         cells[place] = tile if tile >= 0 else None
+            for place, tile in self._fixtures.get((frame, layer), {}).items():
+                if cells.get(place, 0) is None:
+                    cells[place] = tile
             if cells:
                 result[layer] = LayerSample(frame, x, y, cells, self._palette(frame, layer), layer)
         return result
 
-    def _pixels(self, tile: int, colours: np.ndarray) -> np.ndarray:
+    def _even_out(self, piece) -> None:
+        """One set of colours for each palette that changes while the player looks at it (a sunset, lights that go on
+        and off): the one shown for longest. Two states of a palette are the same scenery if a place was seen with
+        both; a palette loaded anew for another place is not."""
+        parent: dict = {}
+
+        def root(state):
+            while parent.setdefault(state, state) != state:
+                state = parent[state]
+            return state
+
+        shown: dict = {}                    # (palette number, colours) -> samples
+        for place, tile in piece.main_tiles().items():
+            if tile is None:
+                continue
+            number, first = tile >> 24, None
+            for key in piece.palettes[place]:
+                state = number, self._colours[key][number * 16:number * 16 + 16].tobytes()
+                shown.setdefault(state, set()).add(key)
+                if len(np.unique(np.frombuffer(state[1], np.uint32)[1:])) < 3:
+                    continue                # all black or all white, between two scenes
+                if first is None:
+                    first = root(state)
+                elif root(state) != first:
+                    parent[root(state)] = first
+        best: dict = {}
+        counts = {state: sum(piece.palette_counts[key] for key in keys) for state, keys in shown.items()}
+        for state, count in counts.items():
+            if count > best.get(root(state), (0,))[0]:
+                best[root(state)] = count, state
+        for state in counts:
+            kept = best[root(state)][1]
+            if kept != state:
+                self._recolour[piece.layer, *state] = np.frombuffer(kept[1], np.uint32)
+
+    def _pixels(self, tile: int, colours: np.ndarray, layer: int = 0) -> np.ndarray:
         pens = self.graphics.sprites[tile & 0xFFFFF]
         if tile & 0x100000:
             pens = pens[:, ::-1]
         if tile & 0x200000:
             pens = pens[::-1]
-        return np.where(pens, colours[(tile >> 24) * 16 + pens.astype(np.intp)], 0)
+        number = tile >> 24
+        own = colours[number * 16:number * 16 + 16]
+        return np.where(pens, self._recolour.get((layer, number, own.tobytes()), own)[pens.astype(np.intp)], 0)
 
     def hidden(self, frame: tuple) -> np.ndarray | None:
         return None
@@ -281,9 +373,10 @@ class NeoGeoLayers:
         """(h, w) ARGB of a piece of map, 0 where nothing is drawn."""
         left, top, right, bottom = piece.bounds
         out = np.zeros((bottom - top, right - left), np.uint32)
+        self._even_out(piece)
         for (column, row), (tile, key) in piece.picture().items():
             x, y = column * TILE - left, row * TILE - top
-            out[y:y + TILE, x:x + TILE] = self._pixels(tile, self._colours[key])
+            out[y:y + TILE, x:x + TILE] = self._pixels(tile, self._colours[key], piece.layer)
         return out
 
     def screen(self, frame: tuple, layers: dict) -> np.ndarray:
@@ -302,6 +395,12 @@ class NeoGeoLayers:
                 for y, tile in zip(lines, tiles):
                     if tile >= 0 and y < self.height:
                         part = out[edge + y:edge + y + TILE, edge + left:edge + left + TILE]
-                        pixels = self._pixels(tile, colours)
+                        pixels = self._pixels(tile, colours, layer)
                         np.copyto(part, pixels, where=pixels != 0)
+            x, y = self._places[frame, layer]
+            for (column, row), tile in self._fixtures.get((frame, layer), {}).items():
+                left, top = edge + column * TILE - x, edge + row * TILE - y
+                part = out[top:top + TILE, left:left + TILE]
+                pixels = self._pixels(tile, colours, layer)
+                np.copyto(part, pixels, where=(pixels != 0) & (part == 0))
         return out[edge:-edge, edge:-edge]
