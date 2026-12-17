@@ -216,13 +216,36 @@ class MainWindowLayoutTests(unittest.TestCase):
         window.game_system.setCurrentIndex(0)
         self.assertEqual(visible(), ["19xx", "gigawing", "pacman"])
 
+    def test_maps_button_runs_on_whole_sessions_of_scroll_layer_games(self):
+        window = self._window()
+        self._session("gigawing_play_1", 600)
+        self._session("gigawing_play_1_stretch_1-60", 60)
+        self._select(window, "gigawing")
+        window._populate_sessions()
+        for item in window._session_items():
+            item.setCheckState(0, Qt.CheckState.Checked)
+        self.assertTrue(window.maps_button.isVisibleTo(window))
+        self.assertTrue(window.maps_button.isEnabled())
+        with patch.object(window, "_start_job") as start, patch.object(window, "_confirm_power", return_value=True), \
+                patch.object(window, "_run_pysg") as run:
+            window.maps_button.click()
+            start.call_args.args[1](print, None, None)
+        self.assertEqual(start.call_args.kwargs["result_view"], "maps")
+        arguments = run.call_args.args[0]
+        self.assertEqual([arguments[0], Path(arguments[1]).name, arguments[2]],
+                         ["maps", "gigawing_play_1", "--output-root"])
+        self.assertIn("8=tutorial", arguments)
+        self._select(window, "pacman")
+        self.assertFalse(window.maps_button.isVisibleTo(window))
+
     def test_activity_bar_switches_views_and_hides_the_panels(self):
         window = self._window()
         bar = window.activity_bar
-        self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "animations", "log", "settings"])
+        self.assertEqual(list(bar.buttons), ["games", "sessions", "sprites", "audio", "animations", "maps", "log",
+                                             "settings"])
         self.assertIs(window.settings_button, bar.buttons["settings"])
         self.assertEqual([window.result_tabs.tabText(i) for i in range(window.result_tabs.count())],
-                         ["Sessioni", "Sprite", "Audio", "Animazioni"])               # the log is in the bottom panel
+                         ["Sessioni", "Sprite", "Audio", "Animazioni", "Mappe"])               # the log is in the bottom panel
         bar.buttons["sprites"].click()
         self.assertIs(window.result_tabs.currentWidget(), window.sprite_panel)
         window.result_tabs.setCurrentWidget(window.audio_panel)       # tabs and bar stay in step both ways

@@ -20,12 +20,14 @@ SAME_PLACE = 0.6            # part of the drawn tiles common to a sample and the
 MIN_COMMON = 8              # drawn tiles in common needed to tell
 MIN_SAMPLES = 3             # a piece seen in fewer samples is a change of scene caught in the middle
 MIN_TRAVEL = 96             # pixels a zone must scroll: titles, menus and other fixed screens are not maps
+LONG_STAY = 1800            # frames: a fixed screen shown this long is a place of the game (a boss, a fight), not a title
 JOIN_AGREEMENT = 0.85       # two pieces are the same place: part of the common tiles that agree...
 JOIN_COMMON = 60            # ...how many of them...
 JOIN_DISTINCT = 20          # ...and how many different ones (a plain sky or a repeated wall says nothing)
 JOIN_CLEAR = 1.2            # ...and how much better than the next best place
 OVERLAY_COVER = 0.4         # a still layer in front that draws less than this part of the screen: scores, not scenery
 MAIN_COVER = 0.25           # the main layer draws at least this part of its map
+BEHIND = 0.5                # part of its time a piece must be seen with the main layers of other zones to go with them
 FADE = 0.97                 # part of the colours that must all be darker, or all lighter, in a fade or a flash
 
 
@@ -278,24 +280,26 @@ def _together(a: MapPiece, b: MapPiece) -> int:
     return len(a.places.keys() & b.places.keys())
 
 
-def build_zones(pieces: list[MapPiece]) -> tuple[list[Zone], int]:
+def build_zones(pieces: list[MapPiece], interval: int = 1) -> tuple[list[Zone], int]:
     """(zones in order of appearance, how many fixed screens were left out). The main layer is the one in front, as long
-    as it draws enough; the pieces behind go to the zone they were seen with for the longest time."""
+    as it draws enough; the pieces behind go to the zone they were seen with for the longest time. `interval`: frames from a sample to the next."""
     drawn = [piece for piece in pieces if piece.drawn_area]
     scores = overlays(drawn)
     drawn = [piece for piece in drawn if id(piece) not in scores]
     zones: list[Zone] = []
     for piece in sorted(drawn, key=lambda one: (one.cover < MAIN_COVER, -one.depth, -one.drawn_area)):
-        zone = max((zone for zone in zones if zone.main.layer != piece.layer),
-                   key=lambda zone: _together(piece, zone.main), default=None)
-        if zone is not None and _together(piece, zone.main):
-            zone.others.append(piece)
+        # a text that crosses the screen for a moment is in front of a whole level, but the level is not its background
+        behind = [(_together(piece, zone.main), -number) for number, zone in enumerate(zones)
+                  if zone.main.layer != piece.layer]
+        if sum(count for count, _ in behind) >= BEHIND * len(piece.places):
+            zones[-max(behind)[1]].others.append(piece)
         else:
             zones.append(Zone(piece))
     for zone in zones:
         zone.seen = [piece for piece in drawn
                      if piece.layer != zone.main.layer and _together(piece, zone.main)]
-    moving = [zone for zone in zones if max(piece.travel for piece in zone.pieces) >= MIN_TRAVEL]
+    moving = [zone for zone in zones if max(piece.travel for piece in zone.pieces) >= MIN_TRAVEL
+              or len(zone.main.places) * interval >= LONG_STAY]
     return sorted(moving, key=lambda zone: min(zone.main.places)), len(zones) - len(moving)
 
 
@@ -360,4 +364,6 @@ def find_zones(samples: dict, tile_sizes: dict, periods: dict) -> tuple[list[Zon
         found = [piece for part in by_session.values()
                  for piece in build_pieces(part, layer, tile_sizes[layer], periods[layer])]
         pieces += join_pieces([piece for piece in found if piece.drawn_area])
-    return build_zones(pieces)
+    frames = sorted({sample.frame for own in samples.values() for sample in own})
+    steps = [b[1] - a[1] for a, b in zip(frames, frames[1:]) if a[0] == b[0]]
+    return build_zones(pieces, int(np.median(steps)) if steps else 1)

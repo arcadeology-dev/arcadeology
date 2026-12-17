@@ -444,6 +444,22 @@ def cps2_extraction_args(profile: dict, sessions: list[Path], output_root: Path,
     return arguments
 
 
+def maps_available(profile: dict | None) -> bool:
+    """The scroll layers of the family can be put together into maps (cps_maps)."""
+    return bool(profile) and profile.get("graphics") in ("cps1", "cps2")
+
+
+def maps_args(profile: dict, sessions: list[Path], output_root: Path) -> list[str]:
+    """pysg arguments for the maps, published under <output_root>\\<set>\\maps; levels as for the sheets."""
+    options = profile.get("graphics_options") or {}
+    arguments = ["maps", *[str(path) for path in sessions], "--output-root", str(output_root)]
+    if options.get("level_read"):
+        arguments += ["--level-read", str(options["level_read"])]
+    for number, name in (options.get("level_names") or {}).items():
+        arguments += ["--level-name", f"{number}={name}"]
+    return arguments
+
+
 GRAPHICS_LABELS = {"cps1": "CPS-1", "cps2": "CPS-2", "neogeo": "Neo Geo", "megadrive": "Mega Drive"}
 SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
@@ -1116,6 +1132,7 @@ class MainWindow(QMainWindow):
         self.activity_bar.add("sprites", tr("Sprites"))
         self.activity_bar.add("audio", tr("Audio"))
         self.activity_bar.add("animations", tr("Animations"))
+        self.activity_bar.add("maps", tr("Maps"))
         self.activity_bar.add("log", tr("Log (Ctrl+J shows or hides the panel)"), kind="toggle")
         self.activity_bar.add_stretch()
         self.settings_button = self.activity_bar.add("settings", tr("Settings…"), kind="action")
@@ -1257,7 +1274,12 @@ class MainWindow(QMainWindow):
         self.audio_button = QPushButton(tr("Extract audio"))
         self.audio_button.clicked.connect(self.extract_audio)
         extract_layout.addWidget(self.extract_button)
+        self.maps_button = QPushButton(tr("Rebuild the maps"))
+        self.maps_button.setToolTip(tr("Puts together the backgrounds of the ticked sessions into maps of the levels: "
+                                       "one picture per zone and layer, and one of all the layers"))
+        self.maps_button.clicked.connect(self.extract_maps)
         extract_layout.addWidget(self.audio_button)
+        extract_layout.addWidget(self.maps_button)
         actions_row.addWidget(extract_box)
         actions_row.addStretch(1)
         right_layout.addLayout(actions_row)
@@ -1327,6 +1349,7 @@ class MainWindow(QMainWindow):
         session_layout.addLayout(session_buttons)
 
         from .animation_view import AnimationPanel
+        from .map_view import MapPanel
         from .results_view import AudioPanel, SpritePanel
 
         self.result_tabs = QTabWidget()
@@ -1339,10 +1362,12 @@ class MainWindow(QMainWindow):
         self.animation_panel = AnimationPanel()
         self.animation_panel.new_animation_requested.connect(self.new_animation)
         self.result_tabs.addTab(self.animation_panel, tr("Animations"))
+        self.map_panel = MapPanel()
+        self.result_tabs.addTab(self.map_panel, tr("Maps"))
         self._results_loaded_for: dict[int, tuple] = {}
         self.result_tabs.currentChanged.connect(lambda *_: self._refresh_results())
         self._view_widgets = {"sessions": session_box, "audio": self.audio_panel, "sprites": self.sprite_panel,
-                              "animations": self.animation_panel}
+                              "animations": self.animation_panel, "maps": self.map_panel}
         self.result_tabs.currentChanged.connect(lambda *_: self._result_view_changed())
 
         # bottom panel: the log, as the Output panel of VS Code (opens by itself when a task fails)
@@ -1824,7 +1849,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "result_tabs"):
             return
         panel = self.result_tabs.currentWidget()
-        if panel not in (self.audio_panel, self.sprite_panel, self.animation_panel):
+        if panel not in (self.audio_panel, self.sprite_panel, self.animation_panel, self.map_panel):
             return
         value = self.output_path.text().strip()
         root = Path(value) if value else ROOT / "output"
@@ -1842,6 +1867,8 @@ class MainWindow(QMainWindow):
             self.animation_panel.load(root / game / "animations" if game else None,
                                       select=getattr(self, "_animation_to_select", None))
             self._animation_to_select = None
+        elif panel is self.map_panel:
+            self.map_panel.load(root / game / "maps" if game else None, maps_available(self._effective_profile(game)))
         else:
             self.sprite_panel.load(root / game / "sprites" if game else None, game, ROOT / "sessions")
 
@@ -2279,6 +2306,8 @@ class MainWindow(QMainWindow):
             and profile is not None
         )
         self.audio_button.setEnabled(enabled and not busy and profile_has_audio(profile))
+        self.maps_button.setVisible(maps_available(profile))
+        self.maps_button.setEnabled(enabled and not busy and bool(self._checked_sessions()))
         has_tour = tour_available(profile)
         self.tour_button.setVisible(has_tour)
         self.tour_button.setEnabled(enabled and has_tour and not busy)
@@ -3098,6 +3127,47 @@ class MainWindow(QMainWindow):
             return
         # runs in a child process (_run_pysg): Cancel closes it like a MAME capture
         self._start_job(label, operation, result_view="sprites")
+
+    def extract_maps(self) -> None:
+        """Maps of the levels from the checked sessions."""
+        from .map_view import load_report
+
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        sessions = self._checked_sessions()
+        if not sessions or not maps_available(profile):
+            return
+        try:
+            root = self._output_directory()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Output folder"), str(exc))
+            return
+        whole = [path for path in sessions if not is_stretch(path.name)]    # stretches have no backgrounds
+        if not whole:
+            QMessageBox.information(self, tr("Maps"), tr(
+                "Only stretches captured for the animations are selected, and they hold no backgrounds: select a whole "
+                "session (demo, game, automatic tour)."))
+            return
+        names = {path.name for path in whole}
+        others = [name for name in (load_report(root / game / "maps") or {}).get("sessions", []) if name not in names]
+        if others:
+            answer = QMessageBox.question(
+                self, tr("Maps"),
+                tr("The maps of this game were also made from sessions not selected now:") + "\n"
+                + "\n".join(f"• {name}" for name in others)
+                + "\n\n" + tr("They will be replaced by the ones of the selected sessions.")
+                + "\n\n" + tr("Do you want to continue?"),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+
+        def operation(log: Callable[[str], None], progress: ProgressCallback,
+                      process_tree_changed: ProcessTreeCallback) -> None:
+            self._run_pysg(maps_args(profile, whole, root), log, progress, process_tree_changed)
+
+        label = tr("Maps of {setname}").format(setname=game)
+        if self._confirm_power(label):
+            self._start_job(label, operation, result_view="maps")
 
     def _ask_player_count(self, title: str) -> int | None:
         """1 or 2 players (the second one repeats what the first does: both characters are captured); None if

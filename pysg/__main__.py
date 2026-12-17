@@ -1726,7 +1726,8 @@ def cmd_maps(args) -> None:
     zones, fixed = maps.find_zones(samples, sizes, {layer: size * cps_maps.MAP_TILES for layer, size in sizes.items()})
 
     folder = cps2_publish_dir(args, session).parent / "maps"
-    for old in folder.rglob("map_*.png") if folder.is_dir() else ():
+    setname = folder.parent.name
+    for old in folder.rglob(f"{setname}_*zone*.png") if folder.is_dir() else ():
         old.unlink()
     folder.mkdir(parents=True, exist_ok=True)
     progress = ProgressReporter(len(zones), tr("Maps: zones"))
@@ -1745,7 +1746,8 @@ def cmd_maps(args) -> None:
         where = folder / level_label(level) if args.level_read or not played else folder
         where.mkdir(parents=True, exist_ok=True)
         numbers[level] += 1
-        name = f"map_{numbers[level]:02d}"
+        # the name tells the game and the place also outside its folder: gigawing_level1_zone1_main.png
+        name = "_".join([setname, *([where.name] if where != folder else []), f"zone{numbers[level]}"])
         record = {"zone": numbers[level], "layers": [], "first_frame": min(zone.main.places)[1] + 1,
                   "session": sessions[min(zone.main.places)[0]].path.name}
         if where != folder:
@@ -1753,24 +1755,27 @@ def cmd_maps(args) -> None:
         parts = Counter()
         for piece in zone.pieces:
             picture = source.draw(piece)
-            parts[piece.layer] += 1
-            suffix = f"_{parts[piece.layer]}" if parts[piece.layer] > 1 else ""
-            file = where / f"{name}_scroll{piece.layer}{suffix}.png"
+            role = ("main" if piece is zone.main else
+                    "foreground" if piece.depth > zone.main.depth else "background")
+            parts[role] += 1
+            suffix = str(parts[role]) if parts[role] > 1 else ""
+            file = where / f"{name}_{role}{suffix}.png"
             render.save_png(picture, file)
             exact = maps.match(piece, picture, source.screen)
             record["layers"].append({
-                "file": file.relative_to(folder).as_posix(), "layer": piece.layer, "main": piece is zone.main,
+                "file": file.relative_to(folder).as_posix(), "layer": piece.layer, "role": role, "main": piece is zone.main,
                 "width": picture.shape[1], "height": picture.shape[0], "screens": len(piece.places),
                 "tiles_match_percent": round(100 * piece.steadiness, 2),
                 "pixels_match_percent": None if exact is None else round(100 * exact, 2)})
         if zone.seen:
             parallax = zone.parallax()
-            file = where / f"{name}_{'mosaic' if parallax else 'view'}.png"
+            file = where / f"{name}_all.png"
             render.save_png(maps.mosaic(zone, source.width, source.height, source.screen), file)
             record["overview"] = {"file": file.relative_to(folder).as_posix(), "parallax": parallax}
         records.append(record)
         progress.advance()
     report = {"setname": session.manifest.get("setname"), "sessions": [current.path.name for current in sessions],
+              "sessions_without_start": [current.path.name for current, start in zip(sessions, play_starts) if start is None],
               "screens": len(frames), "fixed_screens_left_out": fixed,
               "zones": records}
     (folder / "maps_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

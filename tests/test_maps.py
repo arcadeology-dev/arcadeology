@@ -1,9 +1,13 @@
+import json
+import os
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 import environment  # noqa: F401  (Italian interface and the profiles of tests/fixtures)
 import numpy as np
+from PIL import Image
 
 from pysg import maps
 from pysg.__main__ import play_start_index
@@ -64,8 +68,19 @@ class MapsTest(unittest.TestCase):
         self.assertEqual([piece.layer for piece in zones[0].pieces], [2, 3])
         self.assertTrue(zones[0].parallax())
 
+    def test_a_passing_text_does_not_take_the_level_as_its_background(self):
+        text = [LayerSample(sample.frame, sample.x, 0, sample.cells, DAY, 2)
+                for sample in screens(lambda c, r: ("text", c, r), range(0, 200, 40))]
+        zones, _ = maps.find_zones({1: text, 2: screens(street, range(0, 4000, 160))},
+                                   {1: 16, 2: 16}, {1: PERIOD, 2: PERIOD})
+        self.assertEqual([[piece.layer for piece in zone.pieces] for zone in zones], [[1], [2]])
+
     def test_fixed_screens_are_left_out(self):
         self.assertEqual(maps.find_zones({2: screens(street, [0] * 10)}, {2: SIZE}, {2: PERIOD}), ([], 1))
+
+    def test_a_fixed_screen_shown_for_long_is_a_place_of_the_game(self):
+        zones, fixed = maps.find_zones({2: screens(street, [0] * 2000)}, {2: SIZE}, {2: PERIOD})
+        self.assertEqual((len(zones), fixed), (1, 0))
 
     def test_fades_take_the_full_colours_and_new_colours_do_not(self):
         self.assertTrue(maps.is_fade(DUSK, DAY))
@@ -82,6 +97,50 @@ class MapsTest(unittest.TestCase):
         self.assertEqual(play_start_index(session([0, 1, 0, 2, 0, 1, 1])), 5)
         self.assertEqual(play_start_index(session([0, 0, 1, 0])), 2)
         self.assertEqual(play_start_index(session([0, 0, 2, 0])), 4)        # a demo: all of it
+
+
+
+class MapPanelTest(unittest.TestCase):
+    def test_zones_by_level_with_the_intro_last(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+
+        from pysg.map_view import MapPanel
+
+        qt_app = QApplication.instance() or QApplication([])
+
+        def zone(folder, wide):
+            return {"zone": 1, "folder": folder, "layers": [
+                {"file": f"{folder}/zone1_main.png", "layer": 2, "role": "main", "main": True, "width": wide, "height": 30,
+                 "screens": 5, "tiles_match_percent": 100.0}],
+                "overview": {"file": f"{folder}/zone1_all.png", "parallax": True}}
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for folder, wide in (("attract", 400), ("level1", 40000)):
+                (root / folder).mkdir()
+                for name in ("main", "all"):
+                    Image.new("RGBA", (wide, 30), (200, 0, 0, 255)).save(root / folder / f"zone1_{name}.png")
+            (root / "maps_report.json").write_text(json.dumps(
+                {"zones": [zone("attract", 400), zone("level1", 40000)], "sessions_without_start": ["old"]}))
+            panel = MapPanel()
+            panel.resize(900, 400)
+            panel.show()
+            panel.load(root)
+            names = [panel.zones.topLevelItem(i).text(0) for i in range(panel.zones.topLevelItemCount())]
+            self.assertEqual(names, ["level1", "attract"])
+            self.assertEqual(panel.current_path, root / "level1" / "zone1_all.png")
+            self.assertIn("versione precedente", panel.info.text())
+            qt_app.processEvents()
+            bar = panel.view.horizontalScrollBar()
+            bar.setValue(bar.maximum())             # beyond the 32767 pixels of a widget
+            shown = panel.view.viewport().grab().toImage()
+            self.assertEqual(shown.pixelColor(shown.width() // shown.devicePixelRatio() - 5, 10).name(), "#c80000")
+            panel.zoom.setCurrentIndex(panel.zoom.count() - 1)
+            self.assertEqual(bar.maximum(), 0)
+            panel.load(root / "missing", available=False)
+            self.assertIn("CPS-1", panel.info.text())
+            panel.close()
 
 
 if __name__ == "__main__":
