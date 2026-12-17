@@ -57,6 +57,7 @@ from .session_processing import (
 )
 from . import __version__, desktop_notices, disk_space, game_data, notice, paths, power
 from .desktop_notices import DesktopNotices
+from .taskbar_progress import TaskbarProgress
 from .cartridges import Cartridge, cartridge_files, cartridge_folders, find_cartridges
 from .i18n import N_, ntr, tr
 from .activity_bar import ActivityBar, app_icon, svg_icon
@@ -1031,6 +1032,7 @@ class MainWindow(QMainWindow):
         self.active_animation_progress = ""
         self._close_requested = False
         self.notices = DesktopNotices(self, self.settings)
+        self.taskbar = TaskbarProgress(self)
         self._job_title = ""
         self._job_started = time.monotonic()
         self._job_was_slowed = False
@@ -3524,6 +3526,7 @@ class MainWindow(QMainWindow):
         worker.failed.connect(self._job_failed)
         worker.finished.connect(self._job_finished)
         worker.start()
+        self.taskbar.update(0, 0)
 
     def _job_progress(self, completed: int, total: int, label: str) -> None:
         """Progress of the running job: a phase is (label, total); the estimated end uses the rate of the
@@ -3602,6 +3605,7 @@ class MainWindow(QMainWindow):
         if slowed and not self._job_was_slowed:
             self.notices.notify(tr("The job has slowed down"), power_message(power.power_state()), warning=True)
         self._job_was_slowed = slowed
+        self.taskbar.update(self.progress.value(), self.progress.maximum(), slowed)
 
     def _notify_job_end(self, heading: str, text: str, failed: bool = False) -> None:
         """Taskbar button flashing and, for a long job, a Windows notification when the app is in the background."""
@@ -3664,6 +3668,7 @@ class MainWindow(QMainWindow):
         self.pending_session = None
         self.active_graphics_sessions.clear()
         self._refresh_session_items()
+        self.taskbar.fail()
         self._notify_job_end(tr("Task failed"), f"{self._job_title}\n{message}", failed=True)
         self.set_bottom_panel_visible(True)
         self.log.moveCursor(QTextCursor.MoveOperation.End)
@@ -3694,6 +3699,7 @@ class MainWindow(QMainWindow):
         self._log(tr("Duration: {time}").format(time=self._format_duration(elapsed)))
         self.worker = None
         self.notices.job_closed()
+        self.taskbar.job_closed()
         self.progress.setRange(0, 1)
         self.progress.setValue(0)
         self.progress.setVisible(False)
