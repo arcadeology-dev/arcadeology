@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QPoint, QRect, Qt, QUrl
+from PySide6.QtCore import QPoint, QRect, Qt, QUrl, Signal
 from PySide6.QtGui import QBrush, QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from .i18n import N_, ntr, tr
+from .tree_clicks import open_on_click
 
 REPORT = "maps_report.json"
 LAYER_ROLE = Qt.ItemDataRole.UserRole + 1       # {scroll layer: name} of an overview
@@ -50,7 +51,9 @@ def _checks() -> QBrush:
 
 class MapView(QAbstractScrollArea):
     """Draws only the visible part: a map can be longer than the 32767 pixels a widget can paint. The left button
-    drags it."""
+    drags it, Ctrl and the wheel change the zoom."""
+
+    zoom_step = Signal(int)                     # +1 = larger, -1 = smaller
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -117,6 +120,14 @@ class MapView(QAbstractScrollArea):
         painter.drawImage(target, self.image.copy(part))
         painter.end()
 
+    def wheelEvent(self, event) -> None:
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            if event.angleDelta().y():
+                self.zoom_step.emit(1 if event.angleDelta().y() > 0 else -1)
+            event.accept()
+        else:
+            super().wheelEvent(event)
+
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self._grabbed = event.position().toPoint()
@@ -181,7 +192,9 @@ def compose_layers(maps_dir: Path, recipe: dict, layers: set[int], rotation: int
 class MapPanel(QWidget):
     """Zones by level; under each zone the overview and one picture per layer."""
 
-    ZOOMS = {"100%": 1.0, "200%": 2.0, "50%": 0.5, N_("Fit to the window"): None}
+    # 200% at first: the screens of these games are only 224-384 pixels wide
+    ZOOMS = {"50%": 0.5, "100%": 1.0, "200%": 2.0, "300%": 3.0, "400%": 4.0, N_("Fit to the window"): None}
+    FIRST_ZOOM = "200%"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -193,6 +206,7 @@ class MapPanel(QWidget):
         self.zones = QTreeWidget()
         self.zones.setHeaderHidden(True)
         self.zones.setMinimumWidth(230)
+        open_on_click(self.zones)
         self.zones.currentItemChanged.connect(lambda *_: self.show_selected())
         splitter.addWidget(self.zones)
         viewer = QWidget()
@@ -203,6 +217,7 @@ class MapPanel(QWidget):
         self.zoom = QComboBox()
         for key in self.ZOOMS:
             self.zoom.addItem(tr(key), key)
+        self.zoom.setCurrentIndex(self.zoom.findData(self.FIRST_ZOOM))
         self.zoom.currentIndexChanged.connect(lambda *_: self.view.set_factor(self.ZOOMS[self.zoom.currentData()]))
         tools.addWidget(self.zoom)
         self.size_label = QLabel("")
@@ -218,6 +233,8 @@ class MapPanel(QWidget):
         self.layer_row.hide()
         viewer_layout.addWidget(self.layer_row)
         self.view = MapView()
+        self.view.set_factor(self.ZOOMS[self.FIRST_ZOOM])
+        self.view.zoom_step.connect(self._step_zoom)
         viewer_layout.addWidget(self.view, 1)
         splitter.addWidget(viewer)
         splitter.setStretchFactor(1, 3)
@@ -307,6 +324,13 @@ class MapPanel(QWidget):
                                                         screens=layer["screens"],
                                                         percent=layer["tiles_match_percent"]))
         return item
+
+    def _step_zoom(self, step: int) -> None:
+        """The next percentage, also from the zoom that fits the window."""
+        sizes = {factor: key for key, factor in self.ZOOMS.items() if factor is not None}
+        further = [factor for factor in sizes if (factor - self.view.scale) * step > 0]
+        if further:
+            self.zoom.setCurrentIndex(self.zoom.findData(sizes[min(further) if step > 0 else max(further)]))
 
     def show_selected(self) -> None:
         item = self.zones.currentItem()

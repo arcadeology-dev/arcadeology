@@ -10,6 +10,7 @@ import numpy as np
 from PySide6.QtCore import QPoint, QRect, Qt, QTimer, QUrl, Signal
 
 from .i18n import N_, tr
+from .tree_clicks import open_on_click
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -537,6 +538,7 @@ class SpritePanel(QWidget):
         self.sheets = QTreeWidget()
         self.sheets.setHeaderHidden(True)
         self.sheets.setMinimumWidth(230)
+        open_on_click(self.sheets)
         self.sheets.currentItemChanged.connect(lambda *_: self.show_selected())
         splitter.addWidget(self.sheets)
 

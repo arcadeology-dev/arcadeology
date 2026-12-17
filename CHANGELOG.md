@@ -26,6 +26,8 @@ after it.
   In the overview a thing in a slower background is drawn as whole as possible, stretches that repeat are shortened
   and empty borders removed; the pictures of the single layers keep the exact geometry. Games with a turned monitor (19XX)
   have upright maps, as on the cabinet.
+  The Maps tab zooms up to 400%, also with Ctrl and the mouse wheel; in the Maps, Sprites and Animations tabs a click
+  on a branch of the list opens it.
   The layers of an overview can be switched on and off in the Maps tab. Places seen in several levels (briefings,
   results) go to a folder `interludes`, the demo that follows the end of a game goes to `attract`.
 - **Sprite corrections in the animations** of CPS-2, Neo Geo and Mega Drive games too: divided characters stay

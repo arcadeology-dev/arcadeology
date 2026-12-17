@@ -25,6 +25,7 @@ from . import orientation
 from .animations import reliable
 from .i18n import N_, ntr, tr
 from .stretch_view import session_screen, session_turn, shot_frames, shot_image
+from .tree_clicks import open_on_click
 
 KIND_TITLES = {
     "custom": N_("My animations"),
@@ -276,6 +277,7 @@ class AnimationPanel(QWidget):
         self.tree.setColumnCount(2)
         self.tree.setHeaderHidden(True)
         self.tree.setMinimumWidth(260)
+        open_on_click(self.tree)
         # the names take the width of the panel (dragging the divider shows more), the label keeps its own
         self.tree.header().setStretchLastSection(False)
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)

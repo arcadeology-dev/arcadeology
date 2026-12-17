@@ -383,121 +383,121 @@ msgstr "{session}: mancano i dati CPS-1 {items}; catturare con il plugin aggiorn
 msgid "{session}: animations need the sprite list of every frame (capture with -ShareEvery 1)"
 msgstr "{session}: le animazioni richiedono la lista degli sprite di ogni frame (catturare con -ShareEvery 1)"
 
-#: pysg/animation_view.py:142
-#: pysg/animation_view.py:247
-#: pysg/results_view.py:441
+#: pysg/animation_view.py:143
+#: pysg/animation_view.py:248
+#: pysg/results_view.py:442
 msgid "Pause"
 msgstr "Pausa"
 
-#: pysg/animation_view.py:145
+#: pysg/animation_view.py:146
 msgid "Previous pose"
 msgstr "Fotogramma precedente"
 
-#: pysg/animation_view.py:148
+#: pysg/animation_view.py:149
 msgid "Next pose"
 msgstr "Fotogramma successivo"
 
-#: pysg/animation_view.py:152
+#: pysg/animation_view.py:153
 msgid "Speed"
 msgstr "Velocità"
 
-#: pysg/animation_view.py:158
-#: pysg/map_view.py:202
-#: pysg/results_view.py:547
+#: pysg/animation_view.py:159
+#: pysg/map_view.py:216
+#: pysg/results_view.py:549
 msgid "Zoom"
 msgstr "Zoom"
 
-#: pysg/animation_view.py:227
+#: pysg/animation_view.py:228
 #, python-brace-format
 msgid "Pose {i}/{n} · {frames} frames ({ms} ms)"
 msgstr "Fotogramma {i}/{n} · {frames} frame ({ms} ms)"
 
-#: pysg/animation_view.py:247
-#: pysg/results_view.py:266
-#: pysg/results_view.py:441
+#: pysg/animation_view.py:248
+#: pysg/results_view.py:267
+#: pysg/results_view.py:442
 msgid "Play"
 msgstr "Riproduci"
 
-#: pysg/animation_view.py:260
+#: pysg/animation_view.py:261
 #: pysg/app.py:1230
 #: pysg/app.py:1986
-#: pysg/map_view.py:189
-#: pysg/results_view.py:256
-#: pysg/results_view.py:532
+#: pysg/map_view.py:202
+#: pysg/results_view.py:257
+#: pysg/results_view.py:533
 msgid "Select a game."
 msgstr "Seleziona un gioco."
 
-#: pysg/animation_view.py:263
+#: pysg/animation_view.py:264
 msgid "Only reliable"
 msgstr "Solo affidabili"
 
-#: pysg/animation_view.py:264
+#: pysg/animation_view.py:265
 msgid "Hides the proposals with a reason for doubt"
 msgstr "Nasconde le proposte con un motivo di dubbio"
 
-#: pysg/animation_view.py:267
+#: pysg/animation_view.py:268
 msgid "Identify animation…"
 msgstr "Identifica animazione…"
 
-#: pysg/animation_view.py:268
+#: pysg/animation_view.py:269
 msgid "Click an object on a screenshot of the stretch: its poses are listed in order with their durations and you choose the ones that make the animation."
 msgstr "Fai clic su un oggetto in una schermata del tratto: i suoi fotogrammi vengono elencati in ordine con le durate e scegli quelli che formano l'animazione."
 
-#: pysg/animation_view.py:289
+#: pysg/animation_view.py:291
 msgid "Show in folder"
 msgstr "Mostra nella cartella"
 
-#: pysg/animation_view.py:290
+#: pysg/animation_view.py:292
 msgid "Opens the folder of the animation with its file selected"
 msgstr "Apre la cartella dell'animazione con il suo file selezionato"
 
-#: pysg/animation_view.py:293
+#: pysg/animation_view.py:295
 msgid "Export GIF…"
 msgstr "Esporta GIF…"
 
-#: pysg/animation_view.py:294
+#: pysg/animation_view.py:296
 msgid "Saves the shown animation as an animated GIF with the game's timing and a transparent background (to share it or use it in other programs)."
 msgstr "Salva l'animazione mostrata come GIF animata, con i tempi del gioco e lo sfondo trasparente (per condividerla o usarla in altri programmi)."
 
-#: pysg/animation_view.py:299
-#: pysg/results_view.py:280
+#: pysg/animation_view.py:301
+#: pysg/results_view.py:281
 msgid "Rename…"
 msgstr "Rinomina…"
 
-#: pysg/animation_view.py:30
-msgid "My animations"
-msgstr "Le mie animazioni"
-
-#: pysg/animation_view.py:300
+#: pysg/animation_view.py:302
 msgid "Gives the shown animation a name"
 msgstr "Dà un nome all'animazione mostrata"
 
-#: pysg/animation_view.py:303
+#: pysg/animation_view.py:305
 msgid "Delete"
 msgstr "Elimina"
 
-#: pysg/animation_view.py:304
+#: pysg/animation_view.py:306
 msgid "Moves the shown animation to the Recycle Bin"
 msgstr "Sposta l'animazione mostrata nel Cestino"
 
 #: pysg/animation_view.py:31
+msgid "My animations"
+msgstr "Le mie animazioni"
+
+#: pysg/animation_view.py:32
 msgid "Cycles"
 msgstr "Cicli"
 
-#: pysg/animation_view.py:32
+#: pysg/animation_view.py:33
 msgid "Actions"
 msgstr "Azioni"
 
-#: pysg/animation_view.py:33
+#: pysg/animation_view.py:34
 msgid "Part cycles"
 msgstr "Cicli delle parti"
 
-#: pysg/animation_view.py:338
+#: pysg/animation_view.py:340
 #, python-brace-format
 msgid "No animation for this game: select a recorded game or an automatic tour in the Sessions tab and press \"{button}\"."
 msgstr "Nessuna animazione per questo gioco: seleziona una partita registrata o un giro automatico nella scheda Sessioni e premi \"{button}\"."
 
-#: pysg/animation_view.py:339
+#: pysg/animation_view.py:341
 #: pysg/app.py:1345
 #: pysg/app.py:2141
 #: pysg/app.py:2136
@@ -505,226 +505,226 @@ msgstr "Nessuna animazione per questo gioco: seleziona una partita registrata o 
 msgid "Extract animations…"
 msgstr "Estrai animazioni…"
 
-#: pysg/animation_view.py:34
-msgid "One-shot animations"
-msgstr "Animazioni singole"
-
-#: pysg/animation_view.py:344
+#: pysg/animation_view.py:346
 #, python-brace-format
 msgid "{n} animation in {folder}"
 msgid_plural "{n} animations in {folder}"
 msgstr[0] "{n} animazione in {folder}"
 msgstr[1] "{n} animazioni in {folder}"
 
-#: pysg/animation_view.py:357
+#: pysg/animation_view.py:35
+msgid "One-shot animations"
+msgstr "Animazioni singole"
+
+#: pysg/animation_view.py:359
 #, python-brace-format
 msgid "{n} pose"
 msgid_plural "{n} poses"
 msgstr[0] "{n} fotogramma"
 msgstr[1] "{n} fotogrammi"
 
-#: pysg/animation_view.py:379
+#: pysg/animation_view.py:381
 msgid "Reliable"
 msgstr "Affidabile"
 
-#: pysg/animation_view.py:379
+#: pysg/animation_view.py:381
 msgid "To check"
 msgstr "Da verificare"
 
-#: pysg/animation_view.py:38
-msgid "A pose is made of big pieces apart: maybe two objects taken as one."
-msgstr "Un fotogramma è fatto di pezzi grandi staccati: forse due oggetti presi come uno."
-
-#: pysg/animation_view.py:38
-msgid "Possible fusion"
-msgstr "Possibile fusione"
-
-#: pysg/animation_view.py:381
+#: pysg/animation_view.py:383
 msgid "No reason for doubt found."
 msgstr "Nessun motivo di dubbio trovato."
 
 #: pysg/animation_view.py:39
+msgid "A pose is made of big pieces apart: maybe two objects taken as one."
+msgstr "Un fotogramma è fatto di pezzi grandi staccati: forse due oggetti presi come uno."
+
+#: pysg/animation_view.py:39
+msgid "Possible fusion"
+msgstr "Possibile fusione"
+
+#: pysg/animation_view.py:40
 msgid "Size jumps"
 msgstr "Dimensioni che saltano"
 
-#: pysg/animation_view.py:39
+#: pysg/animation_view.py:40
 msgid "The size jumps between two poses: two objects joined, or one split."
 msgstr "Le dimensioni saltano fra due fotogrammi: due oggetti uniti, o uno diviso."
 
-#: pysg/animation_view.py:40
+#: pysg/animation_view.py:41
 msgid "Palette changed"
 msgstr "Palette cambiata"
 
-#: pysg/animation_view.py:40
+#: pysg/animation_view.py:41
 msgid "The poses share no palette: maybe not the same object."
 msgstr "I fotogrammi non hanno palette in comune: forse non è lo stesso oggetto."
 
-#: pysg/animation_view.py:41
+#: pysg/animation_view.py:42
 msgid "The object is missing for a few frames (blinking, or lost)."
 msgstr "L'oggetto manca per qualche frame (lampeggia, o si perde)."
 
-#: pysg/animation_view.py:41
+#: pysg/animation_view.py:42
 msgid "Tracking interrupted"
 msgstr "Inseguimento interrotto"
 
-#: pysg/animation_view.py:42
-msgid "Seen few times"
-msgstr "Vista poche volte"
-
-#: pysg/animation_view.py:42
-msgid "Seen repeating only twice: it may be a coincidence."
-msgstr "Vista ripetersi solo due volte: può essere una coincidenza."
-
-#: pysg/animation_view.py:427
-#: pysg/map_view.py:322
-#: pysg/results_view.py:745
+#: pysg/animation_view.py:429
+#: pysg/map_view.py:346
+#: pysg/results_view.py:747
 #, python-brace-format
 msgid "Cannot open {name}"
 msgstr "Impossibile aprire {name}"
 
 #: pysg/animation_view.py:43
-msgid "Seen once"
-msgstr "Vista una volta"
+msgid "Seen few times"
+msgstr "Vista poche volte"
 
 #: pysg/animation_view.py:43
-msgid "Seen only once in the stretch."
-msgstr "Vista una sola volta nel tratto."
+msgid "Seen repeating only twice: it may be a coincidence."
+msgstr "Vista ripetersi solo due volte: può essere una coincidenza."
 
-#: pysg/animation_view.py:432
+#: pysg/animation_view.py:434
 msgid "Made by you."
 msgstr "Creata da te."
 
-#: pysg/animation_view.py:436
+#: pysg/animation_view.py:438
 msgid "Reliable: no reason for doubt found."
 msgstr "Affidabile: nessun motivo di dubbio trovato."
 
 #: pysg/animation_view.py:44
-msgid "It starts or ends with the stretch: it may be cut."
-msgstr "Inizia o finisce con il tratto: può essere tagliata."
+msgid "Seen once"
+msgstr "Vista una volta"
 
 #: pysg/animation_view.py:44
-msgid "Maybe incomplete"
-msgstr "Forse incompleta"
+msgid "Seen only once in the stretch."
+msgstr "Vista una sola volta nel tratto."
 
-#: pysg/animation_view.py:445
-#: pysg/animation_view.py:454
+#: pysg/animation_view.py:447
+#: pysg/animation_view.py:456
 msgid "Export GIF"
 msgstr "Esporta GIF"
 
-#: pysg/animation_view.py:446
+#: pysg/animation_view.py:448
 msgid "GIF images (*.gif)"
 msgstr "Immagini GIF (*.gif)"
 
 #: pysg/animation_view.py:45
-msgid "It touches the edge of the screen: part of it may be hidden."
-msgstr "Tocca il bordo dello schermo: una parte può essere nascosta."
+msgid "It starts or ends with the stretch: it may be cut."
+msgstr "Inizia o finisce con il tratto: può essere tagliata."
 
 #: pysg/animation_view.py:45
-msgid "Leaves the screen"
-msgstr "Esce dallo schermo"
+msgid "Maybe incomplete"
+msgstr "Forse incompleta"
 
-#: pysg/animation_view.py:456
+#: pysg/animation_view.py:458
 #, python-brace-format
 msgid "GIF saved: {path}"
 msgstr "GIF salvata: {path}"
 
 #: pysg/animation_view.py:46
-msgid "Joined to similar ones"
-msgstr "Unita a simili"
+msgid "It touches the edge of the screen: part of it may be hidden."
+msgstr "Tocca il bordo dello schermo: una parte può essere nascosta."
 
 #: pysg/animation_view.py:46
-msgid "Similar animations (mirrored, from another pose) counted as one."
-msgstr "Animazioni simili (speculari, da un altro fotogramma) contate come una."
+msgid "Leaves the screen"
+msgstr "Esce dallo schermo"
 
-#: pysg/animation_view.py:465
+#: pysg/animation_view.py:467
 msgid "Name:"
 msgstr "Nome:"
 
-#: pysg/animation_view.py:465
-#: pysg/animation_view.py:471
+#: pysg/animation_view.py:467
+#: pysg/animation_view.py:473
 msgid "Rename animation"
 msgstr "Rinomina animazione"
 
-#: pysg/animation_view.py:481
-#: pysg/animation_view.py:497
+#: pysg/animation_view.py:47
+msgid "Joined to similar ones"
+msgstr "Unita a simili"
+
+#: pysg/animation_view.py:47
+msgid "Similar animations (mirrored, from another pose) counted as one."
+msgstr "Animazioni simili (speculari, da un altro fotogramma) contate come una."
+
+#: pysg/animation_view.py:483
+#: pysg/animation_view.py:499
 msgid "Delete animation"
 msgstr "Elimina animazione"
 
-#: pysg/animation_view.py:482
+#: pysg/animation_view.py:484
 #, python-brace-format
 msgid "Move the animation {name} to the Recycle Bin?"
 msgstr "Spostare l'animazione {name} nel Cestino?"
 
-#: pysg/animation_view.py:540
+#: pysg/animation_view.py:542
 #: pysg/stretch_view.py:436
 msgid "(no screenshot)"
 msgstr "(nessuna schermata)"
 
-#: pysg/animation_view.py:562
-#: pysg/animation_view.py:627
-#: pysg/animation_view.py:721
-#: pysg/animation_view.py:728
+#: pysg/animation_view.py:564
+#: pysg/animation_view.py:629
+#: pysg/animation_view.py:723
+#: pysg/animation_view.py:730
 #: pysg/app.py:3325
 #: pysg/app.py:3359
 #: pysg/app.py:3331
 msgid "Identify animation"
 msgstr "Identifica animazione"
 
-#: pysg/animation_view.py:567
+#: pysg/animation_view.py:569
 msgid "Choose a screenshot where the object is clearly visible and click on it: the app follows it through the stretch and lists its poses."
 msgstr "Scegli una schermata in cui l'oggetto si vede bene e fai clic su di esso: l'app lo segue nel tratto ed elenca i suoi fotogrammi."
 
-#: pysg/animation_view.py:584
+#: pysg/animation_view.py:586
 msgid "Click on the object."
 msgstr "Fai clic sull'oggetto."
 
-#: pysg/animation_view.py:603
+#: pysg/animation_view.py:605
 #, python-brace-format
 msgid "frame {frame}"
 msgstr "frame {frame}"
 
-#: pysg/animation_view.py:609
+#: pysg/animation_view.py:611
 #, python-brace-format
 msgid "Point {x}, {y}: press OK to follow the object."
 msgstr "Punto {x}, {y}: premi OK per seguire l'oggetto."
 
-#: pysg/animation_view.py:638
+#: pysg/animation_view.py:640
 #, python-brace-format
 msgid "{steps} steps ({poses} different poses) in time order, each with its duration in frames. Select the steps that make the animation: click, Shift+click for a range, Ctrl+click to add or remove one."
 msgstr "{steps} passi ({poses} fotogrammi diversi) in ordine di tempo, ciascuno con la durata in frame. Seleziona i passi che formano l'animazione: clic, Maiusc+clic per un intervallo, Ctrl+clic per aggiungerne o toglierne uno."
 
-#: pysg/animation_view.py:659
+#: pysg/animation_view.py:661
 #, python-brace-format
 msgid "Step {n}: pose {pose}, {frames} frames from frame {first}"
 msgstr "Passo {n}: fotogramma {pose}, {frames} frame dal frame {first}"
 
-#: pysg/animation_view.py:670
+#: pysg/animation_view.py:672
 msgid "Name"
 msgstr "Nome"
 
-#: pysg/animation_view.py:672
+#: pysg/animation_view.py:674
 msgid "e.g. run, jump, death"
 msgstr "es. corsa, salto, morte"
 
-#: pysg/animation_view.py:685
+#: pysg/animation_view.py:687
 msgid "Generate"
 msgstr "Genera"
 
-#: pysg/animation_view.py:702
-#: pysg/animation_view.py:711
+#: pysg/animation_view.py:704
+#: pysg/animation_view.py:713
 msgid "Select the steps of the animation."
 msgstr "Seleziona i passi dell'animazione."
 
-#: pysg/animation_view.py:704
+#: pysg/animation_view.py:706
 #, python-brace-format
 msgid "{steps} steps, {frames} frames"
 msgstr "{steps} passi, {frames} frame"
 
-#: pysg/animation_view.py:712
+#: pysg/animation_view.py:714
 msgid "Give the animation a name."
 msgstr "Dai un nome all'animazione."
 
-#: pysg/animation_view.py:721
+#: pysg/animation_view.py:723
 #, python-brace-format
 msgid "An animation named {name} exists: replace it?"
 msgstr "Esiste già un'animazione di nome {name}: sostituirla?"
@@ -917,7 +917,7 @@ msgstr "Estrai"
 #: pysg/app.py:1274
 #: pysg/app.py:2306
 #: pysg/app.py:1329
-#: pysg/results_view.py:616
+#: pysg/results_view.py:618
 msgid "Generate sprite sheets"
 msgstr "Genera sprite sheet"
 
@@ -926,12 +926,12 @@ msgid "Processes the sessions ticked in the table: sprite and background sheets"
 msgstr "Elabora le sessioni spuntate nella tabella: sheet sprite e fondali"
 
 #: pysg/app.py:1278
-#: pysg/results_view.py:355
+#: pysg/results_view.py:356
 msgid "Extract audio"
 msgstr "Estrai audio"
 
 #: pysg/app.py:1281
-#: pysg/map_view.py:246
+#: pysg/map_view.py:263
 msgid "Rebuild the maps"
 msgstr "Ricostruisci le mappe"
 
@@ -1772,7 +1772,7 @@ msgid "Cannot stop the MAME processes: {error}"
 msgstr "Impossibile interrompere i processi MAME: {error}"
 
 #: pysg/app.py:2998
-#: pysg/results_view.py:817
+#: pysg/results_view.py:819
 #: pysg/sprite_fix_view.py:660
 msgid "Sprite corrections"
 msgstr "Correzioni degli sprite"
@@ -2557,82 +2557,82 @@ msgstr "{what}: {address} è fuori dalla RAM di lavoro della famiglia ({first}-{
 msgid "{setname}: no profile in {folder}"
 msgstr "{setname}: nessun profilo in {folder}"
 
-#: pysg/map_view.py:184
+#: pysg/map_view.py:196
 msgid "Fit to the window"
 msgstr "Adatta alla finestra"
 
-#: pysg/map_view.py:210
-#: pysg/results_view.py:572
+#: pysg/map_view.py:225
+#: pysg/results_view.py:574
 msgid "Open in the Windows viewer"
 msgstr "Apri nel visualizzatore di Windows"
 
-#: pysg/map_view.py:246
+#: pysg/map_view.py:263
 #, python-brace-format
 msgid "No map for this game (use \"{button}\")."
 msgstr "Nessuna mappa per questo gioco (usa \"{button}\")."
 
-#: pysg/map_view.py:247
+#: pysg/map_view.py:264
 msgid "For now the maps are available for CPS-1, CPS-2, Neo Geo and Mega Drive games only."
 msgstr "Per ora le mappe sono disponibili solo per i giochi CPS-1, CPS-2, Neo Geo e Mega Drive."
 
-#: pysg/map_view.py:250
+#: pysg/map_view.py:267
 #, python-brace-format
 msgid "{n} zone in {folder}"
 msgid_plural "{n} zones in {folder}"
 msgstr[0] "{n} zona in {folder}"
 msgstr[1] "{n} zone in {folder}"
 
-#: pysg/map_view.py:252
+#: pysg/map_view.py:269
 msgid "some sessions were captured by an older version: their intro and demo are not separated from the levels"
 msgstr "alcune sessioni sono state catturate da una versione precedente: intro e demo non sono separate dai livelli"
 
-#: pysg/map_view.py:281
+#: pysg/map_view.py:298
 #, python-brace-format
 msgid "Foreground (scroll {n})"
 msgstr "Primo piano (scroll {n})"
 
-#: pysg/map_view.py:281
+#: pysg/map_view.py:298
 #, python-brace-format
 msgid "Main layer (scroll {n})"
 msgstr "Strato principale (scroll {n})"
 
-#: pysg/map_view.py:282
+#: pysg/map_view.py:299
 #, python-brace-format
 msgid "Background (scroll {n})"
 msgstr "Sfondo (scroll {n})"
 
-#: pysg/map_view.py:290
+#: pysg/map_view.py:307
 #, python-brace-format
 msgid "Zone {n} · {width}x{height}"
 msgstr "Zona {n} · {width}x{height}"
 
-#: pysg/map_view.py:294
+#: pysg/map_view.py:311
 msgid "All layers"
 msgstr "Tutti gli strati"
 
-#: pysg/map_view.py:294
+#: pysg/map_view.py:311
 msgid "All layers (mosaic)"
 msgstr "Tutti gli strati (mosaico)"
 
-#: pysg/map_view.py:300
+#: pysg/map_view.py:317
 msgid "The layers move at different speeds: a single picture can only be a mosaic of the screens, where a distant background repeats."
 msgstr "Gli strati si muovono a velocità diverse: un'immagine unica può essere solo un mosaico delle schermate, in cui uno sfondo lontano si ripete."
 
-#: pysg/map_view.py:305
+#: pysg/map_view.py:322
 #, python-brace-format
 msgid "{width}x{height} pixels, from {screens} screens; tiles that match them: {percent}%"
 msgstr "{width}x{height} pixel, da {screens} schermate; tessere che coincidono con quelle reali: {percent}%"
 
-#: pysg/map_view.py:341
+#: pysg/map_view.py:365
 msgid "Layers"
 msgstr "Strati"
 
-#: pysg/map_view.py:343
+#: pysg/map_view.py:367
 #, python-brace-format
 msgid "Scroll {n}"
 msgstr "Scroll {n}"
 
-#: pysg/map_view.py:358
+#: pysg/map_view.py:382
 msgid "The pictures of the layers are missing: rebuild the maps."
 msgstr "Mancano le immagini degli strati: ricostruisci le mappe."
 
@@ -2670,99 +2670,99 @@ msgstr "Hai accettato queste condizioni."
 msgid "Quit"
 msgstr "Esci"
 
-#: pysg/results_view.py:1004
+#: pysg/results_view.py:1006
 #, python-brace-format
 msgid "Discard from the sheets ({n})"
 msgstr "Scarta dagli sheet ({n})"
 
-#: pysg/results_view.py:1006
+#: pysg/results_view.py:1008
 #, python-brace-format
 msgid "Remove the corrections ({n})"
 msgstr "Rimuovi le correzioni ({n})"
 
-#: pysg/results_view.py:1019
+#: pysg/results_view.py:1021
 #, python-brace-format
 msgid "The captured session of this sprite is no longer there: {name}"
 msgstr "La sessione catturata di questo sprite non c'è più: {name}"
 
-#: pysg/results_view.py:1038
+#: pysg/results_view.py:1040
 #, python-brace-format
 msgid "Cannot save the corrections: {error}"
 msgstr "Impossibile salvare le correzioni: {error}"
 
-#: pysg/results_view.py:109
+#: pysg/results_view.py:110
 msgid "no loop"
 msgstr "senza giro"
 
-#: pysg/results_view.py:136
+#: pysg/results_view.py:137
 msgid "the name must contain at least one letter or digit"
 msgstr "il nome deve contenere almeno una lettera o una cifra"
 
-#: pysg/results_view.py:153
+#: pysg/results_view.py:154
 #, python-brace-format
 msgid "track not found: {path}"
 msgstr "brano non trovato: {path}"
 
-#: pysg/results_view.py:155
+#: pysg/results_view.py:156
 #, python-brace-format
 msgid "a track named {name} already exists"
 msgstr "esiste già un brano chiamato {name}"
 
-#: pysg/results_view.py:268
+#: pysg/results_view.py:269
 msgid "Stop"
 msgstr "Stop"
 
-#: pysg/results_view.py:278
-#: pysg/results_view.py:291
+#: pysg/results_view.py:279
+#: pysg/results_view.py:292
 msgid "Volume"
 msgstr "Volume"
 
-#: pysg/results_view.py:282
+#: pysg/results_view.py:283
 msgid "Names the selected track (kept in the next extractions too); also with a double click"
 msgstr "Dà un nome al brano selezionato (resta anche nelle prossime estrazioni); anche con doppio clic"
 
-#: pysg/results_view.py:296
+#: pysg/results_view.py:297
 msgid "Audio output"
 msgstr "Uscita audio"
 
-#: pysg/results_view.py:298
+#: pysg/results_view.py:299
 msgid "Device the tracks play on (default: the Windows one)"
 msgstr "Dispositivo su cui suonano i brani (predefinito: quello di Windows)"
 
-#: pysg/results_view.py:327
+#: pysg/results_view.py:328
 msgid "Windows default"
 msgstr "predefinito di Windows"
 
-#: pysg/results_view.py:342
+#: pysg/results_view.py:343
 #, python-brace-format
 msgid "Playback error: {message}"
 msgstr "Errore di riproduzione: {message}"
 
-#: pysg/results_view.py:343
+#: pysg/results_view.py:344
 msgid "unsupported format or unreadable file"
 msgstr "formato non supportato o file non leggibile"
 
-#: pysg/results_view.py:355
+#: pysg/results_view.py:356
 #, python-brace-format
 msgid "No audio extracted for this game (use \"{button}\")."
 msgstr "Nessun audio estratto per questo gioco (usa \"{button}\")."
 
-#: pysg/results_view.py:358
+#: pysg/results_view.py:359
 #, python-brace-format
 msgid "{n} tracks in {folder} · total length {time}"
 msgstr "{n} brani in {folder} · durata totale {time}"
 
-#: pysg/results_view.py:367
+#: pysg/results_view.py:368
 #, python-brace-format
 msgid "Loop of {seconds} s found (intro + 2 loops + fade-out)"
 msgstr "Giro riconosciuto di {seconds} s (intro + 2 giri + sfumatura)"
 
-#: pysg/results_view.py:385
-#: pysg/results_view.py:398
+#: pysg/results_view.py:386
+#: pysg/results_view.py:399
 msgid "Rename track"
 msgstr "Rinomina brano"
 
-#: pysg/results_view.py:386
+#: pysg/results_view.py:387
 #, python-brace-format
 msgid ""
 "Name for {file}\n"
@@ -2771,137 +2771,137 @@ msgstr ""
 "Nome per {file}\n"
 "(il tipo e il codice restano: {prefix})"
 
-#: pysg/results_view.py:398
+#: pysg/results_view.py:399
 #, python-brace-format
 msgid "Cannot rename: {error}"
 msgstr "Impossibile rinominare: {error}"
 
-#: pysg/results_view.py:401
+#: pysg/results_view.py:402
 #, python-brace-format
 msgid "Renamed to {name}"
 msgstr "Rinominato in {name}"
 
-#: pysg/results_view.py:453
+#: pysg/results_view.py:454
 msgid "default device"
 msgstr "dispositivo predefinito"
 
-#: pysg/results_view.py:455
+#: pysg/results_view.py:456
 #, python-brace-format
 msgid "Output: {device}"
 msgstr "Uscita: {device}"
 
-#: pysg/results_view.py:457
+#: pysg/results_view.py:458
 #, python-brace-format
 msgid "Playing: {track} · output: {device}"
 msgstr "In riproduzione: {track} · uscita: {device}"
 
-#: pysg/results_view.py:458
+#: pysg/results_view.py:459
 #, python-brace-format
 msgid "Paused: {track} · output: {device}"
 msgstr "In pausa: {track} · uscita: {device}"
 
-#: pysg/results_view.py:48
+#: pysg/results_view.py:49
 msgid "loop"
 msgstr "giro"
 
-#: pysg/results_view.py:49
+#: pysg/results_view.py:50
 msgid "ends"
 msgstr "finisce"
 
-#: pysg/results_view.py:50
+#: pysg/results_view.py:51
 msgid "effect"
 msgstr "effetto"
 
-#: pysg/results_view.py:527
+#: pysg/results_view.py:528
 msgid "Fit to width"
 msgstr "Adatta alla larghezza"
 
-#: pysg/results_view.py:553
+#: pysg/results_view.py:555
 msgid "Grid"
 msgstr "Griglia"
 
-#: pysg/results_view.py:556
+#: pysg/results_view.py:558
 msgid "Shows or hides the lines between the cells. Without the grid the background columns join into one continuous picture; in the sprite sheets only the frames disappear."
 msgstr "Mostra o nasconde le linee fra le celle. Senza griglia le colonne dei fondali si ricongiungono in un'immagine continua; negli sheet degli sprite spariscono solo i riquadri."
 
-#: pysg/results_view.py:564
+#: pysg/results_view.py:566
 msgid "The wrong sprites you reported (click a sprite)"
 msgstr "Gli sprite sbagliati che hai segnalato (clic su uno sprite)"
 
-#: pysg/results_view.py:566
+#: pysg/results_view.py:568
 msgid "Apply the corrections"
 msgstr "Applica le correzioni"
 
-#: pysg/results_view.py:567
+#: pysg/results_view.py:569
 msgid "Generates the sheets again from the same sessions, with your corrections"
 msgstr "Rigenera gli sheet dalle stesse sessioni, con le tue correzioni"
 
-#: pysg/results_view.py:615
+#: pysg/results_view.py:617
 #, python-brace-format
 msgid "No sheet published for this game (use \"{button}\")."
 msgstr "Nessuno sheet pubblicato per questo gioco (usa \"{button}\")."
 
-#: pysg/results_view.py:618
+#: pysg/results_view.py:620
 #, python-brace-format
 msgid "{n} sheets in {folder}"
 msgstr "{n} sheet in {folder}"
 
-#: pysg/results_view.py:620
+#: pysg/results_view.py:622
 msgid "click a wrong sprite to correct it (Ctrl or Shift + click: several sprites)"
 msgstr "fai clic su uno sprite sbagliato per correggerlo (Ctrl o Maiusc + clic: più sprite)"
 
-#: pysg/results_view.py:643
+#: pysg/results_view.py:645
 msgid "green frame = corrected sprites (they may have moved: the sheet follows the ROM order)"
 msgstr "cornice verde = sprite corretti (possono essersi spostati: lo sheet segue l'ordine della ROM)"
 
-#: pysg/results_view.py:823
+#: pysg/results_view.py:825
 #, python-brace-format
 msgid "Corrections ({n})…"
 msgstr "Correzioni ({n})…"
 
-#: pysg/results_view.py:886
+#: pysg/results_view.py:888
 #, python-brace-format
 msgid "{n} sprites selected: right click for what you can do, Delete to discard them"
 msgstr "{n} sprite selezionati: clic destro per le opzioni, Canc per scartarli"
 
-#: pysg/results_view.py:933
+#: pysg/results_view.py:935
 msgid "Corrections work only on CPS-1, CPS-2, Neo Geo and Mega Drive sheets"
 msgstr "Le correzioni funzionano solo sugli sheet CPS-1, CPS-2, Neo Geo e Mega Drive"
 
-#: pysg/results_view.py:935
+#: pysg/results_view.py:937
 msgid "This is a background sheet: corrections are for the sprite sheets"
 msgstr "Questo è un foglio di fondali: le correzioni valgono per i fogli degli sprite"
 
-#: pysg/results_view.py:937
+#: pysg/results_view.py:939
 msgid "These sheets were made before the corrections existed: press Generate sprite sheet once, then you can correct them"
 msgstr "Questi sheet sono stati creati prima delle correzioni: premi una volta Genera sprite sheet, poi potrai correggerli"
 
-#: pysg/results_view.py:940
+#: pysg/results_view.py:942
 msgid "Turn the grid on to correct a sprite"
 msgstr "Attiva la griglia per correggere uno sprite"
 
-#: pysg/results_view.py:966
+#: pysg/results_view.py:968
 msgid "Already corrected: apply the corrections to see the result"
 msgstr "Già corretto: applica le correzioni per vedere il risultato"
 
-#: pysg/results_view.py:969
+#: pysg/results_view.py:971
 msgid "Merged together…"
 msgstr "Fusi insieme…"
 
-#: pysg/results_view.py:970
+#: pysg/results_view.py:972
 msgid "Extra piece to remove…"
 msgstr "Pezzo di troppo da togliere…"
 
-#: pysg/results_view.py:972
+#: pysg/results_view.py:974
 msgid "Missing parts…"
 msgstr "Mancano parti…"
 
-#: pysg/results_view.py:974
+#: pysg/results_view.py:976
 #: pysg/sprite_fix_view.py:526
 msgid "Discard from the sheets"
 msgstr "Scarta dagli sheet"
 
-#: pysg/results_view.py:976
+#: pysg/results_view.py:978
 msgid "Remove the correction"
 msgstr "Togli la correzione"
 

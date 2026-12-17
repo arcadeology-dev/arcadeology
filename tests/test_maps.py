@@ -285,11 +285,31 @@ class MapPanelTest(unittest.TestCase):
             bar.setValue(bar.maximum())             # beyond the 32767 pixels of a widget
             shown = panel.view.viewport().grab().toImage()
             self.assertEqual(shown.pixelColor(shown.width() // shown.devicePixelRatio() - 5, 10).name(), "#c80000")
+            self.assertEqual(panel.zoom.currentData(), "200%")
+            panel.view.zoom_step.emit(1)
+            self.assertEqual((panel.zoom.currentData(), panel.view.scale), ("300%", 3.0))
             panel.zoom.setCurrentIndex(panel.zoom.count() - 1)
             self.assertEqual(bar.maximum(), 0)
+            panel.view.zoom_step.emit(-1)                       # nothing smaller than the whole map
+            self.assertEqual(panel.view.factor, None)
+            panel.view.zoom_step.emit(1)
+            self.assertEqual(panel.zoom.currentData(), "50%")
+            self.check_branches(panel.zones)
             panel.load(root / "missing", available=False)
             self.assertIn("CPS-1", panel.info.text())
             panel.close()
+
+    def check_branches(self, tree):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        branch = tree.topLevelItem(1)
+        tree.collapseItem(branch)
+        where = tree.visualItemRect(branch).center()
+        QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=where)
+        self.assertTrue(branch.isExpanded())
+        QTest.mouseDClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=where)
+        self.assertTrue(branch.isExpanded())
 
     def test_the_layers_of_an_overview_can_be_switched_off(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
