@@ -14,6 +14,9 @@ after it.
 - **Sprite corrections in the animations** of CPS-2, Neo Geo and Mega Drive games too: divided characters stay
   apart, missing parts are attached, removed pieces disappear. A discarded sprite is left out of the animations only
   when it is on its own, not when it is a piece of a character. Extract the animations again to see a new correction.
+- **Reflections in the water are left out** of the sprites and animations of Neo Geo games: a character that stands in
+  the water (Metal Slug) is no longer joined to its upside-down copy. The rule holds for every Neo Geo game that draws
+  reflections as squashed copies; symmetric objects stay whole.
 
 ### Fixed
 

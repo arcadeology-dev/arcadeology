@@ -18,7 +18,7 @@ from pathlib import Path
 from .sprite_fixes import REMOVED, TILE, IndexBuilder, Pose, SpriteFixer, normalized
 
 SCAN_FILE = "neogeo_scan.json.gz"       # work folder only
-SCAN_VERSION = 1
+SCAN_VERSION = 2            # 2: without reflections
 
 
 @dataclass(frozen=True)

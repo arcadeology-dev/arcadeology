@@ -40,6 +40,24 @@ class SplitAndGroupTests(unittest.TestCase):
         groups = sheets.group_objects(soldier + [far, other_palette])
         self.assertEqual([[c.number for c in group] for group in groups], [[1, 2, 3], [4], [5]])
 
+    def test_reflections_are_left_out_and_do_not_break_the_object(self):
+        def part(number, x, y, codes, flip=False, zoom_y=255, palette=1):
+            return sheets.Column(number, x, y, len(codes), 15, zoom_y,
+                                 tuple((code, palette, False, flip) for code in codes), y, len(codes))
+
+        soldier = [part(10, 50, 100, (1, 2)), part(11, 66, 100, (3, 4)), part(14, 50, 132, (5,))]
+        water = [part(12, 50, 150, (2, 1), True, 127), part(13, 66, 150, (4, 3), True, 127)]
+        columns = sorted(soldier + water, key=lambda one: one.number)
+        self.assertEqual(sheets.reflections(columns), {12, 13})
+        self.assertEqual([[one.number for one in group] for group in sheets.group_objects(columns)], [[10, 11, 14]])
+        # the halves of a symmetric object have the same zoom
+        ball = [part(20, 50, 100, (1, 2)), part(21, 50, 132, (2, 1), True)]
+        self.assertEqual(len(sheets.group_objects(ball)[0]), 2)
+        # not a copy of something above it: other tiles, another palette, another place
+        for other in (part(21, 50, 132, (2, 9), True, 127), part(21, 50, 132, (2, 1), True, 127, palette=2),
+                      part(21, 58, 132, (2, 1), True, 127)):
+            self.assertEqual(sheets.reflections([ball[0], other]), set())
+
     def test_pattern_key_is_position_independent_and_trims_empty_slots(self):
         tiles = ((7, 1, False, False), (8, 1, False, False))
         a = [column(1, 10, 20, tiles=tiles), column(2, 26, 20, tiles=tiles)]

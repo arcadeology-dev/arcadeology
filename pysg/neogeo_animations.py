@@ -1,7 +1,7 @@
 """Neo Geo: the objects of every frame of a dense capture as `animations.Item`s.
 
 Hardware auto-animation is switched off (it cycles tile codes by itself: not a pose change of the game); scenery
-columns are left out as in the sheets; an entity is the union of the columns that share a palette and touch,
+columns and reflections in the water are left out as in the sheets; an entity is the union of the columns that share a palette and touch,
 whatever their sprite numbers (Metal Slug swaps two blocks of hardware sprites at every update); its parts are
 its columns side by side at the same height (a body part is drawn as a row of columns: Metal Slug's legs, torso,
 gun), each with its place relative to the entity's feet.
@@ -145,10 +145,13 @@ class NeoGeoObjects:
             if frame.fixed_layer_source == 0:          # BIOS screens
                 continue
             _, objects = ns.split_scenery(ns.frame_columns(frame, empty, self.graphics.zoomy), stable)
+            chosen = {column.number for column in objects}
+            mirrored = ns.reflections(objects)
+            if mirrored:
+                objects = [column for column in objects if column.number not in mirrored]
             if self.corrections is None:
                 groups = entities(objects)
             else:
-                chosen = {column.number for column in objects}
                 shown = ns.frame_columns(self.frames.frame(index), empty, self.graphics.zoomy)
                 groups = self.corrections.entities(objects, [c for c in shown if c.number in chosen])
             yield index, [self._item(group) for group in groups]

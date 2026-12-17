@@ -33,6 +33,7 @@ STABLE_MIN_ROWS = 2
 TOUCH_GAP = 2           # pixels between two columns' screen boxes that still count as touching
 PIXEL_GAP = 2           # pixels between two columns' opaque pixels that still count as one object
 MAX_SLOTS = 32
+REFLECTION_X_GAP = 1    # pixels a reflection may stand beside the column that it mirrors
 # Neo Geo BIOS_USER_MODE (captured as the per-frame read "user_mode"): 2 = game in progress; other frames (boot,
 # title, demo) go to the ATTRACT_LEVEL collection, published as the "attract" folder and ranked after the levels
 BIOS_MODE_GAME = 2
@@ -278,14 +279,46 @@ def _pixel_components(group: list[Column], masks: ColumnMasks) -> list[list[Colu
     return sorted(components.values(), key=lambda members: members[0].number)
 
 
+def reflections(columns: list[Column]) -> set[int]:
+    """Sprite numbers of the columns that are only the reflection of another one (a character in the water): the same
+    tiles with the same palette, turned upside down at the same x and shrunk vertically more than the original. The
+    two halves of a symmetric object (a ball of fire) have the same zoom and are not reflections."""
+    shrunk = [column for column in columns if column.zoom_y != 0xFF]
+    if not shrunk:
+        return set()
+    places: dict = {}
+    for column in columns:
+        for tile in column.tiles:
+            if tile is not None:
+                places.setdefault(tile, []).append(column)
+    found = set()
+    for column in shrunk:
+        tiles = [tile for tile in column.tiles if tile is not None]
+        if tiles and all(
+                any(other.zoom_y > column.zoom_y and other.zoom_x == column.zoom_x
+                    and abs(other.x - column.x) <= REFLECTION_X_GAP
+                    for other in places.get((code, palette, flip_x, not flip_y), ()))
+                for code, palette, flip_x, flip_y in tiles):
+            found.add(column.number)
+    return found
+
+
 def group_objects(columns: list[Column], masks: ColumnMasks | None = None) -> list[list[Column]]:
     """Objects: runs of consecutive sprite numbers sharing a palette whose screen boxes touch a previous member;
     with `masks`, full-size groups are then split where their pixels do not touch (several paratroopers flying
-    side by side are consecutive sprites with one palette, but separate objects)."""
+    side by side are consecutive sprites with one palette, but separate objects). Reflections are left out: the
+    sprites before and after them count as consecutive."""
+    mirrored = reflections(columns)
     groups: list[list[Column]] = []
+    following = None            # the sprite number that continues the last group
     for column in columns:
+        if column.number in mirrored:
+            if column.number == following:
+                following += 1
+            continue
         current = groups[-1] if groups else None
-        if (current and column.number == current[-1].number + 1
+        consecutive, following = column.number == following, column.number + 1
+        if (current and consecutive
                 and column.palettes & frozenset().union(*(member.palettes for member in current))
                 and any(_touch(member, column) for member in current)):
             current.append(column)
