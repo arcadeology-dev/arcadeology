@@ -3608,9 +3608,15 @@ class MainWindow(QMainWindow):
         self.taskbar.update(self.progress.value(), self.progress.maximum(), slowed)
 
     def _notify_job_end(self, heading: str, text: str, failed: bool = False) -> None:
-        """Taskbar button flashing and, for a long job, a Windows notification when the app is in the background."""
-        QApplication.alert(self)
-        self.notices.job_ended(heading, text, time.monotonic() - self._job_started, failed)
+        """For a long job, a Windows notification when the app is in the background. Windows 11 paints a taskbar
+        button that asks for attention red: that is for failures, and for successes only where the notification that
+        should tell about them is turned off or not available."""
+        seconds = time.monotonic() - self._job_started
+        notified = self.notices.job_ended(heading, text, seconds, failed)
+        expected = seconds >= desktop_notices.LONG_JOB_SECONDS \
+            or not desktop_notices.notifications_enabled(self.settings)
+        if failed or (expected and not notified):
+            QApplication.alert(self)
 
     def _job_completed(self, result: object) -> None:
         self._log(tr("Task completed."))

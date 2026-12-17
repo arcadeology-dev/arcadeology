@@ -270,6 +270,19 @@ class MainWindowLayoutTests(unittest.TestCase):
         window._job_completed(None)
         self.assertEqual(window.result_tabs.currentIndex(), 0)
 
+    def test_only_failures_make_the_taskbar_button_ask_for_attention(self):
+        window = self._window()
+        for seconds, failed, enabled, notified, alerts in (
+                (10, False, True, False, 0), (60, False, True, True, 0), (10, True, True, False, 1),
+                (60, True, True, True, 1), (10, False, False, False, 1), (60, False, True, False, 1)):
+            window.settings.setValue("notifications", enabled)
+            window._job_started = app.time.monotonic() - seconds
+            with patch.object(window.notices, "job_ended", return_value=notified), \
+                    patch.object(QApplication, "alert") as alert:
+                window._notify_job_end("Done", "Sheets", failed)
+            self.assertEqual(alert.call_count, alerts, (seconds, failed, enabled, notified))
+        window.settings.remove("notifications")
+
     def test_failed_task_opens_the_log_panel(self):
         window = self._window()
         window.set_bottom_panel_visible(False)

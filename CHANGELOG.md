@@ -20,7 +20,8 @@ after it.
 - **Windows notifications**: when a job longer than 30 seconds ends or fails, or the laptop goes on battery while it
   runs, and the app is not in the foreground. A click opens the app. They can be turned off in Settings.
 - **Progress on the taskbar button** while a job runs; yellow when the laptop's power settings slow it down, red
-  if it failed while the app was in the background.
+  if it failed while the app was in the background. A job that went well no longer makes the button ask for
+  attention: the notification tells about it.
 
 ### Fixed
 
