@@ -87,6 +87,32 @@ class InkTest(unittest.TestCase):
         self.assertEqual(int(fonts.ink(pens, 15).sum()), 12)
 
 
+    def test_dark_outline_is_not_part_of_the_shape(self):
+        rows = ("00333330",
+                "00311130",
+                "00331330",
+                "00031300",
+                "00031300",
+                "00331330",
+                "00311130",
+                "00333330")
+        pens = np.array([[int(c) for c in row] for row in rows])
+        mask = fonts.ink(pens, 0)
+        self.assertEqual(int(mask.sum()), int((pens == 1).sum()))
+        self.assertFalse(mask[pens == 3].any())
+
+    def test_square_a_of_pixel_fonts_is_an_a(self):
+        rows = (".####.",
+                "#....#",
+                "#....#",
+                "######",
+                "#....#",
+                "#....#")
+        vector = fonts.shape(np.array([[c == "#" for c in row] for row in rows]))
+        best = max(fonts.LETTERS, key=lambda char: float((fonts.reference_shapes()[char] @ vector).max()))
+        self.assertEqual(best, "A")
+
+
 class OutputTest(unittest.TestCase):
     def test_font_files_and_bmfont_description(self):
         usage = usage_with([ascii_set()], {"fix": [ord(char) for char in "HISCORE"]})

@@ -214,8 +214,23 @@ def reference_shapes() -> dict[str, np.ndarray]:
                 vector = shape(np.asarray(picture) > 127)
                 if vector is not None:
                     vectors.append(vector)
+            for drawing in PIXEL_REFERENCES.get(char, ()):
+                vector = shape(np.array([[c == "#" for c in row] for row in drawing]))
+                if vector is not None:
+                    vectors.append(vector)
             _REFERENCES[char] = np.stack(vectors)
     return _REFERENCES
+
+
+# shapes common in pixel fonts that no typeface of the computer has: the A with a flat top
+PIXEL_REFERENCES = {
+    "A": ((".####.",
+           "#....#",
+           "#....#",
+           "######",
+           "#....#",
+           "#....#"),),
+}
 
 
 def background_pen(pens: np.ndarray, transparent: int) -> int | None:
@@ -228,11 +243,28 @@ def background_pen(pens: np.ndarray, transparent: int) -> int | None:
 
 
 def ink(pens: np.ndarray, transparent: int) -> np.ndarray:
-    """The pixels that draw the character: every pixel but the transparent ones, the box behind it and its shadow."""
+    """The pixels that draw the character: every pixel but the transparent ones, the box behind it, its outline and
+    its shadow."""
     background = background_pen(pens, transparent)
     if background is None:
-        return without_shadow(pens, pens != transparent)
+        return without_shadow(pens, without_outline(pens, pens != transparent))
     return without_shadow(pens, (pens != background) & (pens != transparent))
+
+
+def without_outline(pens: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """`mask` without an outline: a pen that draws nearly all the edge of the character (the pixels next to the
+    outside) while other pens fill it, as in letters with a dark border."""
+    total = int(mask.sum())
+    if len(np.unique(pens[mask])) < 2:
+        return mask
+    inside = np.zeros((mask.shape[0] + 2, mask.shape[1] + 2), bool)
+    inside[1:-1, 1:-1] = mask
+    edge = mask & ~(inside[:-2, 1:-1] & inside[2:, 1:-1] & inside[1:-1, :-2] & inside[1:-1, 2:])
+    pen, count = Counter(pens[edge].tolist()).most_common(1)[0]
+    own = int((mask & (pens == pen)).sum())
+    if count < 0.9 * int(edge.sum()) or own > 0.8 * total or total - own < 4:
+        return mask
+    return mask & (pens != pen)
 
 
 def without_shadow(pens: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -415,7 +447,7 @@ def find_fonts(usage: FontUsage) -> list[Font]:
                     if tile < len(taken):
                         taken[tile] = True
             fonts.append(font)
-    fonts.sort(key=lambda font: (-font.seen, -font.score))
+    fonts.sort(key=lambda font: (font.glyph_set == "bios", -font.seen, -font.score))   # the game's own fonts first
     return drop_copies(usage, fonts)
 
 
