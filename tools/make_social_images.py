@@ -7,6 +7,7 @@ mock-up of the website and the pixel-art robot. No material from games.
 - post_launch.png (1080x1350): picture of the first post, portrait as Instagram likes it.
 - post_0_3_0.png (1080x1350): picture of the 0.3.0 post (Sega Mega Drive), with a generic pixel-art cartridge.
 - post_0_4_0.png (1080x1350): picture of the 0.4.0 post (Capcom CPS-1, sprite corrections), with the robot corrected.
+- post_0_5_0.png (1080x1350): picture of the 0.5.0 post (maps of the levels), with the map of the demo cartridge.
 - facebook_cover.png (1640x624, twice the 820x312 Facebook shows on a computer): text and pictures stay in the middle
   1110 px, the part phones show, and away from the bottom left corner covered by the profile picture.
 """
@@ -217,5 +218,36 @@ text(p, (0, 1214, 1080, 40), "Free for personal study · bring your own MAME and
 text(p, (0, 1264, 1080, 50), "arcadeology.dev", "#ffcc33", "Consolas", 24, QFont.Weight.Bold, centre)
 p.end()
 image.save(str(OUT / "post_0_4_0.png"))
-for name in ("profile.png", "facebook_cover.png", "post_launch.png", "post_0_3_0.png", "post_0_4_0.png"):
+# 0.5.0 post: the layers of the demo cartridge's map (tools/make_site_demo.py --maps, CC0 art) and their overview
+def map_strip(painter, name, x, y, width, height, left, top=0, scale=2):
+    """A stretch of a map, `scale` times larger, on the dark ground of the app's viewer."""
+    painter.fillRect(x - 4, y - 4, width + 8, height + 8, QColor("#2a3150"))
+    painter.fillRect(x, y, width, height, QColor("#1c2138"))
+    picture = QImage(str(ASSETS.parent / "img" / "demo" / name))
+    painter.drawImage(QRectF(x, y, width, height), picture, QRectF(left, top, width / scale, height / scale))
+
+
+image, p = canvas(1080, 1350)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+QSvgRenderer(str(ASSETS / "logo.svg")).render(p, QRectF(476, 50, 128, 128))
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (0, 182, 1080, 110), "Arcadeology 0.5.0", "#ffffff", "Segoe UI", 56, QFont.Weight.Bold, centre)
+text(p, (0, 290, 1080, 70), "Now with maps of the levels", "#ffcc33", "Segoe UI", 34, QFont.Weight.Bold, centre)
+card(p, 91, 375, 898, 330)
+card(p, 91, 725, 898, 430)
+text(p, (91, 385, 898, 45), "Every background layer on its own", "#ffffff", "Segoe UI", 21, QFont.Weight.Bold, centre)
+text(p, (91, 735, 898, 45), "or all the layers together", "#ffffff", "Segoe UI", 21, QFont.Weight.Bold, centre)
+p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+for i, (name, left) in enumerate((("map-sky.png", 70), ("map-mountains.png", 60), ("map-ground.png", 165))):
+    map_strip(p, name, 121 + i * 287, 445, 264, 240, left, 12 if i == 0 else 78)
+map_strip(p, "tab-map.png", 167, 790, 746, 344, 0, 20)
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
+text(p, (0, 1172, 1080, 40), "CPS-1 · CPS-2 · NEO GEO · MEGA DRIVE", "#3ad6c5", "Consolas", 19, QFont.Weight.Bold, centre)
+text(p, (0, 1214, 1080, 40), "Free for personal study · bring your own MAME and games", "#c9cde0",
+     "Segoe UI", 16, flags=centre)
+text(p, (0, 1264, 1080, 50), "arcadeology.dev", "#ffcc33", "Consolas", 24, QFont.Weight.Bold, centre)
+p.end()
+image.save(str(OUT / "post_0_5_0.png"))
+for name in ("profile.png", "facebook_cover.png", "post_launch.png", "post_0_3_0.png", "post_0_4_0.png",
+             "post_0_5_0.png"):
     print("written", OUT / name)
