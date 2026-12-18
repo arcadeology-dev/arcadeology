@@ -5,7 +5,7 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Estrai sprite, mappe dei livelli, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.</b><br>
+  <b>Estrai sprite, mappe dei livelli, font, animazioni e musiche dai giochi arcade in MAME — Capcom CPS-1 e CPS-2, SNK Neo Geo e Sega Mega Drive.</b><br>
   Uno strumento per lo studio e la conservazione della grafica e dell'audio dei giochi arcade.
 </p>
 
@@ -49,6 +49,9 @@ registra la memoria video frame per frame e l'app ricostruisce ogni sprite esatt
 - 🗺️ **Mappe dei livelli** (novità della 0.5.0): i fondali visti mentre i livelli scorrono vengono riuniti in
   un'immagine per ogni zona e strato, più una d'insieme con gli strati da accendere e spegnere. Punteggi e titoli
   restano fuori, introduzione e demo stanno a parte.
+- 🔤 **Font** (novità della 0.6.0): gli alfabeti dello strato dei testi dei giochi CPS-1, CPS-2 e Neo Geo,
+  riconosciuti dalla forma delle lettere, salvati come immagine con la trasparenza e come font bitmap (`.fnt`,
+  BMFont) per i motori di gioco, con un'anteprima.
 - 🔄 **Immagini dritte** (novità della 0.5.0): i giochi con il monitor girato hanno sprite, animazioni e mappe
   come sul cabinato.
 - ✂️ **Correzione degli sprite**: fai clic su uno sprite sbagliato per separare personaggi uniti, aggiungere parti
@@ -100,9 +103,9 @@ di output e, se ce l'hai, quella di BridgeM1.
 2. Per un gioco senza profilo: **Crea profilo bozza**, poi **Analizza hardware**. Se la famiglia viene
    riconosciuta, cattura ed estrazione diventano disponibili.
 3. **Cattura → Demo** per una prima prova, oppure **Giro automatico** / **Partita** per la copertura completa.
-4. Spunta le sessioni e premi **Genera sprite sheet**; **Ricostruisci le mappe** per i livelli, **Estrai audio** per
-   il suono.
-5. I risultati sono nelle schede **Sprite**, **Mappe** e **Audio** e nella cartella di output.
+4. Spunta le sessioni e premi **Genera sprite sheet**; **Ricostruisci le mappe** per i livelli, **Estrai i font**
+   per gli alfabeti, **Estrai audio** per il suono.
+5. I risultati sono nelle schede **Sprite** (font compresi), **Mappe** e **Audio** e nella cartella di output.
 6. Per le animazioni: seleziona una partita registrata o un giro automatico e premi **Estrai animazioni…**; i
    risultati sono nella scheda **Animazioni**.
 

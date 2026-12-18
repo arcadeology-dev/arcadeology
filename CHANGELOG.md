@@ -9,6 +9,22 @@ after it.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
+Fonts of the games.
+
+### Added
+
+- **Fonts of the text layer** for CPS-1, CPS-2 and Neo Geo games (button "Extract the fonts"; `pysg fonts`): the
+  alphabets drawn by the layer of the texts are found in the graphics ROM, with no data of the game. The letters are
+  recognised by their shape, in tables of 8x8, 8x16 and 16x16 characters, in ASCII order or in an order of their own;
+  digits and lowercase letters are added when they are there, drop shadows, dark outlines and the boxes behind the
+  letters are taken away. Every font is saved as a picture of its characters with transparency and a bitmap font
+  description (`.fnt`, AngelCode BMFont text format, read by many game engines), plus a preview and a sheet of the
+  whole text layer, where the characters never seen on screen have a red frame. The fonts of the Neo Geo BIOS come
+  after the game's own. The fonts are shown in the Sprites tab, folder `fonts`.
+
+
 ## [0.5.0] - 2026-12-17
 
 Maps of the levels, and upright pictures for the games with a turned monitor.
@@ -242,6 +258,7 @@ First public edition.
 - Interface in English and Italian (gettext).
 - Website [arcadeology.dev](https://arcadeology.dev).
 
+[0.6.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.6.0
 [0.5.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.5.0
 [0.4.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.4.0
 [0.3.0]: https://github.com/arcadeology-dev/arcadeology/releases/tag/v0.3.0

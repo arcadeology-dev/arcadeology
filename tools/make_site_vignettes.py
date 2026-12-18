@@ -28,7 +28,7 @@ T = {
         audio_chip="Audio: 21 tracks", supported="Supported", tour_ready="Automatic tour",
         capture="Capture", demo="Demo", game="Game", tour="Automatic tour", extract="Extract",
         gen="Generate sprite sheets", audio_btn="Extract audio",
-        maps_btn="Rebuild the maps",
+        maps_btn="Rebuild the maps", fonts_btn="Extract the fonts",
         tabs=["Sessions", "Sprites", "Audio"], log="Log", frames="12000 frames", side_title="GAMES",
         activity=["Games (Ctrl+B)", "Sessions", "Sprites", "Audio", "Animations", "Maps", "Log (Ctrl+J)",
                   "Settings"],
@@ -113,7 +113,7 @@ T = {
         audio_chip="Audio: 21 brani", supported="Supportato", tour_ready="Giro automatico",
         capture="Cattura", demo="Demo", game="Partita", tour="Giro automatico", extract="Estrai",
         gen="Genera sprite sheet", audio_btn="Estrai audio",
-        maps_btn="Ricostruisci le mappe",
+        maps_btn="Ricostruisci le mappe", fonts_btn="Estrai i font",
         tabs=["Sessioni", "Sprite", "Audio"], log="Registro", frames="12000 frame", side_title="GIOCHI",
         activity=["Giochi (Ctrl+B)", "Sessioni", "Sprite", "Audio", "Animazioni", "Mappe", "Registro (Ctrl+J)",
                   "Impostazioni"],
@@ -317,7 +317,7 @@ def section(lang, prefix):
                 <div class="v-chips"><span class="v-chip peach">CPS-2</span><span class="v-chip teal">{t["supported"]}</span><span class="v-chip sand">{t["tour_ready"]}</span><span class="v-chip teal">{t["audio_chip"]}</span></div>
                 <div class="v-groups">
                   <div class="v-group"><span>{t["capture"]}</span><span class="v-btn">{t["demo"]}</span><span class="v-btn v-spin">{t["frames"]}</span><span class="v-btn">{t["game"]}</span><span class="v-btn">{t["tour"]}</span></div>
-                  <div class="v-group"><span>{t["extract"]}</span><span class="v-btn dark">{t["gen"]}</span><span class="v-btn">{t["audio_btn"]}</span><span class="v-btn">{t["maps_btn"]}</span></div>
+                  <div class="v-group"><span>{t["extract"]}</span><span class="v-btn dark">{t["gen"]}</span><span class="v-btn">{t["audio_btn"]}</span><span class="v-btn">{t["maps_btn"]}</span><span class="v-btn">{t["fonts_btn"]}</span></div>
                 </div>
                 <div class="v-tabs">{tabs}</div>
                 <div class="v-scroll">

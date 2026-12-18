@@ -5,7 +5,7 @@
 <h1 align="center">Arcadeology</h1>
 
 <p align="center">
-  <b>Extract (rip) sprites, level maps, animations and music from arcade games running in MAME — Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.</b><br>
+  <b>Extract (rip) sprites, level maps, fonts, animations and music from arcade games running in MAME — Capcom CPS-1 and CPS-2, SNK Neo Geo and Sega Mega Drive.</b><br>
   A tool for studying and preserving arcade game graphics and audio.
 </p>
 
@@ -49,6 +49,9 @@ plugin records the video memory frame by frame, and the app rebuilds every sprit
 - 🗺️ **Maps of the levels** (new in 0.5.0): the backgrounds seen while the levels scroll are put together into one
   picture per zone and scroll layer, plus an overview whose layers can be switched on and off. Scores and titles are
   left out, the intro and the demo are kept apart.
+- 🔤 **Fonts** (new in 0.6.0): the alphabets of the text layer of CPS-1, CPS-2 and Neo Geo games, found by the
+  shape of their letters, saved as a picture with transparency and a bitmap font (`.fnt`, BMFont) for game engines,
+  with a preview.
 - 🔄 **Upright pictures** (new in 0.5.0): games with a turned monitor have sprites, animations and maps as on
   the cabinet.
 - ✂️ **Sprite corrections**: click a wrong sprite to divide merged characters, add missing parts, remove an extra
@@ -96,9 +99,9 @@ and, if you have it, the BridgeM1 folder.
 2. For a game without a profile: **Create draft profile**, then **Analyse hardware**. If the family is recognised,
    capture and extraction become available.
 3. **Capture → Demo** for a first test, or **Automatic tour** / **Game** for full coverage.
-4. Tick the sessions and press **Generate sprite sheets**; **Rebuild the maps** for the levels, **Extract audio** for the
-   sound.
-5. Results are in the **Sprites**, **Maps** and **Audio** tabs and in the output folder.
+4. Tick the sessions and press **Generate sprite sheets**; **Rebuild the maps** for the levels, **Extract the fonts**
+   for the alphabets, **Extract audio** for the sound.
+5. Results are in the **Sprites** (fonts included), **Maps** and **Audio** tabs and in the output folder.
 6. For animations: select a recorded game or an automatic tour and press **Extract animations…**; the results are
    in the **Animations** tab.
 
