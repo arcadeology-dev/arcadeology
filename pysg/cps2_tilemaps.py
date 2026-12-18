@@ -77,18 +77,19 @@ def visible_tiles(view) -> list[tuple[int, int, int]]:
 
 
 def collect_tilemap_usage(
-    sessions, palette_maps, graphics: cps2_board.Cps2TileGraphics, level_maps=None, board=cps2_board
+    sessions, palette_maps, graphics: cps2_board.Cps2TileGraphics, level_maps=None, board=cps2_board, layers=None
 ) -> TilemapUsage:
-    """Count, per sample, every non-empty tile visible in each enabled scroll layer.
+    """Count, per sample, every non-empty tile visible in each enabled scroll layer (only `layers`, if given).
 
     `level_maps`: per session, the level number of every frame (or None); tiles keep the lowest level seen."""
+    layers = tuple(layers or board.TILEMAP_LAYERS)
     counts = {layer: Counter() for layer in board.TILEMAP_LAYERS}
     levels = {layer: {} for layer in board.TILEMAP_LAYERS}
     level_maps = level_maps or [None] * len(sessions)
     samples = 0
     nonempty = {
         layer: [np.any(decoded != board.TRANSPARENT, axis=(1, 2)) for decoded in board.tilemap_decoded_sets(graphics, layer)]
-        for layer in board.TILEMAP_LAYERS
+        for layer in layers
     }
     for session, palette_map, frame_levels in zip(sessions, palette_maps, level_maps):
         if not session_has_tilemap_samples(session):
@@ -115,7 +116,7 @@ def collect_tilemap_usage(
             video_control = int(np.asarray(regs, np.uint8).view(">u2")[0x22 // 2])
             samples += 1
             for layer, enabled in board.enabled_tilemap_layers(layer_control, video_control).items():
-                if not enabled:
+                if not enabled or layer not in layers:
                     continue
                 view = board.tilemap_view(gfx_samples[sample], regs, layer, width, height)
                 for code, gfx_set, group in visible_tiles(view):

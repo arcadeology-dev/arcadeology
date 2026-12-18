@@ -1803,6 +1803,63 @@ def cps_map_source(sessions: list):
     return cps_maps.CpsLayers(sessions, graphics, board)
 
 
+def font_family(session: Session) -> str | None:
+    """neogeo or cps2 (CPS-2 captures from before the families: their object RAM tells), None for other boards."""
+    family = session.manifest.get("family")
+    if family == "neogeo":
+        return "neogeo"
+    if family == "cps2" or (family is None and session.has_share(":objram1")):
+        return "cps2"
+    return None
+
+
+def cmd_fonts(args) -> None:
+    """Fonts of the text layer in <root>\\<set>\\fonts: the characters seen on screen, and every alphabet found as a
+    bitmap font (PNG + AngelCode .fnt) with a preview."""
+    import os
+
+    from . import fonts
+    from .progress import ProgressReporter
+
+    sessions = [Session.load(path) for path in args.sessions]
+    setnames = {str(current.manifest.get("setname")) for current in sessions}
+    if len(setnames) != 1:
+        raise SystemExit(tr("Sessions of different games: {names}").format(names=", ".join(sorted(setnames))))
+    families = {font_family(current) for current in sessions}
+    if families == {"neogeo"}:
+        from .boards import snk_neogeo as ng
+
+        total = 0
+        for current in sessions:
+            frames = ng.NeoGeoSessionFrames(current)
+            indexes = frames.vram.frame_indexes() if hasattr(frames.vram, "frame_indexes") else range(len(frames.vram))
+            total += len(range(0, len(indexes), max(1, args.sample_every)))
+        progress = ProgressReporter(total, tr("Text layer: frames"))
+        usage = fonts.neogeo_usage(sessions, args.sample_every, progress.advance)
+    elif families == {"cps2"}:
+        os.environ.setdefault("SG_MAME", args.mame)
+        sessions = load_cps2_sessions(args.sessions)
+        palettes, palette_maps, _ = merge_session_palettes(sessions)
+        print(tr("Text layer: reading the samples of scroll1"))
+        usage = fonts.cps2_usage(sessions, palettes, palette_maps)
+    else:
+        raise SystemExit(tr("Fonts: only Neo Geo and CPS-2 sessions for now"))
+    print(tr("Text layer: {samples} screens, looking for the alphabets").format(samples=usage.samples))
+    found = fonts.find_fonts(usage)
+    setname = setnames.pop()
+    output = cps2_publish_dir(args, sessions[0]).parent / "fonts"
+    report = fonts.write_fonts(usage, found, output, setname, args.scale)
+    report["sessions"] = [current.path.name for current in sessions]
+    (output / fonts.REPORT).write_text(json.dumps(report, indent=2), encoding="utf-8")
+    for number, font in enumerate(report["fonts"], start=1):
+        print(tr("Font {number}: {size}, {characters} characters{ascii}").format(
+            number=number, size=font["size"], characters=font["characters"],
+            ascii=tr(", ASCII order") if font["ascii"] else ""))
+    if not report["fonts"]:
+        print(tr("No alphabet found: the characters seen are in sheet_text_layer.png"))
+    print(tr("Fonts written in {folder}").format(folder=output))
+
+
 def cmd_maps(args) -> None:
     """Maps of the levels in <root>\\<set>\\maps: one picture per zone and layer, and one of all the layers."""
     from . import map_overview, maps
@@ -3344,6 +3401,14 @@ def main(argv: list[str] | None = None) -> None:
     ae.add_argument("--scale", type=int, default=2)
     ae.add_argument("--fps", type=float, default=None, help="default: the frame rate saved in the track")
     ae.set_defaults(func=cmd_animation_export)
+    fnt = sub.add_parser("fonts", help="Neo Geo, CPS-2: fonts of the text layer (bitmap fonts with a preview)")
+    fnt.add_argument("sessions", nargs="+")
+    fnt.add_argument("--output-root", help="output folder (fonts in <root>\\<set>\\fonts)")
+    fnt.add_argument("--scale", type=int, default=3, help="zoom of the sheet of the characters")
+    fnt.add_argument("--sample-every", type=int, default=1, help="Neo Geo: use one saved VRAM frame every N")
+    fnt.add_argument("--mame", default=str(orientation.mame_folder()),
+                     help="MAME folder: tells if the monitor of the game is turned, for captures that do not")
+    fnt.set_defaults(func=cmd_fonts)
     mps = sub.add_parser("maps", help="CPS-1, CPS-2: maps of the levels from the scroll layers")
     mps.add_argument("sessions", nargs="+")
     mps.add_argument("--output-root", help="output folder (maps in <root>\\<set>\\maps)")

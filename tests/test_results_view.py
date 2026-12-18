@@ -272,3 +272,18 @@ class SeekSliderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FontEntriesTest(unittest.TestCase):
+    def test_fonts_next_to_the_sprites_previews_first(self):
+        import tempfile
+        from pysg.results_view import font_entries
+        with tempfile.TemporaryDirectory() as folder:
+            sprites = Path(folder) / "game" / "sprites"
+            self.assertEqual(font_entries(sprites), [])
+            fonts = sprites.parent / "fonts"
+            fonts.mkdir(parents=True)
+            for name in ("sheet_text_layer.png", "font1.png", "font1_preview.png", "font1.fnt"):
+                (fonts / name).write_bytes(b"")
+            self.assertEqual([path.name for path in font_entries(sprites)],
+                             ["font1_preview.png", "font1.png", "sheet_text_layer.png"])

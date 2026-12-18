@@ -238,6 +238,26 @@ class MainWindowLayoutTests(unittest.TestCase):
         self._select(window, "pacman")
         self.assertFalse(window.maps_button.isVisibleTo(window))
 
+    def test_fonts_button_runs_pysg_fonts_and_shows_the_sprite_tab(self):
+        window = self._window()
+        self._session("gigawing_play_1", 600)
+        self._select(window, "gigawing")
+        window._populate_sessions()
+        for item in window._session_items():
+            item.setCheckState(0, Qt.CheckState.Checked)
+        self.assertTrue(window.fonts_button.isVisibleTo(window))
+        self.assertTrue(window.fonts_button.isEnabled())
+        with patch.object(window, "_start_job") as start, patch.object(window, "_confirm_power", return_value=True), \
+                patch.object(window, "_run_pysg") as run:
+            window.fonts_button.click()
+            start.call_args.args[1](print, None, None)
+        self.assertEqual(start.call_args.kwargs["result_view"], "sprites")
+        arguments = run.call_args.args[0]
+        self.assertEqual([arguments[0], Path(arguments[1]).name, arguments[2]],
+                         ["fonts", "gigawing_play_1", "--output-root"])
+        self._select(window, "pacman")
+        self.assertFalse(window.fonts_button.isVisibleTo(window))
+
     def test_activity_bar_switches_views_and_hides_the_panels(self):
         window = self._window()
         bar = window.activity_bar

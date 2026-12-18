@@ -238,6 +238,23 @@ def sheet_entries(sprites_dir: Path) -> list[Path]:
     return sorted(sheets, key=order)
 
 
+FONTS_FOLDER = "fonts"
+
+
+def font_entries(sprites_dir: Path) -> list[Path]:
+    """Fonts of the text layer (pysg fonts), published next to the sprites: <set>\\fonts. Previews first, then the
+    pictures of the characters and the sheet of the whole layer."""
+    folder = sprites_dir.parent / FONTS_FOLDER
+    if not folder.is_dir():
+        return []
+
+    def order(path: Path):
+        name = path.stem.lower()
+        return (0 if name.endswith("_preview") else 2 if name.startswith("sheet_") else 1), name
+
+    return sorted(folder.glob("*.png"), key=order)
+
+
 class AudioPanel(QWidget):
     """List of extracted tracks and a simple player."""
 
@@ -613,11 +630,15 @@ class SpritePanel(QWidget):
         self.size_label.setText("")
         self.open_button.setEnabled(False)
         sheets = sheet_entries(sprites_dir) if sprites_dir else []
-        if not sheets:
+        fonts = font_entries(sprites_dir) if sprites_dir else []
+        if not sheets and not fonts:
             self.info.setText(tr("No sheet published for this game (use \"{button}\").").format(
                 button=tr("Generate sprite sheets")))
             return
-        text = tr("{n} sheets in {folder}").format(n=len(sheets), folder=sprites_dir)
+        if sheets:
+            text = tr("{n} sheets in {folder}").format(n=len(sheets), folder=sprites_dir)
+        else:
+            text = tr("{n} font pictures in {folder}").format(n=len(fonts), folder=fonts[0].parent)
         if self.index is not None:
             text += " · " + tr("click a wrong sprite to correct it (Ctrl or Shift + click: several sprites)")
         self.info.setText(text)
@@ -635,6 +656,13 @@ class SpritePanel(QWidget):
             item = QTreeWidgetItem(parent, [path.stem])
             item.setData(0, Qt.ItemDataRole.UserRole, str(path))
             first = first or item
+        if fonts:
+            folder = QTreeWidgetItem(self.sheets, [FONTS_FOLDER])
+            for path in fonts:
+                item = QTreeWidgetItem(folder, [path.stem])
+                item.setData(0, Qt.ItemDataRole.UserRole, str(path))
+                first = first or item
+            folder.setExpanded(not sheets)
         if first is not None:
             self.sheets.setCurrentItem(first)
         if place is not None:

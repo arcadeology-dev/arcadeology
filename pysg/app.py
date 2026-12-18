@@ -461,6 +461,16 @@ def maps_args(profile: dict, sessions: list[Path], output_root: Path, mame: Path
     return arguments
 
 
+def fonts_available(profile: dict | None) -> bool:
+    """The text layer of the family is read by pysg fonts (Neo Geo fix layer, CPS-2 scroll1)."""
+    return bool(profile) and profile.get("graphics") in ("cps2", "neogeo")
+
+
+def fonts_args(sessions: list[Path], output_root: Path, mame: Path) -> list[str]:
+    """pysg arguments for the fonts, published under <output_root>\\<set>\\fonts."""
+    return ["fonts", *[str(path) for path in sessions], "--output-root", str(output_root), "--mame", str(mame)]
+
+
 GRAPHICS_LABELS = {"cps1": "CPS-1", "cps2": "CPS-2", "neogeo": "Neo Geo", "megadrive": "Mega Drive"}
 SIDE_PANEL_WIDTH = 260   # default width of the game list (pixels)
 BOTTOM_PANEL_HEIGHT = 180   # default height of the log panel (pixels)
@@ -1284,6 +1294,11 @@ class MainWindow(QMainWindow):
         self.maps_button.clicked.connect(self.extract_maps)
         extract_layout.addWidget(self.audio_button)
         extract_layout.addWidget(self.maps_button)
+        self.fonts_button = QPushButton(tr("Extract the fonts"))
+        self.fonts_button.setToolTip(tr("Finds the fonts drawn by the text layer in the ticked sessions: a picture of "
+                                        "the characters, a bitmap font (.fnt) and a preview for each"))
+        self.fonts_button.clicked.connect(self.extract_fonts)
+        extract_layout.addWidget(self.fonts_button)
         actions_row.addWidget(extract_box)
         actions_row.addStretch(1)
         right_layout.addLayout(actions_row)
@@ -2313,6 +2328,8 @@ class MainWindow(QMainWindow):
         self.audio_button.setEnabled(enabled and not busy and profile_has_audio(profile))
         self.maps_button.setVisible(maps_available(profile))
         self.maps_button.setEnabled(enabled and not busy and bool(self._checked_sessions()))
+        self.fonts_button.setVisible(fonts_available(profile))
+        self.fonts_button.setEnabled(enabled and not busy and bool(self._checked_sessions()))
         has_tour = tour_available(profile)
         self.tour_button.setVisible(has_tour)
         self.tour_button.setEnabled(enabled and has_tour and not busy)
@@ -3174,6 +3191,28 @@ class MainWindow(QMainWindow):
         label = tr("Maps of {setname}").format(setname=game)
         if self._confirm_power(label):
             self._start_job(label, operation, result_view="maps")
+
+    def extract_fonts(self) -> None:
+        """Fonts of the text layer from the checked sessions, shown in the Sprite tab."""
+        game = self.selected_game
+        profile = self._effective_profile(game)
+        sessions = self._checked_sessions()
+        if not sessions or not fonts_available(profile):
+            return
+        try:
+            root = self._output_directory()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Output folder"), str(exc))
+            return
+        mame = Path(self.mame_path.text().strip())
+
+        def operation(log: Callable[[str], None], progress: ProgressCallback,
+                      process_tree_changed: ProcessTreeCallback) -> None:
+            self._run_pysg(fonts_args(sessions, root, mame), log, progress, process_tree_changed)
+
+        label = tr("Fonts of {setname}").format(setname=game)
+        if self._confirm_power(label):
+            self._start_job(label, operation, result_view="sprites")
 
     def _ask_player_count(self, title: str) -> int | None:
         """1 or 2 players (the second one repeats what the first does: both characters are captured); None if
