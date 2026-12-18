@@ -71,6 +71,23 @@ class FontSearchTest(unittest.TestCase):
         self.assertEqual(len(fonts.find_fonts(usage)), 1)
 
 
+class RepairTest(unittest.TestCase):
+    def test_letter_of_a_table_with_a_gap_is_found_a_few_codes_away(self):
+        size = 64
+        likeness = {char: np.zeros(size) for char in fonts.LETTERS}
+        likeness["A"][3] = 0.9                    # the A sits four codes before its place in the table
+        for number, char in enumerate(fonts.LETTERS[1:], start=1):
+            likeness[char][6 + number] = 0.8
+        likeness["W"][6 + 22] = 0.3               # an odd W with no better match nearby: it stays
+        features = lambda char: likeness.get(char, np.zeros(size))
+        font = fonts.Font("set", 6, 0.8, 5)
+        font.characters = {char: 6 + number for number, char in enumerate(fonts.LETTERS)}
+        fonts._repair_letters(font, features, np.zeros(size, bool))
+        self.assertEqual(font.characters["A"], 3)
+        self.assertEqual(font.characters["W"], 28)
+        self.assertEqual(font.characters["B"], 7)
+
+
 class InkTest(unittest.TestCase):
     def test_drop_shadow_is_not_part_of_the_shape(self):
         pens = np.zeros((8, 8), np.uint8)

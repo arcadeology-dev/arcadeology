@@ -462,8 +462,8 @@ def maps_args(profile: dict, sessions: list[Path], output_root: Path, mame: Path
 
 
 def fonts_available(profile: dict | None) -> bool:
-    """The text layer of the family is read by pysg fonts (Neo Geo fix layer, CPS-2 scroll1)."""
-    return bool(profile) and profile.get("graphics") in ("cps2", "neogeo")
+    """The text layer of the family is read by pysg fonts (Neo Geo fix layer, CPS-1 and CPS-2 scroll1)."""
+    return bool(profile) and profile.get("graphics") in ("cps1", "cps2", "neogeo")
 
 
 def fonts_args(sessions: list[Path], output_root: Path, mame: Path) -> list[str]:

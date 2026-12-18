@@ -36,7 +36,7 @@ REFERENCE_FONTS = ("consolab.ttf", "courbd.ttf", "lucon.ttf", "arialbd.ttf", "ve
 SAMPLE_LINES = ("ARCADEOLOGY 0123456789", "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG",
                 "the quick brown fox jumps over the lazy dog")
 BACKDROP = (20, 20, 42, 255)
-LAYER_NAMES = {"neogeo": "fix layer", "cps2": "scroll1"}
+LAYER_NAMES = {"neogeo": "fix layer", "cps1": "scroll1", "cps2": "scroll1"}
 REPORT = "fonts_report.json"
 
 
@@ -137,22 +137,26 @@ def neogeo_usage(sessions, sample_every: int = 1, progress=None) -> FontUsage:
     return usage
 
 
-def cps2_usage(sessions, palettes: np.ndarray, palette_maps, progress=None) -> FontUsage:
+def cps2_usage(sessions, palettes: np.ndarray, palette_maps, progress=None, board=None) -> FontUsage:
     """Characters of scroll1 in the GFX RAM samples. A scroll1 code is a 16x8 ROM tile: even map columns show its
-    left half and odd columns its right half, so the two halves are two sets of characters."""
+    left half and odd columns its right half, so the two halves are two sets of characters. `board`: a CPS-1 board
+    (capcom_cps1.Cps1Board), whose codes are ROM tiles after the game's bank mapper; default CPS-2."""
     from . import cps2_tilemaps, gfx
-    from .boards import capcom_cps2 as board
+    from .boards import capcom_cps2
 
+    board = board or capcom_cps2
+    family = getattr(board, "family", "cps2")
     graphics = sessions[0].region(board.GFX_REGION)
     offset = board.TILEMAP_CODE_OFFSET[1]
     tiles = board.Cps2TileGraphics(gfx.decode(graphics, board.SCROLL1_LAYOUT),
                                    gfx.decode(graphics, board.SCROLL1_RIGHT_LAYOUT), np.zeros((0, 1, 1), np.uint8),
                                    np.zeros((0, 1, 1), np.uint8))
-    sets = [GlyphSet("left", tiles.scroll1[offset:offset + 0x10000], board.TRANSPARENT),
-            GlyphSet("right", tiles.scroll1_right[offset:offset + 0x10000], board.TRANSPARENT)]
+    end = offset + 0x10000 if family == "cps2" else len(tiles.scroll1)     # CPS-1: the whole ROM, after the mapper
+    sets = [GlyphSet("left", tiles.scroll1[offset:end], board.TRANSPARENT),
+            GlyphSet("right", tiles.scroll1_right[offset:end], board.TRANSPARENT)]
     from . import orientation
 
-    usage = FontUsage("cps2", sets, {glyph_set.name: Counter() for glyph_set in sets}, {},
+    usage = FontUsage(family, sets, {glyph_set.name: Counter() for glyph_set in sets}, {},
                       rotation=orientation.rotation_of(sessions[0].manifest))
     found = cps2_tilemaps.collect_tilemap_usage(sessions, palette_maps, tiles, board=board, layers=(1,))
     usage.samples = found.samples
@@ -442,6 +446,7 @@ def find_fonts(usage: FontUsage) -> list[Font]:
             _add_digits(font, features, seen, taken)
             _add_lowercase(font, features)
             font.characters = font_characters(font, glyph_set)
+            _repair_letters(font, features, taken)
             for top in font.characters.values():
                 for tile in tile_codes(layout, top):
                     if tile < len(taken):
@@ -471,10 +476,9 @@ def _add_digits(font: Font, features: Likeness, seen: np.ndarray, taken: np.ndar
         scores, drawn = run_scores(features, DIGITS, font.layout, first, seen)
         if not scores.size:
             continue
-        # digits the game drew, or digits close to the letters (a capture may show no number in that font)
+        # close to the letters (a capture may show no number in that font; far away they belong to another font)
         close = np.abs(np.arange(len(scores)) - font.letters) < 2 * BLOCK
-        scores = np.where(~overlaps(taken, font.layout, first, len(DIGITS), len(scores)) & ((drawn > 0) | close),
-                          scores, 0)
+        scores = np.where(~overlaps(taken, font.layout, first, len(DIGITS), len(scores)) & close, scores, 0)
         code = int(scores.argmax())
         if scores[code] > best[0]:
             best = (float(scores[code]), code, first)
@@ -523,6 +527,28 @@ def font_characters(font: Font, glyph_set: GlyphSet) -> dict[str, int]:
     if font.digits is not None:
         characters.update(run(DIGITS, font.digits, font.digit_first))
     return {char: code for char, code in characters.items() if drawn(code)}
+
+
+REPAIR_DISTANCE = 8              # how far from its place a letter of a table with a gap is looked for
+
+
+def _repair_letters(font: Font, features: Likeness, taken: np.ndarray) -> None:
+    """Letters that look nothing like themselves at their place, when a few codes away there is one that does: a
+    table with a gap (A and B before some other characters, then C to Z). A letter with no such match stays where it
+    is: it may be drawn in an odd style. Not for ASCII fonts, where the place of every character is known."""
+    if font.ascii or font.layout != "8x8":
+        return
+    used = set(font.characters.values())
+    for char in LETTERS + LOWERCASE + DIGITS:
+        code = font.characters.get(char)
+        likeness = features(char)
+        if code is None or likeness[code] >= CONFIRM_SCORE:
+            continue
+        near = [other for other in range(max(0, code - REPAIR_DISTANCE), min(len(likeness), code + REPAIR_DISTANCE + 1))
+                if other not in used and not taken[other] and likeness[other] >= MIN_SCORE]
+        if near:
+            font.characters[char] = max(near, key=lambda other: likeness[other])
+            used = set(font.characters.values())
 
 
 def near_seen(usage: FontUsage, glyph_set: GlyphSet) -> np.ndarray:

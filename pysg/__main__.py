@@ -1804,10 +1804,11 @@ def cps_map_source(sessions: list):
 
 
 def font_family(session: Session) -> str | None:
-    """neogeo or cps2 (CPS-2 captures from before the families: their object RAM tells), None for other boards."""
+    """neogeo, cps1 or cps2 (CPS-2 captures from before the families: their object RAM tells), None for other
+    boards."""
     family = session.manifest.get("family")
-    if family == "neogeo":
-        return "neogeo"
+    if family in ("neogeo", "cps1"):
+        return family
     if family == "cps2" or (family is None and session.has_share(":objram1")):
         return "cps2"
     return None
@@ -1836,14 +1837,22 @@ def cmd_fonts(args) -> None:
             total += len(range(0, len(indexes), max(1, args.sample_every)))
         progress = ProgressReporter(total, tr("Text layer: frames"))
         usage = fonts.neogeo_usage(sessions, args.sample_every, progress.advance)
-    elif families == {"cps2"}:
+    elif families in ({"cps1"}, {"cps2"}):
         os.environ.setdefault("SG_MAME", args.mame)
         sessions = load_cps2_sessions(args.sessions)
+        board = None
+        if families == {"cps1"}:
+            from .boards import capcom_cps1
+
+            board = capcom_cps1.board_for_session(sessions[0])
+            if not board.config.supported:
+                raise SystemExit(tr("{set}: CPS-1 bootleg or hack that MAME draws with special corrections; not "
+                                    "supported yet").format(set=sessions[0].manifest.get("setname")))
         palettes, palette_maps, _ = merge_session_palettes(sessions)
         print(tr("Text layer: reading the samples of scroll1"))
-        usage = fonts.cps2_usage(sessions, palettes, palette_maps)
+        usage = fonts.cps2_usage(sessions, palettes, palette_maps, board=board)
     else:
-        raise SystemExit(tr("Fonts: only Neo Geo and CPS-2 sessions for now"))
+        raise SystemExit(tr("Fonts: only Neo Geo, CPS-1 and CPS-2 sessions for now"))
     print(tr("Text layer: {samples} screens, looking for the alphabets").format(samples=usage.samples))
     found = fonts.find_fonts(usage)
     setname = setnames.pop()
@@ -3401,7 +3410,7 @@ def main(argv: list[str] | None = None) -> None:
     ae.add_argument("--scale", type=int, default=2)
     ae.add_argument("--fps", type=float, default=None, help="default: the frame rate saved in the track")
     ae.set_defaults(func=cmd_animation_export)
-    fnt = sub.add_parser("fonts", help="Neo Geo, CPS-2: fonts of the text layer (bitmap fonts with a preview)")
+    fnt = sub.add_parser("fonts", help="Neo Geo, CPS-1, CPS-2: fonts of the text layer (bitmap fonts with a preview)")
     fnt.add_argument("sessions", nargs="+")
     fnt.add_argument("--output-root", help="output folder (fonts in <root>\\<set>\\fonts)")
     fnt.add_argument("--scale", type=int, default=3, help="zoom of the sheet of the characters")
